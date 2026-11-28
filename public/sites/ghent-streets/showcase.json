@@ -1,9 +1,57 @@
 {
  "version": 1,
  "site": "ghent-streets",
- "intro": "What this build changed, in six places, each chosen by a rule from the build's own data. Tap one to go there.",
+ "intro": "What this build changed, in 8 places, each chosen by a rule from the build's own data. Tap one to go there.",
  "method": "Chosen by tools/ghent/showcase.mjs: one shot per criterion, never two of the same lot.",
  "shots": [
+  {
+   "id": "walking",
+   "title": "A walking street: Gresham Drive",
+   "caption": "314 m of Gresham Drive without cars: a soft surface, two rows of new trees, a firm lane for fire engines.",
+   "why": [
+    "Chosen as the longest single stretch of walking street in the first change to the baseline: 314 m of Gresham Drive, with 49 new trees.",
+    "The rule (ours, from the City's street data): a residential street with about one driveway per 100 m or fewer goes car-free, keeping a 3.7 m firm lane down the middle for fire engines, deliveries and those driveways.",
+    "Remaking this stretch would cost about $382k–$917k at the prices in Money, which says what they leave out."
+   ],
+   "look_for": "The soft surface from curb to curb, the trees in their beds, the firm lane between them.",
+   "source": "street:GRESHAM DRIVE:155",
+   "stand": [
+    -510.17,
+    136.93
+   ],
+   "look": [
+    -513.19,
+    2.4,
+    88.89
+   ],
+   "pitch": 30,
+   "zoom": 2.2,
+   "image": "showcase/walking.jpg"
+  },
+  {
+   "id": "courtyard",
+   "title": "A courtyard passage between Manteo Street and Colley Avenue",
+   "caption": "5 shops open onto it from the backs of buildings the baseline converts.",
+   "why": [
+    "Chosen as the courtyard passage with the most shops opening onto it: 5.",
+    "The rule (ours): a passage at least 2 m from every building, through a block's back yards between two streets, past a building the baseline converts, opening into a courtyard where it's widest. The city buys only the strips it covers.",
+    "About 841 m² from 26 lots, $356k at the City's FY26 assessment (not a price); about $520k–$650k with its paving, bed and tree."
+   ],
+   "look_for": "The shopfronts on the backs of the houses, the brick underfoot, the tree at the courtyard's heart.",
+   "source": "courtyard:6",
+   "stand": [
+    85.83,
+    -168.74
+   ],
+   "look": [
+    95.56,
+    2.4,
+    -166.44
+   ],
+   "pitch": 25,
+   "zoom": 1.6,
+   "image": "showcase/courtyard.jpg"
+  },
   {
    "id": "porches",
    "title": "A porch street: the 500 block of Mowbray Arch",

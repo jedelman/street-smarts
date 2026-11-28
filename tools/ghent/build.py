@@ -1267,7 +1267,11 @@ def main(check=False):
                                  for g, a in sorted(c["lots"].items())},
                         "paved_m2": round((c["passage"].union(c["court"]) if c["court"] is not None else c["passage"]).area - court_bed_m2[k], 1),
                         "planting_m2": round(court_bed_m2[k], 1), "trees": 1 if c["court"] is not None else 0,
-                        "shops": court_shops[k]} for k, c in enumerate(courts)],
+                        "shops": court_shops[k],
+                        # Survey metres: the passage's line, and the courtyard's heart (its bed and tree), for the showcase.
+                        "path": [[round(x, 2), round(y, 2)] for x, y in c["path"].coords],
+                        "centre": [round(c["court"].centroid.x, 2), round(c["court"].centroid.y, 2)] if c["court"] is not None else None}
+                       for k, c in enumerate(courts)],
         "sources": {"streets": SP.get("source"), "land": "City of Norfolk, Real Estate Assessment FY26 (data.norfolk.gov m5ya-5grb): "
                     "land value and lot area, as the survey read them"},
     }
