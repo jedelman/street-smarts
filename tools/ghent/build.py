@@ -52,19 +52,22 @@ PROPOSAL = os.path.join(ROOT, "data/ghent/proposal.json")
 EVERYDAY = os.path.join(ROOT, "data/ghent/everyday.json")
 LIGHTS = os.path.join(ROOT, "data/ghent/lights.json")
 WATER = os.path.join(ROOT, "data/ghent/water.json")  # tools/ghent/water.py
+STREETS_PLAN = os.path.join(ROOT, "data/ghent/streets_plan.json")  # tools/ghent/streets.py: the first change to the baseline
 SITE_DIR = os.path.join(ROOT, "public/sites/ghent-streets")
 SQFT = 10.7639
 
 HOUSE_USES = ("Single Family", "Duplex", "Triplex", "Fourplex")
 STREET_HALF = {"arterial/collector": 6.0, "residential": 4.5}   # half a carriageway, metres (ours)
 SIDEWALK_W = 2.1
-Y = {"street": 0.02, "lot": 0.08, "sidewalk": 0.14, "line": 0.15, "water": -0.9}  # the water a metre down, behind a bank (ours)
+Y = {"street": 0.02, "lot": 0.08, "sidewalk": 0.14, "line": 0.15, "water": -0.9,  # the water a metre down, behind a bank (ours)
+     "pavers": 0.04, "soft": 0.05, "planting": 0.09}  # the streets this change remakes
 FIRST_FLOOR = 0.85    # a Ghent house's first floor stands above the ground: about five steps up (tools/ghent/yard-photos.md)
 FLOOR_M = 3.1
 
 COLORS = {
     "lawn": "#8b995c", "lawn_converted": "#a9a55e", "street": "#57544f", "sidewalk": "#cdc6b6",
     "water": "#4d6f7c", "bank": "#7f7668", "deck": "#bdb5a6",
+    "pavers": "#8f857a", "soft": "#cdbd93", "planting": "#5f7d3c",
     "line_hcg2": "#c99a3e", "line_league": "#efe9da",
     "roof_slate": "#4b4f53", "roof_brown": "#5d4f45", "roof_red": "#6e3d30", "roof_flat": "#6f6a62",
     "wall_brick": "#8f4c37", "wall_brick2": "#a0603f", "wall_cream": "#e6dbc0", "wall_white": "#efeadf",
@@ -111,7 +114,8 @@ def wall_scheme(bi, form):
 # The City's inventory forms (survey.tree_form), for late November in Norfolk (ours): oaks bronze, maples and
 # sweetgums turned, crape myrtles and dogwoods red, conifers and magnolias green.
 TREE_COLORS = {"oak": "#7d6a3c", "plane": "#a38c4c", "maple": "#b65a2f", "round": "#6f7d42", "crape": "#a2583a",
-               "small": "#9c4f3a", "pine": "#3f5e45", "cone": "#3d5a41", "evergreen": "#41613f"}
+               "small": "#9c4f3a", "pine": "#3f5e45", "cone": "#3d5a41", "evergreen": "#41613f",
+               "new": "#5f8a3a"}  # the street trees this change plants: a younger green
 TREE_FORMS = {  # the explorer's: height and crown radius = min(a + b·cm, cap)
     "oak": ((4.9, 0.23, 24), (1.2, 0.105, 10)), "plane": ((5, 0.24, 26), (1.2, 0.1, 10)),
     "maple": ((4, 0.25, 20), (1.1, 0.11, 8)), "round": ((4, 0.24, 18), (1.1, 0.1, 7.5)),
@@ -322,6 +326,103 @@ def roof(geo, rect, form, pitch, eave, overhang=0.3):
     return top, (P(0, 0, eave), P(0, W2, eave), r0, P(L2, 0, eave), P(L2, W2, eave), r1) if form == "gable" else None
 
 
+# How the first change to the baseline remakes each street (tools/ghent/streets.py chose which), in metres across the
+# carriageway. All ours: the City's data has each street's class and one-way status, not its lanes.
+FIRE_LANE_HALF = 1.85    # a walking street keeps a firm 3.7 m lane down the middle (fire engines, deliveries, driveways)
+SHARED_LANE_HALF = 1.75  # a partial walking street keeps one 3.5 m shared lane at walking pace
+TRAVEL_LANE = 3.5        # a one-way street keeps one travel lane
+PARKING_LANE = 2.4       # a street giving its parking to planting gives this much along each curb
+NEW_TREE_SPACING = {"walking": 12.0, "partial": 14.0, "oneway": 13.0, "parking": 14.0}
+TREE_BED = (5.0, 1.8)    # on the walking and shared streets each new tree stands in a planted bed this long and wide
+
+
+def street_treatments(S, plan, league, half_of):
+    """
+    Each treated street line's new surfaces (survey metres): {i: {"pavers", "soft", "planting": polygons, "trees":
+    [(x, y)], "treatment"}}, and the corners left as they are. A corner stays asphalt where traffic still crosses; where
+    every street meeting there has gone car-free or shared, it's pavers.
+    """
+    by_i = {seg["i"]: seg for seg in plan["segments"]}
+    drives = unary_union([Polygon(d).buffer(0) for d in plan.get("driveways", []) if len(d) >= 3])
+    reach = league.buffer(7.0)
+    ends = {}
+    for i, st in enumerate(S["streets"]):
+        cs = st["line"]
+        for c in (cs[0], cs[-1]):
+            ends.setdefault((round(c[0], 1), round(c[1], 1)), []).append(i)
+    corners, paved_corners = [], []
+    for (x, y), legs in ends.items():
+        if len(legs) < 3:
+            continue
+        r = max(half_of(S["streets"][i]["row"]) for i in legs) + 1.0
+        disc = Point(x, y).buffer(r, quad_segs=4)
+        corners.append(disc)
+        if all(by_i.get(i, {}).get("treatment") in ("walking", "partial") for i in legs):
+            paved_corners.append(disc)
+    corner_zone = unary_union(corners) if corners else Polygon()
+    city_trees = shapely.STRtree([Point(t[0], t[1]) for t in S["trees"]])
+
+    def tree_row(line, offset, spacing, inside):
+        pts = []
+        try:
+            row = line.offset_curve(offset) if abs(offset) > 1e-6 else line
+        except Exception:
+            return pts
+        if row.is_empty or row.geom_type != "LineString":
+            return pts
+        d = spacing / 2
+        while d < row.length:
+            p = row.interpolate(d)
+            if inside.contains(p) and drives.distance(p) > 2.0 and not city_trees.query(p.buffer(4.0)).size:
+                pts.append((round(p.x, 2), round(p.y, 2)))
+            d += spacing
+        return pts
+
+    out = {}
+    for i, seg in by_i.items():
+        line = LineString(S["streets"][i]["line"])
+        half = half_of(seg["row"])
+        carriage = line.buffer(half, quad_segs=3, cap_style="flat").intersection(reach).difference(corner_zone)
+        if carriage.area < 4:
+            continue
+        lane = lambda c, hw: line.offset_curve(c).buffer(hw, cap_style="flat") if abs(c) > 1e-6 else line.buffer(hw, cap_style="flat")
+        t, sp = seg["treatment"], NEW_TREE_SPACING[seg["treatment"]]
+        rec = {"treatment": t, "pavers": Polygon(), "soft": Polygon(), "planting": Polygon(), "trees": []}
+        if t in ("walking", "partial"):
+            rec["pavers"] = lane(0, FIRE_LANE_HALF if t == "walking" else SHARED_LANE_HALF).intersection(carriage)
+            rec["soft"] = carriage.difference(rec["pavers"])
+            off = half - (1.3 if t == "walking" else 1.0)
+            rec["trees"] = tree_row(line, off, sp, rec["soft"]) + tree_row(line, -off, sp, rec["soft"])
+            # Each tree in a planted bed along its row, gaps between them to cross: the street as a linear park.
+            beds = []
+            for x, y in rec["trees"]:
+                d = line.project(Point(x, y))
+                a, b = line.interpolate(max(0.0, d - 0.5)), line.interpolate(min(line.length, d + 0.5))
+                ux, uy = b.x - a.x, b.y - a.y
+                ul = math.hypot(ux, uy) or 1.0
+                ux, uy = ux / ul, uy / ul
+                L2, W2 = TREE_BED[0] / 2, TREE_BED[1] / 2
+                beds.append(Polygon([(x + ux * L2 - uy * W2, y + uy * L2 + ux * W2), (x - ux * L2 - uy * W2, y - uy * L2 + ux * W2),
+                                     (x - ux * L2 + uy * W2, y - uy * L2 - ux * W2), (x + ux * L2 + uy * W2, y + uy * L2 - ux * W2)]))
+            if beds:
+                rec["planting"] = unary_union(beds).intersection(rec["soft"])
+                rec["soft"] = rec["soft"].difference(rec["planting"])
+        elif t == "oneway":
+            travel = lane(-(half - TRAVEL_LANE / 2), TRAVEL_LANE / 2).intersection(carriage)
+            rec["planting"] = carriage.difference(travel)
+            width, c = 2 * half - TRAVEL_LANE, TRAVEL_LANE / 2
+            offs = [c - 1.8, c + 1.8] if width >= 6 else [c]
+            rec["trees"] = [p for o in offs for p in tree_row(line, o, sp, rec["planting"])]
+        else:  # parking
+            keep = line.buffer(half - PARKING_LANE, cap_style="flat").intersection(carriage)
+            rec["planting"] = carriage.difference(keep)
+            rec["trees"] = tree_row(line, half - PARKING_LANE / 2, sp, rec["planting"]) + tree_row(line, -(half - PARKING_LANE / 2), sp, rec["planting"])
+        for k in ("pavers", "soft", "planting"):
+            rec[k] = rec[k].buffer(0) if not rec[k].is_empty else rec[k]
+        out[i] = rec
+    return out, unary_union(paved_corners) if paved_corners else Polygon()
+
+
 WALK_CELL = 0.5  # the walking mask's cell, metres
 # Half the width of a bridge's deck, by Overture's class (ours: the data has the line, not the width). Wide enough that
 # the streetlights Dominion's records put on each bridge stand on its deck: a footway's within 0.6 m of its line, a
@@ -330,7 +431,7 @@ BRIDGE_HALF = {"footway": 1.5, "path": 2.0, "cycleway": 2.8, "pedestrian": 2.0}
 ROAD_BRIDGE_HALF = 4.5
 
 
-def walk_mask(league, parcels, lines, carriage, walks, buildings, water=None, decks=None):
+def walk_mask(league, parcels, lines, carriage, walks, buildings, water=None, decks=None, open_streets=None):
     """
     Where people walk: the sidewalks, as a raster the walk's people route on (Jason: "people here generally keep to the
     sidewalks"). From the parcels: the public right of way is what no parcel covers inside the League's area. People
@@ -369,6 +470,8 @@ def walk_mask(league, parcels, lines, carriage, walks, buildings, water=None, de
         walk = walk.difference(water.buffer(0.3))
     if decks is not None and not decks.is_empty:
         walk = walk.union(decks.buffer(-0.2))  # across the footbridges
+    if open_streets is not None and not open_streets.is_empty:
+        walk = walk.union(open_streets.intersection(league.buffer(7.0)))  # the walking and shared streets, kerb to kerb
     walk = walk.buffer(0)
     minx, miny, maxx, maxy = league.bounds
     x0, y0 = math.floor(minx), math.floor(miny)
@@ -487,6 +590,10 @@ def main(check=False):
     by_name = {}
     for s in S["streets"]:
         by_name.setdefault(s["name"], {"row": s["row"], "lines": []})["lines"].append(LineString(s["line"]))
+    # The first change to the baseline (streets.py): each street's new surfaces, cut out of its asphalt below.
+    SP = json.load(open(STREETS_PLAN)) if os.path.exists(STREETS_PLAN) else {"segments": []}
+    remade, paved_corners = street_treatments(S, SP, league, lambda row: STREET_HALF.get(row, 4.5))
+    unpaved = unary_union([r[k] for r in remade.values() for k in ("pavers", "soft", "planting") if not r[k].is_empty] + [paved_corners])
     covered = Polygon()
     street_polys = []
     for name in sorted(by_name, key=lambda n: (by_name[n]["row"] != "arterial/collector", n)):
@@ -496,7 +603,7 @@ def main(check=False):
         covered = covered.union(g)
         street_polys.append((name, st["row"], g))
         geo = Geo()
-        for q in polys(g):
+        for q in polys(g.difference(unpaved).buffer(0)):  # the asphalt this change leaves
             geo.flat(q, Y["street"])
         src = f"street:{name}"
         U.node(f"street_{len(street_polys)}", {"group": "streets", "kind": "street_arterial" if st["row"] == "arterial/collector" else "street_residential", "source": src}, {"street": geo})
@@ -516,6 +623,44 @@ def main(check=False):
         geo.flat(q, Y["sidewalk"])
     U.node("sidewalks", {"group": "sidewalks", "kind": "sidewalk", "source": "sidewalks"}, {"sidewalk": geo})
     facts["sidewalks"] = {"name": "the sidewalk", "answer": ["A sidewalk, drawn along every street: the City maps its sidewalks as lines, and this model infers their width."]}
+    # The remade streets: each treated line's soft surface, pavers and planting, with what changed and why.
+    NOUN = {"walking": "a walking street", "partial": "a partial walking street", "oneway": "one-way", "parking": "its parking given to planting"}
+    WHAT = {
+        "walking": "depaved to a soft surface, with two rows of trees and a firm lane down the middle for fire engines, deliveries and the few driveways",
+        "partial": "one shared lane kept at walking pace for the cars that need it; the rest a soft surface with a row of trees each side",
+        "oneway": "one travel lane; the lane it frees is a planted strip with trees",
+        "parking": "its travel lanes stay; its parking lanes become planted strips with trees along each curb",
+    }
+    seg_of = {seg["i"]: seg for seg in SP["segments"]}
+    planted = []  # the trees this change plants: (x, y, street line)
+    for i, rec in sorted(remade.items()):
+        seg = seg_of[i]
+        nice = addr_title(seg["name"])
+        src = f"street:{seg['name']}:{i}"
+        for kind, mat, y in (("walkway", "soft", Y["soft"]), ("shared_lane", "pavers", Y["pavers"]), ("planting", "planting", Y["planting"])):
+            g = rec[mat]
+            if g.is_empty:
+                continue
+            geo = Geo()
+            for q in polys(g):
+                geo.flat(q, y)
+            U.node(f"remade_{i}_{kind}", {"group": "streets", "kind": kind, "source": src}, {mat: geo})
+        planted += [(x, yy, i) for x, yy in rec["trees"]]
+        facts[src] = {"name": f"{nice}, {NOUN[rec['treatment']]}", "arrival": f"Onto {nice}: {NOUN[rec['treatment']]}.", "answer": [
+            f"{nice}, in this change: {WHAT[rec['treatment']]}.",
+            f"Why: {seg['why']}.",
+            "The first change to the baseline proposal, pedestrianization at its fullest (Jason's choice). The rule and the lane "
+            "widths are ours; the street's class, one-way status and driveways are the City's. Which way a one-way street runs is "
+            "for a traffic study."]}
+    if paved_corners and not paved_corners.is_empty:
+        geo = Geo()
+        for q in polys(paved_corners):
+            geo.flat(q, Y["pavers"])
+        U.node("remade_corners", {"group": "streets", "kind": "shared_lane", "source": "street:corners"}, {"pavers": geo})
+        facts["street:corners"] = {"name": "a paved corner", "answer": [
+            "A corner where every street meeting it has gone car-free or shared, paved over in this change (ours)."]}
+    open_streets = unary_union([r[k] for r in remade.values() for k in ("pavers", "soft") if r["treatment"] in ("walking", "partial") and not r[k].is_empty]
+                               + [paved_corners])
     taken = covered.union(walks).union(water)
     # The water itself, a metre down (ours), and a bank from it up to the street wherever it meets land: not where the
     # City's polygon was cut off at the edge of what's drawn.
@@ -608,7 +753,7 @@ def main(check=False):
     all_polys = [Polygon(b["poly"]).buffer(0) if len(b["poly"]) >= 3 else Polygon() for b in S["buildings"]]
     # Where people walk (the sidewalks and corner crossings), from the parcels: walk_mask above.
     mask_meta, mask_bytes = walk_mask(league, parcels, [(LineString(s["line"]), s["row"]) for s in S["streets"]], covered, walks,
-                                      [q for q in all_polys if not q.is_empty], water, foot_decks)
+                                      [q for q in all_polys if not q.is_empty], water, foot_decks, open_streets)
     # The survey cuts a row's footprint at each lot line; a slice past every lot line (a bay or stoop drawn over the
     # right-of-way) belongs to no parcel. Where it overlaps a parcel's building and shares its City height (so it was
     # one footprint), it goes back into that building, so the facade is its outer face.
@@ -815,6 +960,13 @@ def main(check=False):
         trees.append({"x": x, "y": y, "form": form, "id": f"tree:{k}", "height_m": round(min(ha + hb * cm, hc) * j, 2),
                       "crown_radius_m": round(min(ra + rb * cm, rc) * (0.9 + 0.2 * h01(x, y, "r")), 2),
                       "typology": name or None, "floors": dbh or None})
+    # And the trees this change plants along its streets: drawn at about ten years' growth, species not chosen (ours).
+    for k, (x, y, i) in enumerate(planted):
+        trees.append({"x": x, "y": y, "form": "new", "id": f"tree:new:{k}", "height_m": round(7.0 + 2.0 * h01(x, y, "j"), 2),
+                      "crown_radius_m": round(2.4 + 0.8 * h01(x, y, "r"), 2), "typology": None, "floors": None})
+    facts["group:trees:new"] = {"name": "a new street tree", "answer": [
+        "A tree this change would plant along the remade street. Where it stands, and its size (about ten years' growth), are ours; "
+        "the species isn't chosen."]}
     # One sentence for every tree, filled from its element (typology: the species; floors: the trunk's diameter).
     facts["group:trees"] = {"name": "{typology|a tree}", "answer": [
         "{typology|A tree}{floors?, # inches across the trunk}: where the City's tree inventory puts it. "
@@ -974,6 +1126,16 @@ def main(check=False):
         "unit_sqft_total": sum(r["unit_sqft"] for r in conv),
         "buildings": bstats["buildings"], "roofs_inferred": bstats["roofs_inferred"],
         "trees": len(trees), "corners": len(PR["corners"]),
+        # The first change to the baseline (streets.py's rule): each treatment's street length, and what it remakes.
+        "streets": {
+            "km": {t: round(sum(LineString(S["streets"][seg["i"]]["line"]).intersection(league).length
+                                for seg in SP["segments"] if seg["treatment"] == t) / 1000, 2) for t in ("walking", "partial", "oneway", "parking")},
+            "lines": {t: sum(1 for seg in SP["segments"] if seg["treatment"] == t) for t in ("walking", "partial", "oneway", "parking")},
+            "depaved_m2": round(sum(r[k].area for r in remade.values() for k in ("soft", "planting"))),
+            "repaved_m2": round(sum(r["pavers"].area for r in remade.values()) + (paved_corners.area if paved_corners else 0)),
+            "planted_m2": round(sum(r["planting"].area for r in remade.values())),
+            "new_trees": len(planted),
+        },
         "built": S["meta"]["built"],
     }
     site = {

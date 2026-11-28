@@ -64,13 +64,13 @@ export function readElements(table) {
 
 /**
  * The words a pipeline attached to a place (the model's `extras.streetSmarts.facts`): its own, by source id, or
- * its group's template ("group:trees"), filled from the element's fields. In a template, {field|fallback} is the
+ * its group's template ("group:trees", or "group:trees:new" for one kind of it), filled from the element's fields. In a template, {field|fallback} is the
  * field's value or the fallback, and {field?text} is the text with # for the value, or nothing.
  */
 export function factsFor(facts, el) {
   if (!facts) return null;
   if (el.source && facts[el.source]) return facts[el.source];
-  const t = facts[`group:${el.group}`];
+  const t = facts[`group:${el.group}:${el.kind}`] || facts[`group:${el.group}`]; // a group's template, or one for a kind of it
   if (!t) return null;
   const fill = (text) => text && text.replace(/\{(\w+)([|?])([^}]*)\}/g, (_, f, op, rest) => {
     const v = el[f];

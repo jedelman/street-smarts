@@ -51,7 +51,25 @@
  "unit_sqft_total": 646240,
  "buildings": 1707,
  "roofs_inferred": 1272,
- "trees": 4092,
+ "trees": 6932,
  "corners": 83,
+ "streets": {
+  "km": {
+   "walking": 4.44,
+   "partial": 9.14,
+   "oneway": 5.54,
+   "parking": 5.54
+  },
+  "lines": {
+   "walking": 45,
+   "partial": 79,
+   "oneway": 83,
+   "parking": 55
+  },
+  "depaved_m2": 137101,
+  "repaved_m2": 49650,
+  "planted_m2": 79526,
+  "new_trees": 2840
+ },
  "built": "2026-11-27"
 }
