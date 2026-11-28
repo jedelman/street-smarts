@@ -51,7 +51,7 @@
  "unit_sqft_total": 646240,
  "buildings": 1707,
  "roofs_inferred": 1272,
- "trees": 6932,
+ "trees": 6951,
  "corners": 83,
  "streets": {
   "km": {
@@ -69,7 +69,14 @@
   "depaved_m2": 137101,
   "repaved_m2": 49650,
   "planted_m2": 79526,
-  "new_trees": 2840
+  "new_trees": 2859
+ },
+ "courtyards": {
+  "count": 20,
+  "with_court": 19,
+  "land_m2": 13332,
+  "lots": 186,
+  "shops_onto_them": 47
  },
  "built": "2026-11-27"
 }

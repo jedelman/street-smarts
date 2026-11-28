@@ -46,6 +46,7 @@ import pack_glb  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(__file__))
 import chorus as ghent_chorus  # noqa: E402
+import courtyards  # noqa: E402
 
 SURVEY = os.path.join(ROOT, "data/ghent/survey.json")
 PROPOSAL = os.path.join(ROOT, "data/ghent/proposal.json")
@@ -60,14 +61,15 @@ HOUSE_USES = ("Single Family", "Duplex", "Triplex", "Fourplex")
 STREET_HALF = {"arterial/collector": 6.0, "residential": 4.5}   # half a carriageway, metres (ours)
 SIDEWALK_W = 2.1
 Y = {"street": 0.02, "lot": 0.08, "sidewalk": 0.14, "line": 0.15, "water": -0.9,  # the water a metre down, behind a bank (ours)
-     "pavers": 0.04, "soft": 0.05, "planting": 0.09}  # the streets this change remakes
+     "pavers": 0.04, "soft": 0.05, "planting": 0.09,  # the streets this change remakes
+     "court": 0.11}  # the courtyard passages, a step above the lawns they cross
 FIRST_FLOOR = 0.85    # a Ghent house's first floor stands above the ground: about five steps up (tools/ghent/yard-photos.md)
 FLOOR_M = 3.1
 
 COLORS = {
     "lawn": "#8b995c", "lawn_converted": "#a9a55e", "street": "#57544f", "sidewalk": "#cdc6b6",
     "water": "#4d6f7c", "bank": "#7f7668", "deck": "#bdb5a6",
-    "pavers": "#8f857a", "soft": "#cdbd93", "planting": "#5f7d3c",
+    "pavers": "#8f857a", "soft": "#cdbd93", "planting": "#5f7d3c", "court": "#9a7764",
     "line_hcg2": "#c99a3e", "line_league": "#efe9da",
     "roof_slate": "#4b4f53", "roof_brown": "#5d4f45", "roof_red": "#6e3d30", "roof_flat": "#6f6a62",
     "wall_brick": "#8f4c37", "wall_brick2": "#a0603f", "wall_cream": "#e6dbc0", "wall_white": "#efeadf",
@@ -532,6 +534,8 @@ def everyday_bundle(parcels, plan, detail, doors):
     kind_of = {b: k["id"] for k in E["kinds"] for b in k["businesses"]}
     proposed = []
     for sh in detail["shops"]:
+        if sh.get("court"):
+            continue  # a business's second front, onto a courtyard: counted once, at its street door
         w = detail["walls"][sh["wall"]]
         x, y = w["ax"] + w["dx"] * sh["door"] + w["nx"] * 1.6, w["ay"] + w["dy"] * sh["door"] + w["ny"] * 1.6
         k = kind_of.get(sh["business"])
@@ -661,7 +665,36 @@ def main(check=False):
             "A corner where every street meeting it has gone car-free or shared, paved over in this change (ours)."]}
     open_streets = unary_union([r[k] for r in remade.values() for k in ("pavers", "soft") if r["treatment"] in ("walking", "partial") and not r[k].is_empty]
                                + [paved_corners])
-    taken = covered.union(walks).union(water)
+    # The courtyards (courtyards.py's rule): passages the city buys through blocks' back yards, next to buildings the baseline
+    # converts, each opening into a courtyard where it's widest; brick, with a planted bed and a tree at the courtyard's heart.
+    courts = courtyards.find(S, plan, [Polygon(b["poly"]).buffer(0) if len(b["poly"]) >= 3 else Polygon() for b in S["buildings"]],
+                             [(LineString(s["line"]), s["name"]) for s in S["streets"]])
+    court_all = unary_union([c["passage"].union(c["court"]) if c["court"] is not None else c["passage"] for c in courts]) if courts else Polygon()
+    court_shop_buildings = {bi for c in courts for bi in c["converted"]}
+    for k, c in enumerate(courts):
+        whole = c["passage"].union(c["court"]) if c["court"] is not None else c["passage"]
+        bed = Polygon()
+        if c["court"] is not None:
+            mid = c["court"].centroid
+            bed = mid.buffer(2.2, quad_segs=6).intersection(c["court"])
+            planted.append((round(mid.x, 2), round(mid.y, 2), -1))
+        geo, pg = Geo(), Geo()
+        for q in polys(whole.difference(bed).buffer(0)):
+            geo.flat(q, Y["court"])
+        for q in polys(bed):
+            pg.flat(q, Y["court"] + 0.06)
+        src = f"courtyard:{k}"
+        U.node(f"courtyard_{k}", {"group": "streets", "kind": "walkway", "source": src}, {"court": geo, **({"planting": pg} if not bed.is_empty else {})})
+        a, b = (addr_title(n) for n in c["streets"])
+        n_lots, m2 = len(c["lots"]), sum(c["lots"].values())
+        facts[src] = {"name": "a courtyard passage", "arrival": f"Into a courtyard passage between {a} and {b}.", "answer": [
+            f"A passage through this block's back yards, joining {a} and {b}{', opening into a courtyard' if c['court'] is not None else ''}: "
+            f"about {m2:,.0f} m² the city would buy, from {n_lots} lot{'s' if n_lots != 1 else ''}.",
+            f"Shops open onto it from the backs of {len(c['converted'])} building{'s' if len(c['converted']) != 1 else ''} the baseline converts.",
+            "The second half of the first change to the baseline. Where it runs is our rule (through open ground at least 2 m from every "
+            "building, between two streets, past a converted building); the lots and buildings are the City's."]}
+    open_streets = open_streets.union(court_all)
+    taken = covered.union(walks).union(water).union(court_all)
     # The water itself, a metre down (ours), and a bank from it up to the street wherever it meets land: not where the
     # City's polygon was cut off at the edge of what's drawn.
     edge_of_drawing = league.buffer(400 * 0.3048).boundary  # survey.py's ring of neighbours, 400 ft
@@ -862,6 +895,8 @@ def main(check=False):
         # The face to the street: the proposal's front for its parcel's main building, else the longest wall
         # that faces a street within 25 m.
         wall_ids = []
+        court_face = set()  # walls of a converted building that face a courtyard passage: they open a second shop onto it
+        opens_court = main_b and r.get("status") == "converted" and bi in court_shop_buildings
         for i in range(len(ring)):
             a, c = ring[i], ring[(i + 1) % len(ring)]
             dx, dy = c[0] - a[0], c[1] - a[1]
@@ -873,9 +908,12 @@ def main(check=False):
             mid = Point((a[0] + c[0]) / 2 + nx * 3, (a[1] + c[1]) / 2 + ny * 3)
             hidden = blocked(bi, a, c, (nx, ny))
             public = covered.distance(mid) < 22 and not hidden
+            faces_court = opens_court and not hidden and court_all.buffer(1.5).contains(mid)
             detail["walls"].append({"ax": a[0], "ay": a[1], "dx": dx / L, "dy": dy / L, "nx": nx, "ny": ny, "length": L,
-                                    "public": public, "on_hole": False, "building": src})
+                                    "public": public or faces_court, "on_hole": False, "building": src})
             wall_ids.append((len(detail["walls"]) - 1, L, public, a, c))
+            if faces_court:
+                court_face.add(len(detail["walls"]) - 1)
         # Which wall is the front: the one nearest the proposal's front edge, else the longest public one.
         front_w = None
         if front:
@@ -892,6 +930,9 @@ def main(check=False):
         if not front_w:
             pub = [w for w in wall_ids if w and w[2]]
             front_w = max(pub, key=lambda w: w[1]) if pub else None
+        # The courtyard front: the longest wall facing a passage that isn't the street front; its door in the middle bay.
+        court_w = max((w for w in wall_ids if w and w[0] in court_face and (not front_w or w[0] != front_w[0])), key=lambda w: w[1], default=None)
+        court_door = None
         door_at = None
         for w in wall_ids:
             if not w:
@@ -902,6 +943,8 @@ def main(check=False):
                 continue
             slots = [(k + 0.5) * L / n for k in range(n)]
             is_front = front_w is not None and wid == front_w[0]
+            if court_w is not None and wid == court_w[0]:
+                court_door = min(slots, key=lambda q: abs(q - L / 2))
             if is_front:
                 # The door: a seeded slot, or the nearest one to it whose doorstep isn't inside a building.
                 k = min(n - 1, max(0, int(h01(bi, "door") * n))) if n > 2 else n // 2
@@ -915,6 +958,10 @@ def main(check=False):
             for f in range(nf):
                 y0 = first + f * FLOOR_M
                 for s in slots:
+                    if f == 0 and court_door is not None and court_w is not None and wid == court_w[0] and s == court_door:
+                        detail["openings"].append({"wall": wid, "kind": "door", "floor": 0, "along": s, "z": max(0.0, first - 0.15),
+                                                   "width": 1.0, "height": 2.2})
+                        continue
                     if is_front and f == 0 and s == door_at:
                         detail["openings"].append({"wall": wid, "kind": "door", "floor": 0, "along": s, "z": max(0.0, first - 0.15),
                                                    "width": 1.0, "height": 2.2})
@@ -950,6 +997,14 @@ def main(check=False):
             lo = max(0.3, min(door_at - span / 2, L - 0.3 - span))
             detail["shops"].append({"wall": wid, "lo": lo, "hi": lo + span, "door": door_at, "door_width": 1.0, "door_height": 2.2,
                                     "typology": typ, "business": r["business"], "source": src, "first": first})
+            # And its second front, onto the courtyard passage behind it.
+            if court_w is not None and court_door is not None:
+                cw, cL = court_w[0], court_w[1]
+                cspan = max(2.4, min(cL - 0.6, 9.0))
+                clo = max(0.3, min(court_door - cspan / 2, cL - 0.3 - cspan))
+                detail["shops"].append({"wall": cw, "lo": clo, "hi": clo + cspan, "door": court_door, "door_width": 1.0, "door_height": 2.2,
+                                        "typology": typ if typ != "storefront" else "house", "business": r["business"], "source": src,
+                                        "first": first, "court": True})
 
     # --- the trees
     trees = []
@@ -1136,6 +1191,10 @@ def main(check=False):
             "planted_m2": round(sum(r["planting"].area for r in remade.values())),
             "new_trees": len(planted),
         },
+        "courtyards": {"count": len(courts), "with_court": sum(1 for c in courts if c["court"] is not None),
+                       "land_m2": round(sum(sum(c["lots"].values()) for c in courts)),
+                       "lots": len({g for c in courts for g in c["lots"]}),
+                       "shops_onto_them": sum(1 for sh in detail["shops"] if sh.get("court"))},
         "built": S["meta"]["built"],
     }
     site = {

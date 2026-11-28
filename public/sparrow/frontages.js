@@ -613,6 +613,7 @@ export function buildFrontages(scene, detail, { coarse = false, uses = null } = 
   // Each front's sign: its own name and face, from a stream of its own (so the front's shape is what it was), measured
   // now and lettered once every sign is known.
   const signs = new Map(), pendingLetters = [], usedNames = new Set();
+  const nameBySource = new Map(); // a business with a second front (onto a courtyard) keeps its one name and face
   const [mc, mg] = canvas(8, 8);
   const REF_PX = 44;
   const aspectOf = (sgn) => { mg.font = cssFont(sgn.face, REF_PX); return (mg.measureText(lettered(sgn.text, sgn.face)).width + REF_PX * 0.4) / Math.round(REF_PX * 1.32); };
@@ -633,10 +634,17 @@ export function buildFrontages(scene, detail, { coarse = false, uses = null } = 
     const X = (x) => lo + x; // positions along the run (0..L) map to the wall's own `along`
     const srng = rngFor(`${id}:sign`);
     // A name nobody else on the site has: individually owned shops, not a chain (redrawn, in a fixed order, so it holds).
-    let text = nameFor(biz, srng);
-    for (let k = 0; k < 12 && usedNames.has(text); k++) text = nameFor(biz, srng);
-    usedNames.add(text);
-    const sign = { key: id, text, face: faceFor(biz, srng) };
+    const source = row[10] || null;
+    let text, face;
+    if (source && nameBySource.has(source)) ({ text, face } = nameBySource.get(source));
+    else {
+      text = nameFor(biz, srng);
+      for (let k = 0; k < 12 && usedNames.has(text); k++) text = nameFor(biz, srng);
+      usedNames.add(text);
+      face = faceFor(biz, srng);
+      if (source) nameBySource.set(source, { text, face });
+    }
+    const sign = { key: id, text, face };
     signs.set(id, sign);
     const aspect = aspectOf(sign);
     const grown = sh.keep
