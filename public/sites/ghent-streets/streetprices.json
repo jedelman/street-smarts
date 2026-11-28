@@ -1,0 +1,116 @@
+{
+ "version": 1,
+ "checked": "2026-11-28",
+ "rule": "Each price is a range, low to high, as published or as summarised from the published figures; a total is the lows added up and the highs added up. Every figure was read on its source page on the date given. The quantities are the model's: the street surfaces the rule draws and the courtyard land it buys. Prices are as published, not adjusted for inflation or for Norfolk.",
+ "prices": {
+  "remove": {
+   "what": "Taking up the asphalt, down through its base, and hauling it away",
+   "low": 13.08, "high": 30.80, "unit": "sq yd",
+   "how": "The middle half of the 46 winning bids on Virginia road contracts of 2,000 sq yd or more, July 2024 to August 2026 (median $18.65). Our summary of VDOT's sheet; a job this size would sit at or below the low end, and one Norfolk contract of 7,812 sq yd was let at $5.50.",
+   "sources": [
+    {"cite": "VDOT, Bid Price History, July 1, 2024 to August 1, 2026, pay item 508SD20-0004", "date": "report generated 2026-11-02",
+     "url": "https://www.vdot.virginia.gov/media/vdotvirginiagov/doing-business/technical-guidance-and-support/construction/items-codes/2yearhistory_acc.xlsx",
+     "quote": "DEMO. OF PAVEMENT FLEXIBLE / SY"},
+    {"cite": "VDOT, 2020 Road and Bridge Specifications, Sec. 508.03",
+     "url": "https://www.vdot.virginia.gov/media/vdotvirginiagov/doing-business/technical-guidance-and-support/technical-guidance-documents/construction/VDOT_2020_RB_Specs_acc071522.pdf",
+     "quote": "This price shall include performing all demolition, removing and disposing of pavement, base, subbase and stabilized subgrade materials."}
+   ]
+  },
+  "pavers": {
+   "what": "Pavers, for the firm lanes, the paved corners and the courtyards",
+   "low": 18.25, "high": 32.51, "unit": "sq ft",
+   "how": "Priced as permeable pavers, the only paver costs we found from public sources. The low end is a national construction-cost compilation; the high end is the average of a Maryland county's paid projects, small and on private land. A lane fire engines use needs a heavier base, which points toward the high end.",
+   "sources": [
+    {"cite": "Headwaters Economics, Green Infrastructure Maintenance Costs (from RSMeans, 2020)", "date": "September 2022",
+     "url": "https://headwaterseconomics.org/wp-content/uploads/2022HE-GreenInfrastructure.pdf",
+     "quote": "Permeable Pavement. For parking lots of varying sizes, typically small to medium lots. $18.25 per sq. ft."},
+    {"cite": "Montgomery County (MD) DEP, RainScapes Rewards Rebate Project Costs, FY2022-FY2024", "date": "paid projects FY2022-FY2024",
+     "url": "https://apps.montgomerycountymd.gov/Rainscapes/Docs/rainscapes-project-cost.docx",
+     "quote": "Permeable Pavers ($14 per SF rebate) | 533 square feet | $32.51"}
+   ],
+   "checks": [
+    {"cite": "Georgia DNR Coastal Management Program, GI/LID pilot cost data (seven sites, 2018-2023)", "url": "https://georgiawildlife.com/sites/default/files/crd/CZM/GreenGrowth/309-1.5_2303%20Cost%20Data%20Factsheet.pdf",
+     "quote": "The cost per area of permeable pavement ranged from $11.28/SF to $57.35/SF, with an average of $27.54/SF."},
+    {"cite": "DC Department of Energy & Environment, RiverSmart permeable surface rebate", "url": "https://doee.dc.gov/service/permeable-pavers-and-re-vegetation",
+     "quote": "On average, the cost of installing permeable pavers or re-vegetating an area is approximately $30-$40 per square foot."},
+    {"cite": "US EPA, Stormwater Best Management Practice: Permeable Pavements (2021, citing VDEQ 2013, in 2019 dollars)", "url": "https://www.epa.gov/system/files/documents/2021-11/bmp-permeable-pavements.pdf",
+     "quote": "$7 to $14 per square foot for PICP (VDEQ, 2013)"}
+   ]
+  },
+  "soft": {
+   "what": "A soft surface to walk on (decomposed granite)",
+   "low": 4, "high": 16, "unit": "sq ft",
+   "how": "The weakest price here: we found no public agency's figure for decomposed granite or stone dust, only a magazine and a consumer cost guide relaying one San Diego contractor.",
+   "sources": [
+    {"cite": "Gardenista, Hardscaping 101: Decomposed Granite", "date": "2023-06-20",
+     "url": "https://www.gardenista.com/posts/hardscaping-101-decomposed-granite",
+     "quote": "The cost to have a contractor install a path or patio is approximately $4 to $6 per square foot, depending on conditions and whether stabilizers are added."},
+    {"cite": "ThePricer, How Much Does Decomposed Granite Cost?", "date": "modified 2026-09-05",
+     "url": "https://www.thepricer.org/decomposed-granite-cost/",
+     "quote": "One current San Diego contractor lists about $8 to $16 per square foot installed for a properly built DG surface"}
+   ]
+  },
+  "planting": {
+   "what": "Planted beds and strips",
+   "low": 7, "high": 16, "unit": "sq ft",
+   "how": "The range of a Maryland county's paid native-planting projects (average $14.61, projects averaging 1,060 sq ft, on private land). DC's older range for replanting former pavement sits inside it.",
+   "sources": [
+    {"cite": "Montgomery County (MD) DEP, RainScapes Rewards Rebate Project Costs, FY2022-FY2024", "date": "paid projects FY2022-FY2024",
+     "url": "https://apps.montgomerycountymd.gov/Rainscapes/Docs/rainscapes-project-cost.docx",
+     "quote": "Conservation Landscape ($5-$6 per SF rebate) | 1060 square feet | $14.61 | $7-$16"}
+   ],
+   "checks": [
+    {"cite": "DC Department of Energy & Environment, RiverSmart Homes flyer (2016)", "url": "https://doee.dc.gov/sites/default/files/dc/sites/ddoe/publication/attachments/RiverSmart%20Homes%20-%20Pervious%20Pavers%20and%20Re-Vegetation%20Flyer.pdf",
+     "quote": "Re-Vegetation • 200 square foot minimum area • Costs $6-13 per square foot on average"}
+   ]
+  },
+  "trees": {
+   "what": "Street trees, planted",
+   "low": 781, "high": 3110, "unit": "tree",
+   "how": "The low end is the lower quartile of 33 winning bids for trees on Virginia road contracts (median $990; our summary of VDOT's sheet), where the price includes the planting pit, mulch, watering and replacing trees that die. The high end is what New York's parks department pays contractors to plant a street tree.",
+   "sources": [
+    {"cite": "VDOT, Bid Price History, July 1, 2024 to August 1, 2026, pay item 605SX20-0019", "date": "report generated 2026-11-02",
+     "url": "https://www.vdot.virginia.gov/media/vdotvirginiagov/doing-business/technical-guidance-and-support/construction/items-codes/2yearhistory_acc.xlsx",
+     "quote": "NS TREE / EA"},
+    {"cite": "New York City Council, Report on the Fiscal 2026 Executive Plan, Department of Parks and Recreation", "date": "May 2025",
+     "url": "https://council.nyc.gov/budget/wp-content/uploads/sites/54/2025/05/Department-of-Parks-and-Recreation-1.pdf",
+     "quote": "The tree planting will be carried out by contractors at a cost of $3,110 per tree."}
+   ]
+  },
+  "upkeep_pavers": {
+   "what": "Keeping up the pavers",
+   "low": 0.15, "high": 0.15, "unit": "sq ft a year",
+   "how": "One figure, from a national construction-cost compilation: inspection, sweeping, topping up the joints.",
+   "sources": [
+    {"cite": "Headwaters Economics, Green Infrastructure Maintenance Costs (from RSMeans, 2020)", "date": "September 2022",
+     "url": "https://headwaterseconomics.org/wp-content/uploads/2022HE-GreenInfrastructure.pdf",
+     "quote": "Permeable Pavement ... Ongoing Annual Maintenance $0.15 per sq. ft."}
+   ]
+  },
+  "upkeep_planting": {
+   "what": "Keeping up the planting",
+   "low": 0.16, "high": 0.16, "unit": "sq ft a year",
+   "how": "One figure, the same compilation's for bioretention, which it lists for street planters: mowing, weeding, replanting.",
+   "sources": [
+    {"cite": "Headwaters Economics, Green Infrastructure Maintenance Costs (from RSMeans, 2020)", "date": "September 2022",
+     "url": "https://headwaterseconomics.org/wp-content/uploads/2022HE-GreenInfrastructure.pdf",
+     "quote": "Bioretention. For parking lots, street planters, landscape beds near buildings. $18.00 per sq. ft. ... $0.16 per sq. ft."}
+   ]
+  }
+ },
+ "land": {
+  "what": "The courtyard land, at the City's assessment",
+  "how": "Each lot's FY26 assessed land value per square foot, times the square feet the courtyard takes from it. What the City's assessors say the land is worth, not a price: a sale is negotiated, or a court sets it, and the owner may be owed for what the rest of the lot loses.",
+  "sources": [
+   {"cite": "City of Norfolk, Real Estate Assessment FY26 (data.norfolk.gov)", "url": "https://data.norfolk.gov/d/m5ya-5grb", "quote": "current_land_value; land_square_footage"}
+  ]
+ },
+ "not_priced": [
+  "Curbs, gutters and storm drains moved or added where a lane becomes planting: we found no unit cost that fits.",
+  "The water, sewer and gas mains under the streets. Trees can't go over some of them, and the model doesn't know where they run.",
+  "Design, engineering, contingency, and the traffic study that decides which way each one-way street runs.",
+  "Keeping up the soft surface and the trees: no source found.",
+  "Taking up whatever paving the courtyards' back yards have now, and fencing or walls along the passages.",
+  "Fitting out the shops that open onto the courtyards: the owners' cost, as with every conversion in the baseline."
+ ]
+}

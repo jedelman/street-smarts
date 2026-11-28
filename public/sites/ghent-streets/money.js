@@ -6,10 +6,13 @@
 //     (everyday.js, walkgraph.js), from the lot last touched or where you stand.
 //   - How rent might change: a range from studies of home prices near new restaurants, cafés and shops, quoted and
 //     checked against their sources; no good study measures rents directly, and the panel says so.
+//   - The streets and courtyards (the first change to the baseline): the model's quantities at sourced unit prices, as
+//     ranges, with what isn't priced (streetcost.js, streetprices.json).
 // Live: it renders afresh each time it opens.
 import { loadEveryday, locate } from "./everyday.js";
 import { summary } from "./walkgraph.js";
 import { indexed, range, monthly } from "./shoprent.js";
+import { totals, streetCost, courtyardCost, sum, span, SQFT_PER_M2, SQYD_PER_M2 } from "./streetcost.js";
 
 const BRIEF2 = "https://jason-edelman.org/ghent-streets/policy/brief-02.html";
 const BRIEF1 = "https://jason-edelman.org/ghent-streets/policy/brief-01.html";
@@ -30,6 +33,27 @@ const pct = (f) => `${Math.round(f * 100)}%`;
 const src = (k) => `(<a href="${STUDIES[k].url}" target="_blank" rel="noopener">${STUDIES[k].cite}</a>)`;
 let shopRents = null;
 const loadShopRents = () => shopRents || (shopRents = fetch(new URL("./shoprents.json", import.meta.url)).then((r) => (r.ok ? r.json() : null)).catch(() => null));
+const getJSON = (name) => fetch(new URL(name, import.meta.url)).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+let streetMoney = null;
+const loadStreetMoney = () => streetMoney || (streetMoney = Promise.all([getJSON("./changes.json"), getJSON("./streetprices.json")])
+  .then(([changes, prices]) => (changes && prices ? { changes, prices } : null)));
+const plural = (n, one, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
+
+/** The touched remade street line or courtyard's cost, or null. */
+async function piecePeek(el) {
+  const sm = await loadStreetMoney();
+  if (!sm) return null;
+  const piece = sm.changes.streets.pieces[el.source];
+  if (piece) {
+    const what = piece.treatment === "corners" ? "Paving every corner where only walking and shared streets meet" : `Remaking this stretch of ${piece.name}`;
+    return { key: `money:${el.source}`, text: `${what}: about ${span(sum(streetCost(piece, sm.prices)))}, at sourced prices. What the streets and courtyards cost.`.replace(/&ndash;/g, "–") };
+  }
+  const m = /^courtyard:(\d+)$/.exec(el.source);
+  const c = m && sm.changes.courtyards[+m[1]];
+  if (!c) return null;
+  const r = courtyardCost(c, sm.prices);
+  return { key: `money:${el.source}`, text: `This passage would cost the city about ${span(sum(r.parts))}: ${span(r.parts.land)} for the land at its assessment, the rest to pave and plant it.`.replace(/&ndash;/g, "–") };
+}
 
 /**
  * In context (main.js surface): touching a lot, what it would rent for as a shop if the proposal converts it (by
@@ -37,6 +61,7 @@ const loadShopRents = () => shopRents || (shopRents = fetch(new URL("./shoprents
  */
 export async function peek(ctx) {
   const el = ctx.reason === "touch" && ctx.touched;
+  if (el && el.source && /^(street:|courtyard:)/.test(el.source)) return piecePeek(el);
   if (!el || !el.source || !el.source.startsWith("parcel:") || !el.facts) return null;
   const gpin = el.source.slice(7);
   const d = await loadEveryday();
@@ -54,10 +79,11 @@ export async function peek(ctx) {
 
 export async function render(el, ctx) {
   el.textContent = "Working it out…";
-  const [d, n, sr] = await Promise.all([
+  const [d, n, sr, sm] = await Promise.all([
     loadEveryday(),
     fetch(new URL("./numbers.json", import.meta.url)).then((r) => (r.ok ? r.json() : null)).catch(() => null),
     loadShopRents(),
+    loadStreetMoney(),
   ]);
   const at = locate(d, ctx), t = d.tracts[at.tract];
   const S = summary(d, at.origin, 10);
@@ -119,10 +145,12 @@ export async function render(el, ctx) {
       ${sr.left_out.map((x) => `<p class="small">Left out: ${esc(x.city)}. ${esc(x.why)}</p>`).join("")}
       <p class="small">${esc(sr.rule)}</p>`;
   }
+  const [streets, streetsHow] = sm ? streetsCards(sm, card) : ["", ""];
   el.innerHTML = `
-    <p class="lede">What we pay and what we get, today and after the change: for the city, for a household here, and for the ground floor.</p>
+    <p class="lede">What we pay and what we get, today and after the change: for the city, for a household here, for the ground floor, and for the streets and courtyards.</p>
     <div class="scales">${city}${household}</div>
     ${floor ? `<div class="scales one">${floor}</div>` : ""}
+    ${streets ? `<div class="scales one">${streets}</div>` : ""}
     <h3>How rent might change</h3>
     <p>No good study measures what small businesses opening nearby do to rents. The evidence is on home prices, and it runs from nothing to a few percent:</p>
     <ul class="evidence">
@@ -133,7 +161,54 @@ export async function render(el, ctx) {
     </ul>
     <p>Two things weigh on renters either way. A rent rise falls on everyone, including people who never use the new places: renters may &ldquo;pay higher rents for amenities that they do not value as much&rdquo; ${src("couture")}. And a ground floor that's a home now and becomes a shop is one less home; more housing tends to mean lower rents nearby (&ldquo;for every 10% increase in the housing stock, rents decrease 1%&rdquo; ${src("li")}).</p>
     ${floorHow}
+    ${streetsHow}
     <p>What it costs an owner to open: under the amendment, a café in an existing ground floor needs a zoning certificate, and Architectural Review Board review for any exterior work (<a href="${BRIEF1}" target="_blank" rel="noopener">Policy Brief No.&nbsp;1</a>). Today no permit can allow it.</p>
     ${n ? `<p class="small">In this model: ${n.converted_by_kind.food} cafés and restaurants, ${n.converted_by_kind.retail} shops and ${n.converted_by_kind.services} services, in the brief's stated mix, each at most 3,500 sq ft. The walk shows the ceiling; the brief prices the 15 to 40 that might open. Rent: ${d.sources.rent}.</p>` : ""}
     <p><a class="more" href="${BRIEF2}" target="_blank" rel="noopener">The city's side, sourced: Policy Brief No.&nbsp;2 &rarr;</a></p>`;
+}
+
+/** The streets and courtyards: the card (pays and gets) and how it's priced (quantities, prices, sources, what isn't). */
+function streetsCards({ changes, prices }, card) {
+  const T = totals(changes, prices), q = T.quantities, st = changes.streets, P = prices.prices;
+  const km = (k) => st.km[k].toFixed(1);
+  const kmAll = Object.values(st.km).reduce((a, b) => a + b, 0);
+  const shops = changes.courtyards.reduce((a, c) => a + c.shops, 0);
+  const acres = (m2) => (m2 / 4046.86).toFixed(0);
+  const sqft = (m2) => Math.round(m2 * SQFT_PER_M2).toLocaleString("en-US");
+  const lots = changes.courtyards.reduce((a, c) => a + Object.keys(c.lots).length, 0);
+  const per = changes.courtyards.flatMap((c) => Object.values(c.lots).map((l) => l.land_per_sqft)).filter((v) => v != null);
+  const price = (v) => (v < 100 && v % 1 ? `$${v.toFixed(2)}` : money(v));
+  const unit = (p) => `${price(p.low)}${p.high !== p.low ? `&ndash;${price(p.high)}` : ""} a ${p.unit.replace(/ a year$/, "")}${/ a year$/.test(p.unit) ? " a year" : ""}`;
+  const cents = (p) => `$${p.low.toFixed(2)} a sq ft a year`;
+  const c = card("The streets and courtyards", "The first change to the baseline, paid for by the city", [
+    ["Today", "Repaving and patching these streets as they wear. Not priced here, so the figures below are gross: they don't take off what the city would stop spending on asphalt.",
+      `${kmAll.toFixed(1)} km of streets, most of their width for cars and parking.`],
+    ["After the change", `<b>${span(sum(T.streets))}</b> to remake the streets, once. <b>${span(sum(T.courts))}</b> for ${plural(changes.courtyards.length, "courtyard passage")}, ${span(T.courts.land)} of it their land at the City's assessment. Then about <b>${span(T.upkeep)} a year</b> to keep up the pavers and planting.`,
+      `${km("walking")} km of walking streets and ${km("partial")} km of partial walking streets; ${km("oneway")} km one-way and ${km("parking")} km with their parking given to planting. ${plural(q.trees + q.court_trees, "new tree")} and about ${acres(q.planting_m2 + q.court_planting_m2)} acres of planting. ${plural(changes.courtyards.length, "courtyard passage")} through the blocks, with ${plural(shops, "shop")} opening onto them.`],
+  ]);
+  const row = (label, qty, price, total) => `<tr><th scope="row">${label}</th><td>${qty}</td><td>${price}</td><td>${total}</td></tr>`;
+  const sources = (k, p) => `<li><b>${esc(p.what)}:</b> ${esc(p.how)} ${p.sources.map((s) => `&ldquo;${esc(s.quote)}&rdquo; (<a href="${s.url}" target="_blank" rel="noopener">${esc(s.cite)}</a>${s.date ? `, ${esc(s.date)}` : ""})`).join("; ")}.${
+    p.checks ? ` Checked against: ${p.checks.map((s) => `&ldquo;${esc(s.quote)}&rdquo; (<a href="${s.url}" target="_blank" rel="noopener">${esc(s.cite)}</a>)`).join("; ")}.` : ""}</li>`;
+  const how = `<h3>What the streets and courtyards cost</h3>
+    <p>The model's own quantities (the surfaces its rule draws, the land its courtyards take) at unit prices from public agencies where we could find them. Each price is a range; the totals add the lows and the highs. The ranges are wide because the honest prices are: the same work is bid at very different prices from job to job.</p>
+    <table class="everyday rents"><caption>Once, to build</caption>
+    <thead><tr><th scope="col"></th><th scope="col">How much</th><th scope="col">Price</th><th scope="col">Cost</th></tr></thead><tbody>
+    ${row("Taking up the asphalt", `${Math.round(q.removed_m2 * SQYD_PER_M2).toLocaleString("en-US")} sq yd`, unit(P.remove), span(T.streets.remove))}
+    ${row("Pavers: firm lanes and corners", `${sqft(q.pavers_m2)} sq ft`, unit(P.pavers), span(T.streets.pavers))}
+    ${row("A soft surface to walk on", `${sqft(q.soft_m2)} sq ft`, unit(P.soft), span(T.streets.soft))}
+    ${row("Planted beds and strips", `${sqft(q.planting_m2)} sq ft`, unit(P.planting), span(T.streets.planting))}
+    ${row("Street trees", q.trees.toLocaleString("en-US"), unit(P.trees), span(T.streets.trees))}
+    ${row("<b>The streets</b>", "", "", `<b>${span(sum(T.streets))}</b>`)}
+    ${row("Courtyard land", `${sqft(q.land_m2)} sq ft, from ${plural(lots, "lot")}`, `the FY26 assessment, ${money(Math.min(...per))}&ndash;${money(Math.max(...per))} a sq ft`, span(T.courts.land))}
+    ${row("Courtyard paving", `${sqft(q.court_pavers_m2)} sq ft`, unit(P.pavers), span(T.courts.pavers))}
+    ${row("Courtyard beds and trees", `${sqft(q.court_planting_m2)} sq ft; ${q.court_trees} trees`, "as above", span([T.courts.planting[0] + T.courts.trees[0], T.courts.planting[1] + T.courts.trees[1]]))}
+    ${row("<b>The courtyards</b>", "", "", `<b>${span(sum(T.courts))}</b>`)}
+    </tbody></table>
+    <p>Then, a year: about <b>${span(T.upkeep)}</b> to keep up ${sqft(q.pavers_m2 + q.court_pavers_m2)} sq ft of pavers (${cents(P.upkeep_pavers)}) and ${sqft(q.planting_m2 + q.court_planting_m2)} sq ft of planting (${cents(P.upkeep_planting)}).${T.unassessed ? ` ${plural(T.unassessed, "lot")} the courtyards cross ${T.unassessed === 1 ? "has" : "have"} no assessment to go by, and ${T.unassessed === 1 ? "isn't" : "aren't"} priced.` : ""}</p>
+    <ul class="evidence">${Object.entries(P).map(([k, p]) => sources(k, p)).join("")}
+      <li><b>${esc(prices.land.what)}:</b> ${esc(prices.land.how)} (<a href="${prices.land.sources[0].url}" target="_blank" rel="noopener">${esc(prices.land.sources[0].cite)}</a>)</li></ul>
+    <p>Not priced:</p>
+    <ul class="evidence">${prices.not_priced.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+    <p class="small">${esc(prices.rule)} Checked ${esc(prices.checked)}. The streets' rule: ${esc(st.rule.note)}</p>`;
+  return [c, how];
 }

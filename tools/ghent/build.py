@@ -671,6 +671,9 @@ def main(check=False):
                              [(LineString(s["line"]), s["name"]) for s in S["streets"]])
     court_all = unary_union([c["passage"].union(c["court"]) if c["court"] is not None else c["passage"] for c in courts]) if courts else Polygon()
     court_shop_buildings = {bi for c in courts for bi in c["converted"]}
+    court_bed_m2 = []
+    court_near = [(c["passage"].union(c["court"]) if c["court"] is not None else c["passage"]).buffer(1.5) for c in courts]
+    court_shops = [0] * len(courts)  # the shopfronts the buildings loop opens onto each courtyard
     for k, c in enumerate(courts):
         whole = c["passage"].union(c["court"]) if c["court"] is not None else c["passage"]
         bed = Polygon()
@@ -678,6 +681,7 @@ def main(check=False):
             mid = c["court"].centroid
             bed = mid.buffer(2.2, quad_segs=6).intersection(c["court"])
             planted.append((round(mid.x, 2), round(mid.y, 2), -1))
+        court_bed_m2.append(bed.area)
         geo, pg = Geo(), Geo()
         for q in polys(whole.difference(bed).buffer(0)):
             geo.flat(q, Y["court"])
@@ -895,7 +899,7 @@ def main(check=False):
         # The face to the street: the proposal's front for its parcel's main building, else the longest wall
         # that faces a street within 25 m.
         wall_ids = []
-        court_face = set()  # walls of a converted building that face a courtyard passage: they open a second shop onto it
+        court_face = {}  # walls of a converted building that face a courtyard passage (-> which): a second shop opens onto it
         opens_court = main_b and r.get("status") == "converted" and bi in court_shop_buildings
         for i in range(len(ring)):
             a, c = ring[i], ring[(i + 1) % len(ring)]
@@ -913,7 +917,7 @@ def main(check=False):
                                     "public": public or faces_court, "on_hole": False, "building": src})
             wall_ids.append((len(detail["walls"]) - 1, L, public, a, c))
             if faces_court:
-                court_face.add(len(detail["walls"]) - 1)
+                court_face[len(detail["walls"]) - 1] = next((k for k, g in enumerate(court_near) if g.contains(mid)), 0)
         # Which wall is the front: the one nearest the proposal's front edge, else the longest public one.
         front_w = None
         if front:
@@ -1005,7 +1009,13 @@ def main(check=False):
                 detail["shops"].append({"wall": cw, "lo": clo, "hi": clo + cspan, "door": court_door, "door_width": 1.0, "door_height": 2.2,
                                         "typology": typ if typ != "storefront" else "house", "business": r["business"], "source": src,
                                         "first": first, "court": True})
+                court_shops[court_face[cw]] += 1
 
+    # Each courtyard's answer says how many shopfronts the loop above actually opened onto it.
+    for k, n_sh in enumerate(court_shops):
+        facts[f"courtyard:{k}"]["answer"][1] = (
+            f"{n_sh} shop{'s open' if n_sh != 1 else ' opens'} onto it from the back of a building the baseline converts." if n_sh
+            else "The converted buildings beside it don't face it squarely enough, in this model, to open a shop onto it.")
     # --- the trees
     trees = []
     for k, (x, y, form, dbh, name) in enumerate(S["trees"]):
@@ -1241,13 +1251,23 @@ def main(check=False):
     # assessed land value per square foot, the basis of its price), and the streets' areas by surface.
     changes = {
         "version": 1,
-        "streets": {**numbers["streets"], "rule": SP.get("rule")},
+        "streets": {**numbers["streets"], "rule": SP.get("rule"),
+                    # Each remade street line's surfaces, keyed as its facts are (street:NAME:i), and the paved corners.
+                    "pieces": {**{f"street:{seg_of[i]['name']}:{i}": {"name": addr_title(seg_of[i]["name"]), "treatment": r["treatment"],
+                                                                      **{f"{k}_m2": round(r[k].area, 1) for k in ("pavers", "soft", "planting")},
+                                                                      "trees": len(r["trees"])} for i, r in sorted(remade.items())},
+                               "street:corners": {"name": "the paved corners", "treatment": "corners", "pavers_m2": round(paved_corners.area, 1) if paved_corners else 0,
+                                                  "soft_m2": 0, "planting_m2": 0, "trees": 0}}},
         "courtyards": [{"streets": list(c["streets"]), "court": c["court"] is not None,
-                        "lots": {g: {"m2": a, "land_per_sqft": round(parcels[g]["land_value"] / parcels[g]["lot_sqft"], 2)
-                                     if parcels[g].get("land_value") and parcels[g].get("lot_sqft") else None}
+                        # Per square foot of the parcel's own outline: a condominium's cards each give one unit's share of
+                        # the lot's area but the survey adds up all their land values (for single-card lots the City's area
+                        # and the outline's agree to 0.1%).
+                        "lots": {g: {"m2": a, "land_per_sqft": round(parcels[g]["land_value"] / (Polygon(parcels[g]["poly"]).area * 10.7639104), 2)
+                                     if parcels[g].get("land_value") and len(parcels[g]["poly"]) >= 3 else None}
                                  for g, a in sorted(c["lots"].items())},
-                        "paved_m2": round((c["passage"].union(c["court"]) if c["court"] is not None else c["passage"]).area, 1),
-                        "shops": len(c["converted"])} for c in courts],
+                        "paved_m2": round((c["passage"].union(c["court"]) if c["court"] is not None else c["passage"]).area - court_bed_m2[k], 1),
+                        "planting_m2": round(court_bed_m2[k], 1), "trees": 1 if c["court"] is not None else 0,
+                        "shops": court_shops[k]} for k, c in enumerate(courts)],
         "sources": {"streets": SP.get("source"), "land": "City of Norfolk, Real Estate Assessment FY26 (data.norfolk.gov m5ya-5grb): "
                     "land value and lot area, as the survey read them"},
     }
