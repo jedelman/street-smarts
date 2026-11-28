@@ -46,10 +46,14 @@ test("Ghent's mask: the sidewalks connect, and the lots aren't on it", () => {
   assert.equal(n, meta.walkable, "as many walkable cells as the build counted");
   const m = makeMask(bits, meta);
   const S = JSON.parse(readFileSync(new URL("../../data/ghent/survey.json", import.meta.url), "utf8"));
-  // The middle of every lot of some size is off the mask.
+  // The courtyard passages the first change to the baseline buys run through lots on purpose (changes.json): not those.
+  const changes = JSON.parse(readFileSync(new URL("../../public/sites/ghent-streets/changes.json", import.meta.url), "utf8"));
+  const bought = new Set(changes.courtyards.flatMap((c) => Object.keys(c.lots)));
+  assert.ok(bought.size > 0, "some lots give land to a courtyard");
+  // The middle of every other lot of some size is off the mask.
   let checked = 0;
   for (const p of S.parcels) {
-    if (!p.lot_sqft || p.lot_sqft < 8000) continue;
+    if (!p.lot_sqft || p.lot_sqft < 8000 || bought.has(p.gpin)) continue;
     const xs = p.poly.map((q) => q[0]), ys = p.poly.map((q) => q[1]);
     const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
     // only where the box's middle is inside the lot (a convex-enough lot)

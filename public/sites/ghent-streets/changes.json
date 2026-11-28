@@ -1,0 +1,996 @@
+{
+ "version": 1,
+ "streets": {
+  "km": {
+   "walking": 4.44,
+   "partial": 9.14,
+   "oneway": 5.54,
+   "parking": 5.54
+  },
+  "lines": {
+   "walking": 45,
+   "partial": 79,
+   "oneway": 83,
+   "parking": 55
+  },
+  "depaved_m2": 137101,
+  "repaved_m2": 49650,
+  "planted_m2": 79526,
+  "new_trees": 2859,
+  "rule": {
+   "walking_max_driveways_per_100m": 1.0,
+   "driveway_reach_m": 14.0,
+   "note": "Maximal (Jason's choice, 2026-11-28): every residential street walking or partial walking; collectors and arterials one-way, or, already one-way, their parking to planting. Thresholds ours."
+  }
+ },
+ "courtyards": [
+  {
+   "streets": [
+    "CHILDRENS LANE",
+    "HAMPTON BOULEVARD"
+   ],
+   "court": true,
+   "lots": {
+    "1428509814": {
+     "m2": 49.4,
+     "land_per_sqft": 15.21
+    },
+    "1428515000": {
+     "m2": 978.1,
+     "land_per_sqft": 94.52
+    },
+    "1428603617": {
+     "m2": 222.2,
+     "land_per_sqft": 96.21
+    },
+    "1428612011": {
+     "m2": 42.3,
+     "land_per_sqft": 24.0
+    }
+   },
+   "paved_m2": 1291.9,
+   "shops": 2
+  },
+  {
+   "streets": [
+    "REDGATE AVENUE",
+    "HAMPTON BOULEVARD"
+   ],
+   "court": true,
+   "lots": {
+    "1428519679": {
+     "m2": 49.2,
+     "land_per_sqft": 32.57
+    },
+    "1428519688": {
+     "m2": 17.9,
+     "land_per_sqft": 32.57
+    },
+    "1428519731": {
+     "m2": 23.0,
+     "land_per_sqft": 26.91
+    },
+    "1428519750": {
+     "m2": 52.8,
+     "land_per_sqft": 32.57
+    },
+    "1428610607": {
+     "m2": 14.2,
+     "land_per_sqft": 32.57
+    },
+    "1428610636": {
+     "m2": 40.8,
+     "land_per_sqft": 20.08
+    },
+    "1428610664": {
+     "m2": 63.2,
+     "land_per_sqft": 27.36
+    },
+    "1428610728": {
+     "m2": 103.3,
+     "land_per_sqft": 27.65
+    },
+    "1428610757": {
+     "m2": 31.3,
+     "land_per_sqft": 27.53
+    },
+    "1428610800": {
+     "m2": 83.4,
+     "land_per_sqft": 16.36
+    },
+    "1428611612": {
+     "m2": 31.3,
+     "land_per_sqft": 27.58
+    },
+    "1428611631": {
+     "m2": 31.4,
+     "land_per_sqft": 28.08
+    },
+    "1428611650": {
+     "m2": 97.7,
+     "land_per_sqft": 27.58
+    }
+   },
+   "paved_m2": 639.5,
+   "shops": 4
+  },
+  {
+   "streets": [
+    "WESTOVER AVENUE",
+    "GRAYDON AVENUE"
+   ],
+   "court": true,
+   "lots": {
+    "1428610989": {
+     "m2": 174.5,
+     "land_per_sqft": 25.0
+    },
+    "1428611975": {
+     "m2": 98.1,
+     "land_per_sqft": 24.99
+    },
+    "1428612903": {
+     "m2": 15.3,
+     "land_per_sqft": 26.79
+    },
+    "1428621049": {
+     "m2": 126.4,
+     "land_per_sqft": 14.99
+    },
+    "1428622006": {
+     "m2": 182.2,
+     "land_per_sqft": 29.54
+    }
+   },
+   "paved_m2": 596.5,
+   "shops": 2
+  },
+  {
+   "streets": [
+    "W PRINCESS ANNE ROAD",
+    "HAMPTON BOULEVARD"
+   ],
+   "court": true,
+   "lots": {
+    "1428622262": {
+     "m2": 6.0,
+     "land_per_sqft": 28.53
+    },
+    "1428622381": {
+     "m2": 10.3,
+     "land_per_sqft": 17.72
+    },
+    "1428623157": {
+     "m2": 378.7,
+     "land_per_sqft": 22.37
+    },
+    "1428623239": {
+     "m2": 32.7,
+     "land_per_sqft": 29.02
+    },
+    "1428623277": {
+     "m2": 66.0,
+     "land_per_sqft": 26.29
+    },
+    "1428623300": {
+     "m2": 27.7,
+     "land_per_sqft": 27.24
+    },
+    "1428625200": {
+     "m2": 16.0,
+     "land_per_sqft": 29.42
+    }
+   },
+   "paved_m2": 537.1,
+   "shops": 4
+  },
+  {
+   "streets": [
+    "W OLNEY ROAD",
+    "BOISSEVAIN AVENUE"
+   ],
+   "court": true,
+   "lots": {
+    "1428606219": {
+     "m2": 158.5,
+     "land_per_sqft": 25.0
+    },
+    "1428606267": {
+     "m2": 229.4,
+     "land_per_sqft": 24.31
+    },
+    "1428607308": {
+     "m2": 71.0,
+     "land_per_sqft": 38.07
+    },
+    "1428607347": {
+     "m2": 89.8,
+     "land_per_sqft": 39.89
+    }
+   },
+   "paved_m2": 548.6,
+   "shops": 1
+  },
+  {
+   "streets": [
+    "MANTEO STREET",
+    "COLLEY AVENUE"
+   ],
+   "court": true,
+   "lots": {
+    "1428614596": {
+     "m2": 238.4,
+     "land_per_sqft": 327.72
+    },
+    "1428615367": {
+     "m2": 32.4,
+     "land_per_sqft": 42.43
+    },
+    "1428615385": {
+     "m2": 36.1,
+     "land_per_sqft": 41.09
+    },
+    "1428616314": {
+     "m2": 37.3,
+     "land_per_sqft": 41.74
+    },
+    "1428616332": {
+     "m2": 31.2,
+     "land_per_sqft": 44.1
+    },
+    "1428616361": {
+     "m2": 61.0,
+     "land_per_sqft": 243.5
+    },
+    "1428617209": {
+     "m2": 30.5,
+     "land_per_sqft": 43.99
+    },
+    "1428617228": {
+     "m2": 30.5,
+     "land_per_sqft": 43.96
+    },
+    "1428617256": {
+     "m2": 57.7,
+     "land_per_sqft": 174.44
+    },
+    "1428618213": {
+     "m2": 13.1,
+     "land_per_sqft": 41.9
+    },
+    "1428618325": {
+     "m2": 5.1,
+     "land_per_sqft": 44.01
+    },
+    "1428618363": {
+     "m2": 49.7,
+     "land_per_sqft": 42.0
+    },
+    "1428618392": {
+     "m2": 31.4,
+     "land_per_sqft": 43.98
+    },
+    "1428619249": {
+     "m2": 43.5,
+     "land_per_sqft": 43.96
+    },
+    "1428619311": {
+     "m2": 47.1,
+     "land_per_sqft": 39.92
+    }
+   },
+   "paved_m2": 744.9,
+   "shops": 2
+  },
+  {
+   "streets": [
+    "MANTEO STREET",
+    "COLLEY AVENUE"
+   ],
+   "court": true,
+   "lots": {
+    "1428615789": {
+     "m2": 9.7,
+     "land_per_sqft": 48.39
+    },
+    "1428615872": {
+     "m2": 9.7,
+     "land_per_sqft": 84.68
+    },
+    "1428616710": {
+     "m2": 66.5,
+     "land_per_sqft": 25.0
+    },
+    "1428616778": {
+     "m2": 21.6,
+     "land_per_sqft": 47.76
+    },
+    "1428616822": {
+     "m2": 9.4,
+     "land_per_sqft": 49.15
+    },
+    "1428616841": {
+     "m2": 10.5,
+     "land_per_sqft": 46.93
+    },
+    "1428616850": {
+     "m2": 11.9,
+     "land_per_sqft": 45.42
+    },
+    "1428617606": {
+     "m2": 3.6,
+     "land_per_sqft": 42.02
+    },
+    "1428617643": {
+     "m2": 4.8,
+     "land_per_sqft": 41.96
+    },
+    "1428617662": {
+     "m2": 59.4,
+     "land_per_sqft": 40.64
+    },
+    "1428617707": {
+     "m2": 27.4,
+     "land_per_sqft": 48.62
+    },
+    "1428617726": {
+     "m2": 30.9,
+     "land_per_sqft": 48.62
+    },
+    "1428617754": {
+     "m2": 34.9,
+     "land_per_sqft": 48.27
+    },
+    "1428617773": {
+     "m2": 30.8,
+     "land_per_sqft": 49.19
+    },
+    "1428618519": {
+     "m2": 54.4,
+     "land_per_sqft": 42.17
+    },
+    "1428618557": {
+     "m2": 34.5,
+     "land_per_sqft": 41.18
+    },
+    "1428618576": {
+     "m2": 22.1,
+     "land_per_sqft": 46.42
+    },
+    "1428618595": {
+     "m2": 21.9,
+     "land_per_sqft": 42.55
+    },
+    "1428618701": {
+     "m2": 16.2,
+     "land_per_sqft": 48.38
+    },
+    "1428619504": {
+     "m2": 30.8,
+     "land_per_sqft": 35.7
+    },
+    "1428619542": {
+     "m2": 254.4,
+     "land_per_sqft": 32.65
+    },
+    "1428619682": {
+     "m2": 2.8,
+     "land_per_sqft": 26.07
+    },
+    "1428710409": {
+     "m2": 37.1,
+     "land_per_sqft": 38.21
+    },
+    "1428710418": {
+     "m2": 22.3,
+     "land_per_sqft": 42.41
+    },
+    "1428710437": {
+     "m2": 6.8,
+     "land_per_sqft": 42.28
+    },
+    "1428710578": {
+     "m2": 6.3,
+     "land_per_sqft": 26.05
+    }
+   },
+   "paved_m2": 840.8,
+   "shops": 9
+  },
+  {
+   "streets": [
+    "RALEIGH AVENUE",
+    "BOISSEVAIN AVENUE"
+   ],
+   "court": true,
+   "lots": {
+    "1428606598": {
+     "m2": 104.6,
+     "land_per_sqft": 25.0
+    },
+    "1428607713": {
+     "m2": 320.9,
+     "land_per_sqft": 35.0
+    }
+   },
+   "paved_m2": 425.5,
+   "shops": 1
+  },
+  {
+   "streets": [
+    "PEMBROKE AVENUE",
+    "FAIRFAX AVENUE"
+   ],
+   "court": true,
+   "lots": {
+    "1427698412": {
+     "m2": 162.9,
+     "land_per_sqft": 32.74
+    },
+    "1427699536": {
+     "m2": 386.1,
+     "land_per_sqft": 22.31
+    }
+   },
+   "paved_m2": 549.0,
+   "shops": 2
+  },
+  {
+   "streets": [
+    "COLONIAL AVENUE",
+    "MOWBRAY ARCH"
+   ],
+   "court": true,
+   "lots": {
+    "1427699771": {
+     "m2": 73.8,
+     "land_per_sqft": 24.71
+    },
+    "1427790727": {
+     "m2": 31.0,
+     "land_per_sqft": 27.73
+    },
+    "1427790841": {
+     "m2": 119.3,
+     "land_per_sqft": 18.37
+    },
+    "1427791645": {
+     "m2": 25.8,
+     "land_per_sqft": 24.81
+    },
+    "1427792588": {
+     "m2": 1.3,
+     "land_per_sqft": 34.96
+    },
+    "1427792743": {
+     "m2": 665.8,
+     "land_per_sqft": 7.81
+    },
+    "1427793526": {
+     "m2": 6.3,
+     "land_per_sqft": 35.04
+    },
+    "1427793535": {
+     "m2": 28.2,
+     "land_per_sqft": 34.24
+    },
+    "1427793582": {
+     "m2": 21.9,
+     "land_per_sqft": 35.04
+    },
+    "1427794501": {
+     "m2": 27.9,
+     "land_per_sqft": 38.4
+    },
+    "1427794611": {
+     "m2": 30.8,
+     "land_per_sqft": 45.05
+    }
+   },
+   "paved_m2": 1032.0,
+   "shops": 2
+  },
+  {
+   "streets": [
+    "COLONIAL AVENUE",
+    "DRUMMOND PLACE"
+   ],
+   "court": true,
+   "lots": {
+    "1427781562": {
+     "m2": 6.7,
+     "land_per_sqft": 27.71
+    },
+    "1427782692": {
+     "m2": 208.0,
+     "land_per_sqft": 27.78
+    },
+    "1427783622": {
+     "m2": 52.3,
+     "land_per_sqft": 30.24
+    },
+    "1427783642": {
+     "m2": 43.5,
+     "land_per_sqft": 54.01
+    },
+    "1427783683": {
+     "m2": 46.1,
+     "land_per_sqft": 29.24
+    },
+    "1427784542": {
+     "m2": 50.1,
+     "land_per_sqft": 36.38
+    },
+    "1427784562": {
+     "m2": 30.3,
+     "land_per_sqft": 42.85
+    },
+    "1427784583": {
+     "m2": 13.1,
+     "land_per_sqft": 37.32
+    },
+    "1427784603": {
+     "m2": 117.1,
+     "land_per_sqft": 30.71
+    },
+    "1427784634": {
+     "m2": 98.6,
+     "land_per_sqft": 30.86
+    },
+    "1427785514": {
+     "m2": 22.3,
+     "land_per_sqft": 38.88
+    },
+    "1427785534": {
+     "m2": 28.3,
+     "land_per_sqft": 39.78
+    },
+    "1427785630": {
+     "m2": 44.9,
+     "land_per_sqft": 35.97
+    }
+   },
+   "paved_m2": 761.2,
+   "shops": 3
+  },
+  {
+   "streets": [
+    "COLONIAL AVENUE",
+    "BOISSEVAIN AVENUE"
+   ],
+   "court": true,
+   "lots": {
+    "1427794854": {
+     "m2": 10.7,
+     "land_per_sqft": 35.0
+    },
+    "1427794873": {
+     "m2": 34.3,
+     "land_per_sqft": 28.86
+    },
+    "1427794882": {
+     "m2": 99.0,
+     "land_per_sqft": 27.34
+    },
+    "1427795802": {
+     "m2": 100.0,
+     "land_per_sqft": 28.85
+    },
+    "1427795821": {
+     "m2": 133.0,
+     "land_per_sqft": 32.86
+    },
+    "1427795900": {
+     "m2": 86.2,
+     "land_per_sqft": 29.34
+    },
+    "1427795902": {
+     "m2": 28.0,
+     "land_per_sqft": 29.85
+    },
+    "1427795915": {
+     "m2": 30.1,
+     "land_per_sqft": 14.7
+    },
+    "1427795938": {
+     "m2": 73.6,
+     "land_per_sqft": 65.84
+    }
+   },
+   "paved_m2": 594.9,
+   "shops": 5
+  },
+  {
+   "streets": [
+    "BOISSEVAIN AVENUE",
+    "COLONIAL AVENUE"
+   ],
+   "court": true,
+   "lots": {
+    "1428704230": {
+     "m2": 303.4,
+     "land_per_sqft": 14.86
+    },
+    "1428705107": {
+     "m2": 67.1,
+     "land_per_sqft": 25.82
+    },
+    "1428705122": {
+     "m2": 34.9,
+     "land_per_sqft": 41.61
+    },
+    "1428705240": {
+     "m2": 138.0,
+     "land_per_sqft": 40.64
+    }
+   },
+   "paved_m2": 543.5,
+   "shops": 1
+  },
+  {
+   "streets": [
+    "BLOW STREET",
+    "MANTEO STREET"
+   ],
+   "court": true,
+   "lots": {
+    "1428711389": {
+     "m2": 30.4,
+     "land_per_sqft": 36.68
+    },
+    "1428711460": {
+     "m2": 36.8,
+     "land_per_sqft": 25.0
+    },
+    "1428711591": {
+     "m2": 1.4,
+     "land_per_sqft": 44.26
+    },
+    "1428712318": {
+     "m2": 32.8,
+     "land_per_sqft": 34.23
+    },
+    "1428712337": {
+     "m2": 30.8,
+     "land_per_sqft": 36.18
+    },
+    "1428712356": {
+     "m2": 39.1,
+     "land_per_sqft": 38.28
+    },
+    "1428712374": {
+     "m2": 37.3,
+     "land_per_sqft": 34.1
+    },
+    "1428712438": {
+     "m2": 2.7,
+     "land_per_sqft": 25.0
+    },
+    "1428713299": {
+     "m2": 29.8,
+     "land_per_sqft": 38.36
+    },
+    "1428713312": {
+     "m2": 45.4,
+     "land_per_sqft": 39.89
+    },
+    "1428713322": {
+     "m2": 258.8,
+     "land_per_sqft": 26.0
+    },
+    "1428713461": {
+     "m2": 9.4,
+     "land_per_sqft": 48.1
+    },
+    "1428713480": {
+     "m2": 23.5,
+     "land_per_sqft": 44.92
+    },
+    "1428714217": {
+     "m2": 32.7,
+     "land_per_sqft": 34.05
+    },
+    "1428714236": {
+     "m2": 30.6,
+     "land_per_sqft": 36.37
+    },
+    "1428714265": {
+     "m2": 30.8,
+     "land_per_sqft": 36.19
+    },
+    "1428714284": {
+     "m2": 45.6,
+     "land_per_sqft": 36.09
+    },
+    "1428714309": {
+     "m2": 2.4,
+     "land_per_sqft": 46.58
+    },
+    "1428715222": {
+     "m2": 75.1,
+     "land_per_sqft": 31.91
+    }
+   },
+   "paved_m2": 795.4,
+   "shops": 3
+  },
+  {
+   "streets": [
+    "GRAYDON AVENUE",
+    "W PRINCESS ANNE ROAD"
+   ],
+   "court": true,
+   "lots": {
+    "1428713684": {
+     "m2": 23.7,
+     "land_per_sqft": 42.63
+    },
+    "1428713693": {
+     "m2": 143.8,
+     "land_per_sqft": 25.0
+    },
+    "1428713737": {
+     "m2": 68.3,
+     "land_per_sqft": 46.01
+    },
+    "1428713785": {
+     "m2": 75.7,
+     "land_per_sqft": 46.28
+    },
+    "1428714598": {
+     "m2": 48.9,
+     "land_per_sqft": 25.0
+    },
+    "1428714751": {
+     "m2": 149.5,
+     "land_per_sqft": 26.0
+    },
+    "1428714780": {
+     "m2": 30.0,
+     "land_per_sqft": 42.52
+    },
+    "1428715618": {
+     "m2": 1.1,
+     "land_per_sqft": 42.58
+    }
+   },
+   "paved_m2": 541.1,
+   "shops": 5
+  },
+  {
+   "streets": [
+    "W PRINCESS ANNE ROAD",
+    "STOCKLEY GARDENS"
+   ],
+   "court": true,
+   "lots": {
+    "1428716779": {
+     "m2": 22.8,
+     "land_per_sqft": 42.95
+    },
+    "1428717715": {
+     "m2": 7.1,
+     "land_per_sqft": 43.84
+    },
+    "1428717841": {
+     "m2": 105.2,
+     "land_per_sqft": 40.07
+    },
+    "1428717899": {
+     "m2": 140.2,
+     "land_per_sqft": 35.32
+    }
+   },
+   "paved_m2": 275.4,
+   "shops": 3
+  },
+  {
+   "streets": [
+    "COLONIAL AVENUE",
+    "RALEIGH AVENUE"
+   ],
+   "court": false,
+   "lots": {
+    "1428706367": {
+     "m2": 63.6,
+     "land_per_sqft": 35.05
+    },
+    "1428706480": {
+     "m2": 106.5,
+     "land_per_sqft": 32.27
+    },
+    "1428706493": {
+     "m2": 26.1,
+     "land_per_sqft": 40.82
+    },
+    "1428707405": {
+     "m2": 25.3,
+     "land_per_sqft": 43.14
+    },
+    "1428707417": {
+     "m2": 21.6,
+     "land_per_sqft": 43.1
+    },
+    "1428707419": {
+     "m2": 16.3,
+     "land_per_sqft": 41.45
+    }
+   },
+   "paved_m2": 259.4,
+   "shops": 7
+  },
+  {
+   "streets": [
+    "WESTOVER AVENUE",
+    "GRAYDON AVENUE"
+   ],
+   "court": true,
+   "lots": {
+    "1428716145": {
+     "m2": 138.2,
+     "land_per_sqft": 29.76
+    },
+    "1428716163": {
+     "m2": 53.5,
+     "land_per_sqft": 35.67
+    },
+    "1428716192": {
+     "m2": 45.8,
+     "land_per_sqft": 36.26
+    },
+    "1428717058": {
+     "m2": 137.3,
+     "land_per_sqft": 35.98
+    },
+    "1428718016": {
+     "m2": 140.9,
+     "land_per_sqft": 36.4
+    },
+    "1428718094": {
+     "m2": 46.2,
+     "land_per_sqft": 102.89
+    },
+    "1428718183": {
+     "m2": 9.3,
+     "land_per_sqft": 264.0
+    },
+    "1428719100": {
+     "m2": 55.7,
+     "land_per_sqft": 205.48
+    },
+    "1428719163": {
+     "m2": 11.5,
+     "land_per_sqft": 159.81
+    }
+   },
+   "paved_m2": 638.4,
+   "shops": 4
+  },
+  {
+   "streets": [
+    "COLONIAL AVENUE",
+    "W PRINCESS ANNE ROAD"
+   ],
+   "court": true,
+   "lots": {
+    "1428810596": {
+     "m2": 70.8,
+     "land_per_sqft": 34.63
+    },
+    "1428811611": {
+     "m2": 79.2,
+     "land_per_sqft": 41.2
+    },
+    "1428811647": {
+     "m2": 107.1,
+     "land_per_sqft": 41.53
+    },
+    "1428811659": {
+     "m2": 36.7,
+     "land_per_sqft": 26.01
+    },
+    "1428811787": {
+     "m2": 97.9,
+     "land_per_sqft": 26.0
+    },
+    "1428812803": {
+     "m2": 84.4,
+     "land_per_sqft": 35.0
+    },
+    "1428812817": {
+     "m2": 125.7,
+     "land_per_sqft": 224.72
+    },
+    "1428812942": {
+     "m2": 52.7,
+     "land_per_sqft": 274.05
+    },
+    "1428812968": {
+     "m2": 51.1,
+     "land_per_sqft": 26.01
+    },
+    "1428812969": {
+     "m2": 47.8,
+     "land_per_sqft": 292.66
+    },
+    "1428822075": {
+     "m2": 33.8,
+     "land_per_sqft": 39.73
+    },
+    "1428822087": {
+     "m2": 20.4,
+     "land_per_sqft": 49.71
+    },
+    "1428822099": {
+     "m2": 19.5,
+     "land_per_sqft": 50.44
+    },
+    "1428823101": {
+     "m2": 23.3,
+     "land_per_sqft": 46.72
+    },
+    "1428823114": {
+     "m2": 30.7,
+     "land_per_sqft": 1133.8
+    }
+   },
+   "paved_m2": 881.1,
+   "shops": 12
+  },
+  {
+   "streets": [
+    "WASHINGTON PARK",
+    "W 20TH STREET"
+   ],
+   "court": true,
+   "lots": {
+    "1428831242": {
+     "m2": 98.8,
+     "land_per_sqft": 27.79
+    },
+    "1428831270": {
+     "m2": 83.4,
+     "land_per_sqft": 38.53
+    },
+    "1428832167": {
+     "m2": 190.8,
+     "land_per_sqft": 24.75
+    },
+    "1428833141": {
+     "m2": 41.1,
+     "land_per_sqft": 39.22
+    },
+    "1428833160": {
+     "m2": 41.2,
+     "land_per_sqft": 38.65
+    },
+    "1428834018": {
+     "m2": 60.5,
+     "land_per_sqft": 38.89
+    },
+    "1428834055": {
+     "m2": 71.4,
+     "land_per_sqft": 38.54
+    },
+    "1428834197": {
+     "m2": 115.9,
+     "land_per_sqft": 883.15
+    },
+    "1428835045": {
+     "m2": 107.3,
+     "land_per_sqft": 46.39
+    },
+    "1428836102": {
+     "m2": 25.1,
+     "land_per_sqft": 225.81
+    }
+   },
+   "paved_m2": 835.4,
+   "shops": 1
+  }
+ ],
+ "sources": {
+  "streets": "City of Norfolk street centerline (OpenData/Public_Works/FeatureServer/1: ONEWAY, SPEEDLIMIT, CLASS, ROW) and driveways (OpenData/Public_Works/FeatureServer/2)",
+  "land": "City of Norfolk, Real Estate Assessment FY26 (data.norfolk.gov m5ya-5grb): land value and lot area, as the survey read them"
+ }
+}

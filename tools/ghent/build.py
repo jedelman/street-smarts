@@ -1237,12 +1237,27 @@ def main(check=False):
     chorus_text = json.dumps(ghent_chorus.build(sets), indent=1, ensure_ascii=False) + "\n"
     site["chorus"] = "chorus.json"
     everyday_text = json.dumps(everyday_bundle(parcels, plan, detail, doors), separators=(",", ":"), ensure_ascii=False) + "\n"
+    # The first change to the baseline, for the panels (Money) and the tests: each courtyard's lots (with the City's FY26
+    # assessed land value per square foot, the basis of its price), and the streets' areas by surface.
+    changes = {
+        "version": 1,
+        "streets": {**numbers["streets"], "rule": SP.get("rule")},
+        "courtyards": [{"streets": list(c["streets"]), "court": c["court"] is not None,
+                        "lots": {g: {"m2": a, "land_per_sqft": round(parcels[g]["land_value"] / parcels[g]["lot_sqft"], 2)
+                                     if parcels[g].get("land_value") and parcels[g].get("lot_sqft") else None}
+                                 for g, a in sorted(c["lots"].items())},
+                        "paved_m2": round((c["passage"].union(c["court"]) if c["court"] is not None else c["passage"]).area, 1),
+                        "shops": len(c["converted"])} for c in courts],
+        "sources": {"streets": SP.get("source"), "land": "City of Norfolk, Real Estate Assessment FY26 (data.norfolk.gov m5ya-5grb): "
+                    "land value and lot area, as the survey read them"},
+    }
+    changes_text = json.dumps(changes, indent=1, ensure_ascii=False) + "\n"
     site_text = json.dumps(site, indent=1, ensure_ascii=False) + "\n"
     numbers_text = json.dumps(numbers, indent=1) + "\n"
     if check:
         bad = []
         for fn, text in (("site.json", site_text), ("numbers.json", numbers_text), ("chorus.json", chorus_text),
-                         ("everyday.json", everyday_text)):
+                         ("everyday.json", everyday_text), ("changes.json", changes_text)):
             path = os.path.join(SITE_DIR, fn)
             if not os.path.exists(path) or open(path).read() != text:
                 bad.append(fn)
@@ -1251,7 +1266,7 @@ def main(check=False):
             bad.append("walkmask.bin")
         if bad:
             sys.exit(f"stale: {', '.join(bad)} (run tools/ghent/build.py and commit)")
-        print("site.json, numbers.json, chorus.json, everyday.json and walkmask.bin are current")
+        print("site.json, numbers.json, chorus.json, everyday.json, changes.json and walkmask.bin are current")
     os.makedirs(SITE_DIR, exist_ok=True)
     pack_glb.write_glb(os.path.join(SITE_DIR, "model.glb"), gltf, binc)
     if not check:
@@ -1259,6 +1274,7 @@ def main(check=False):
         open(os.path.join(SITE_DIR, "numbers.json"), "w").write(numbers_text)
         open(os.path.join(SITE_DIR, "chorus.json"), "w").write(chorus_text)
         open(os.path.join(SITE_DIR, "everyday.json"), "w").write(everyday_text)
+        open(os.path.join(SITE_DIR, "changes.json"), "w").write(changes_text)
         open(os.path.join(SITE_DIR, "walkmask.bin"), "wb").write(mask_bytes)
     size = os.path.getsize(os.path.join(SITE_DIR, "model.glb"))
     print(f"model.glb {size / 1e6:.2f} MB: {len(table['elements'])} elements, {len(gltf['meshes'])} meshes, "
