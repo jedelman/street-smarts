@@ -1,0 +1,221 @@
+{
+ "version": 1,
+ "checked": "2026-11-29",
+ "rule": "Each price is a range, low to high, as published or as summarised from the published figures; a total is the lows added up and the highs added up. Every figure was read on its source page on the date given. The quantities are the model's: the street surfaces the rule draws and the courtyard land it buys. Prices are as published, not adjusted for inflation or for Norfolk.",
+ "prices": {
+  "remove": {
+   "what": "Taking up the asphalt, down through its base, and hauling it away",
+   "low": 13.08,
+   "high": 30.8,
+   "unit": "sq yd",
+   "how": "The middle half of the 46 line items, on 45 Virginia road contracts, for jobs of 2,000 sq yd or more, July 2024 to August 2026 (median $18.65); limiting it to jobs of 2,000 sq yd or more is our choice, and smaller jobs ran a median of $27. The eight jobs of 10,000 sq yd or more were let at a median of $15.75 ($7 to $62); one Norfolk contract of 7,812 sq yd was let at $5.50. Our summary of VDOT's sheet, a rolling two-year file: the copy we read has SHA-256 02fc4e79ef96…5da05.",
+   "sources": [
+    {
+     "cite": "VDOT, Bid Price History, July 1, 2024 to August 1, 2026, pay item 508SD20-0004",
+     "date": "report generated 2026-11-02; read 2026-11-29",
+     "url": "https://www.vdot.virginia.gov/media/vdotvirginiagov/doing-business/technical-guidance-and-support/construction/items-codes/2yearhistory_acc.xlsx",
+     "quote": "DEMO. OF PAVEMENT FLEXIBLE / SY"
+    },
+    {
+     "cite": "VDOT, 2020 Road and Bridge Specifications, Sec. 508.03",
+     "url": "https://www.vdot.virginia.gov/media/vdotvirginiagov/doing-business/technical-guidance-and-support/technical-guidance-documents/construction/VDOT_2020_RB_Specs_acc071522.pdf",
+     "quote": "This price shall include performing all demolition, removing and disposing of pavement, base, subbase and stabilized subgrade materials."
+    }
+   ]
+  },
+  "pavers": {
+   "what": "Pavers, for the 20 ft paths kept clear for fire engines, the paved corners and the courtyards",
+   "low": 18.25,
+   "high": 32.51,
+   "unit": "sq ft",
+   "how": "Priced as permeable pavers, the only paver costs we found from public sources. The low end is a national construction-cost compilation; the high end is the average of a Maryland county's paid projects, small and on private land. The high end sits below its own sources: that county's range for the row reads \"$33 +\", DC gives about $30 to $40 (with taking out the old pavement included, which the model prices separately), and Georgia's pilots ran up to $57.35.",
+   "sources": [
+    {
+     "cite": "Headwaters Economics, Green Infrastructure Maintenance Costs (from RSMeans, 2020), row \"Permeable Pavement\", construction cost",
+     "date": "September 2022",
+     "url": "https://headwaterseconomics.org/wp-content/uploads/2022HE-GreenInfrastructure.pdf",
+     "quote": "$18.25 per sq. ft."
+    },
+    {
+     "cite": "Montgomery County (MD) DEP, RainScapes Rewards Rebate Project Costs, FY2022-FY2024",
+     "date": "paid projects FY2022-FY2024",
+     "url": "https://apps.montgomerycountymd.gov/Rainscapes/Docs/rainscapes-project-cost.docx",
+     "quote": "Permeable Pavers ($14 per SF rebate) | 533 square feet | $32.51"
+    }
+   ],
+   "checks": [
+    {
+     "cite": "Georgia DNR Coastal Management Program, GI/LID pilot cost data (seven sites, 2018-2023)",
+     "url": "https://georgiawildlife.com/sites/default/files/crd/CZM/GreenGrowth/309-1.5_2303%20Cost%20Data%20Factsheet.pdf",
+     "quote": "The cost per area of permeable pavement ranged from $11.28/SF to $57.35/SF, with an average of $27.54/SF."
+    },
+    {
+     "cite": "DC Department of Energy & Environment, RiverSmart permeable surface rebate",
+     "url": "https://doee.dc.gov/service/permeable-pavers-and-re-vegetation",
+     "quote": "On average, the cost of installing permeable pavers or re-vegetating an area is approximately $30-$40 per square foot."
+    },
+    {
+     "cite": "US EPA, Stormwater Best Management Practice: Permeable Pavements (2021, citing VDEQ 2013, in 2019 dollars)",
+     "url": "https://www.epa.gov/system/files/documents/2021-11/bmp-permeable-pavements.pdf",
+     "quote": "$7 to $14 per square foot for PICP (VDEQ, 2013)"
+    },
+    {
+     "cite": "Fairfax County Land Development Services, 2026 Unit Price Schedule (bond estimates; $169 a sq yd is $18.78 a sq ft, our conversion)",
+     "url": "https://www.fairfaxcounty.gov/landdevelopment/sites/landdevelopment/files/Assets/documents/pdf/publications/unit-price-schedule.pdf",
+     "quote": "Permeable Pavement System - Asphalt with gravel base and perforated drains, brick & grass pavers with gravel base | $ 169 | SY"
+    }
+   ]
+  },
+  "soft": {
+   "what": "A soft surface to walk on (decomposed granite)",
+   "low": 3.11,
+   "high": 7.68,
+   "unit": "sq ft",
+   "how": "The middle half of the 18 awarded bids for decomposed granite of 2,000 sq ft or more on California state highway contracts, 2024 to 2026 (median $4.75): our summary of Caltrans' contract cost data, by the same method as VDOT's. It's roadside ground cover, stabilized and compacted to Caltrans' specification, its depth set by each job's plans; a path people walk on daily may need more.",
+   "sources": [
+    {
+     "cite": "Caltrans, Contract Cost Data, item 205034, awarded bids 2024-2026",
+     "date": "read 2026-11-29",
+     "url": "https://sv08data.dot.ca.gov/results.php?item=205034&ob=1&Year%5B%5D=y2026&Year%5B%5D=y2025&Year%5B%5D=y2024&unit=none",
+     "quote": "205034 - DECOMPOSED GRANITE | SQFT"
+    },
+    {
+     "cite": "Caltrans, Contract Cost Data, the largest of them (EA 08-1J7204)",
+     "date": "bid opened 2024-12-05",
+     "url": "https://sv08data.dot.ca.gov/details.php?Num=4991720",
+     "quote": "Quantity: 252,000 SQFT Unit Price: $5.00"
+    },
+    {
+     "cite": "Caltrans, 2024 Standard Specifications, Sec. 20-5.03D(3)",
+     "url": "https://dot.ca.gov/-/media/dot-media/programs/design/documents/2024_stdspecs-a11y.pdf",
+     "quote": "Mix solidifying emulsion thoroughly and uniformly throughout the decomposed granite"
+    }
+   ],
+   "checks": [
+    {
+     "cite": "Fairfax County Land Development Services, 2026 Unit Price Schedule (bond estimates; $24 a sq yd is $2.67 a sq ft, our conversion)",
+     "url": "https://www.fairfaxcounty.gov/landdevelopment/sites/landdevelopment/files/Assets/documents/pdf/publications/unit-price-schedule.pdf",
+     "quote": "Stone Dust with blue stone chip base (type II, TX-2, 6'wide); Wood Chip, 4' wide, Woodchip trail with gravel base (Type VII, 6'-8' Wide) | $ 24 | SY"
+    }
+   ]
+  },
+  "planting": {
+   "what": "Planted beds and strips",
+   "low": 7,
+   "high": 16,
+   "unit": "sq ft",
+   "how": "The range of a Maryland county's paid conservation-landscaping projects (average $14.61, projects averaging 1,060 sq ft, on private land). DC's 2016 range for taking out pavement and replanting, $6 to $13, overlaps it; DC's current page puts pavers or replanting at about $30 to $40.",
+   "sources": [
+    {
+     "cite": "Montgomery County (MD) DEP, RainScapes Rewards Rebate Project Costs, FY2022-FY2024",
+     "date": "paid projects FY2022-FY2024",
+     "url": "https://apps.montgomerycountymd.gov/Rainscapes/Docs/rainscapes-project-cost.docx",
+     "quote": "Conservation Landscape ($5-$6 per SF rebate) | 1060 square feet | $14.61 | $7-$16"
+    }
+   ],
+   "checks": [
+    {
+     "cite": "DC Department of Energy & Environment, RiverSmart Homes flyer (2016)",
+     "url": "https://doee.dc.gov/sites/default/files/dc/sites/ddoe/publication/attachments/RiverSmart%20Homes%20-%20Pervious%20Pavers%20and%20Re-Vegetation%20Flyer.pdf",
+     "quote": "Re-Vegetation • 200 square foot minimum area • Costs $6-13 per square foot on average"
+    },
+    {
+     "cite": "Virginia Cooperative Extension, SPES-612P, rain gardens (2024)",
+     "url": "https://www.pubs.ext.vt.edu/content/dam/pubs_ext_vt_edu/spes/spes-13/SPES-612.pdf",
+     "quote": "Costs for rain gardens vary widely and can range from as low as $5 to more than $20 per square foot."
+    }
+   ]
+  },
+  "trees": {
+   "what": "Street trees, planted",
+   "low": 566,
+   "high": 1522,
+   "unit": "tree",
+   "how": "The low end is the lower quartile of 14 Virginia road contracts' prices per tree, July 2024 to August 2026, one price per contract (median $884; our summary of VDOT's sheet, taking each contract's median so that one contract's 11 line items don't set it). What a contract's tree price includes (the pit, mulch, watering, replacing trees that die) varies with its terms. The high end is a Virginia county's bond price for a 3-inch caliper tree.",
+   "sources": [
+    {
+     "cite": "VDOT, Bid Price History, July 1, 2024 to August 1, 2026, pay item 605SX20-0019",
+     "date": "report generated 2026-11-02; read 2026-11-29",
+     "url": "https://www.vdot.virginia.gov/media/vdotvirginiagov/doing-business/technical-guidance-and-support/construction/items-codes/2yearhistory_acc.xlsx",
+     "quote": "NS TREE / EA"
+    },
+    {
+     "cite": "Fairfax County Land Development Services, 2026 Unit Price Schedule (bond estimates)",
+     "date": "2026-02-18",
+     "url": "https://www.fairfaxcounty.gov/landdevelopment/sites/landdevelopment/files/Assets/documents/pdf/publications/unit-price-schedule.pdf",
+     "quote": "Deciduous, 3\" caliper | $ 1,522 | EA"
+    }
+   ],
+   "checks": [
+    {
+     "cite": "The same schedule, a 2-inch caliper tree",
+     "url": "https://www.fairfaxcounty.gov/landdevelopment/sites/landdevelopment/files/Assets/documents/pdf/publications/unit-price-schedule.pdf",
+     "quote": "Deciduous, 2\" caliper | $ 1,144 | EA"
+    }
+   ]
+  },
+  "upkeep_pavers": {
+   "what": "Keeping up the pavers",
+   "low": 0.15,
+   "high": 0.15,
+   "unit": "sq ft a year",
+   "how": "One figure, from a national construction-cost compilation: inspection, sweeping, topping up the joints. Likely a floor.",
+   "sources": [
+    {
+     "cite": "Headwaters Economics, Green Infrastructure Maintenance Costs (from RSMeans, 2020), row \"Permeable Pavement\", ongoing annual maintenance",
+     "date": "September 2022",
+     "url": "https://headwaterseconomics.org/wp-content/uploads/2022HE-GreenInfrastructure.pdf",
+     "quote": "$0.15 per sq. ft."
+    }
+   ]
+  },
+  "upkeep_planting": {
+   "what": "Keeping up the planting",
+   "low": 0.16,
+   "high": 0.33,
+   "unit": "sq ft a year",
+   "how": "The low end is a national construction-cost compilation's figure for bioretention, which it lists for street planters. The high end is NC State's measured routine cost for mulched bioretention cells without mowing, $9,200 to $14,400 an acre of cell surface a year: $14,400 is $0.33 a sq ft (our conversion).",
+   "sources": [
+    {
+     "cite": "Headwaters Economics, Green Infrastructure Maintenance Costs (from RSMeans, 2020), row \"Bioretention\", ongoing annual maintenance",
+     "date": "September 2022",
+     "url": "https://headwaterseconomics.org/wp-content/uploads/2022HE-GreenInfrastructure.pdf",
+     "quote": "$0.16 per sq. ft."
+    },
+    {
+     "cite": "NC State Biological and Agricultural Engineering, Costs of Maintaining Stormwater Control Measures (NC DEQ Coastal Training Program)",
+     "date": "read 2026-11-29",
+     "url": "https://www.deq.nc.gov/coastal-management/coastal-reserve/coastal-training-program/past-workshops/amber-lid-9226/download",
+     "quote": "Routine costs without mowing- mulched ($/ac) | 9,200 to 14,400 | ac refers to bioretention cell surface area"
+    }
+   ]
+  }
+ },
+ "land": {
+  "what": "The courtyard land, at the City's assessment",
+  "how": "Each lot's FY26 assessed land value (the sum of its assessment records) divided by the area of its mapped parcel outline (our rate: a condominium's records each carry only one unit's share of the lot area), times the square feet the courtyard takes from it. What the City's assessors say the land is worth, not a price: a sale is negotiated, or a court sets it, and the owner may be owed for what the rest of the lot loses.",
+  "sources": [
+   {
+    "cite": "City of Norfolk, Office of the Real Estate Assessor, Property Assessment and Sales - FY26 (data.norfolk.gov m5ya-5grb)",
+    "url": "https://data.norfolk.gov/d/m5ya-5grb",
+    "quote": "current_land_value"
+   },
+   {
+    "cite": "City of Norfolk GIS, Parcels (the outline's area)",
+    "url": "https://gisshare.norfolk.gov/pubserver/rest/services/OpenData/Parcels/FeatureServer/1",
+    "quote": "GPIN"
+   }
+  ]
+ },
+ "not_priced": [
+  "Curbs, gutters and storm drains moved or added where a lane becomes planting: we found no unit cost that fits.",
+  "The water, sewer and gas mains under the streets: trees may have to keep clear of them (our caution, not a sourced rule), and the model doesn't know where they run.",
+  "Design, engineering, contingency, and the traffic study that decides which way each new one-way street runs.",
+  "Signs, pavement markings and signal changes for the streets turned one-way, and the walking streets' signs and bollards: no unit cost found.",
+  "Keeping up the soft surface and the trees: no source found.",
+  "Taking up whatever paving the courtyards' back yards have now, and fencing or walls along the passages.",
+  "Buying the land beyond its assessment: severance for what the rest of each lot loses, appraisals, title and legal costs.",
+  "The property tax the city stops collecting on the land it buys, each year.",
+  "Cutting the new doors onto the courtyards and fitting out the shops behind them: no unit cost found."
+ ]
+}

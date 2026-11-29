@@ -1,9 +1,59 @@
 {
  "version": 1,
  "site": "ghent-streets",
- "intro": "What this build changed, in six places, each chosen by a rule from the build's own data. Tap one to go there.",
+ "intro": "What this build changed, in 2 places, and 6 the baseline's gallery already showed, each chosen by a rule from the build's own data. Tap one to go there.",
  "method": "Chosen by tools/ghent/showcase.mjs: one shot per criterion, never two of the same lot.",
  "shots": [
+  {
+   "id": "walking",
+   "title": "A walking street: Spotswood Avenue",
+   "caption": "243 m of Spotswood Avenue without cars: a 20 ft paved path kept clear for fire engines, a soft surface and a row of new trees along each curb.",
+   "why": [
+    "Chosen as the longest single stretch of walking street in the first change to the baseline: 243 m of Spotswood Avenue, with 33 new trees.",
+    "The rule (ours, from the City's street data): a residential street with about one driveway per 100 m or fewer goes car-free, keeping a paved path 20 ft (6.1 m) wide down the middle clear for fire engines, deliveries and those driveways (Jason's choice: the fire code's width for an access road). The City's own trees and streetlights stand where its data puts them, some in that path.",
+    "Remaking this stretch would cost about $360k–$695k at the prices in Money, which says what they leave out."
+   ],
+   "look_for": "The paved path down the middle, clear for fire engines; the trees in their beds along the curbs.",
+   "source": "street:SPOTSWOOD AVENUE:601",
+   "stand": [
+    348.29,
+    -589.97
+   ],
+   "look": [
+    304.73,
+    2.4,
+    -614.53
+   ],
+   "pitch": 30,
+   "zoom": 2.2,
+   "image": "showcase/walking.jpg",
+   "build": "This build"
+  },
+  {
+   "id": "courtyard",
+   "title": "A courtyard passage between Colonial Avenue and Boissevain Avenue",
+   "caption": "4 shopfronts open onto it: the backs and sides of businesses in buildings the baseline converts.",
+   "why": [
+    "Chosen as the courtyard passage with the most shops opening onto it: 4; of the 4 with that many, the shortest (93 m), so its shops are near enough its heart to show in one frame.",
+    "The rule (ours): a passage 4 m wide whose centre line keeps about 2 m from every building, through a block's back yards between two streets, past a building the baseline converts, round the places the proposal keeps and the City's parks, opening into a courtyard where there's room. The city buys only the strips it covers. The door each of those buildings opens onto it is ours too.",
+    "About 558 m² from 10 lots, $202k at the City's FY26 assessment (not a price); about $311k–$396k with its paving, bed and tree."
+   ],
+   "look_for": "The new doors and lit windows on the backs of the buildings, the brick underfoot, the tree at the courtyard's heart.",
+   "source": "courtyard:10",
+   "stand": [
+    246.24,
+    340.82
+   ],
+   "look": [
+    249.98,
+    2.4,
+    346.74
+   ],
+   "pitch": 12,
+   "zoom": 1.5,
+   "image": "showcase/courtyard.jpg",
+   "build": "This build"
+  },
   {
    "id": "porches",
    "title": "A porch street: the 500 block of Mowbray Arch",
@@ -26,7 +76,8 @@
    ],
    "pitch": -60,
    "zoom": 0.75,
-   "image": "showcase/porches.jpg"
+   "image": "showcase/porches.jpg",
+   "build": "As in the baseline"
   },
   {
    "id": "cafe",
@@ -49,7 +100,8 @@
     -556.49
    ],
    "pitch": -60,
-   "image": "showcase/cafe.jpg"
+   "image": "showcase/cafe.jpg",
+   "build": "As in the baseline"
   },
   {
    "id": "stacked",
@@ -71,7 +123,8 @@
     -261.93
    ],
    "pitch": -60,
-   "image": "showcase/stacked.jpg"
+   "image": "showcase/stacked.jpg",
+   "build": "As in the baseline"
   },
   {
    "id": "twotone",
@@ -94,7 +147,8 @@
    ],
    "pitch": -60,
    "zoom": 0.75,
-   "image": "showcase/twotone.jpg"
+   "image": "showcase/twotone.jpg",
+   "build": "As in the baseline"
   },
   {
    "id": "lanterns",
@@ -115,7 +169,8 @@
     -613.86
    ],
    "pitch": -60,
-   "image": "showcase/lanterns.jpg"
+   "image": "showcase/lanterns.jpg",
+   "build": "As in the baseline"
   },
   {
    "id": "everyday",
@@ -138,7 +193,8 @@
     -249.63
    ],
    "pitch": -60,
-   "image": "showcase/everyday.jpg"
+   "image": "showcase/everyday.jpg",
+   "build": "As in the baseline"
   }
  ]
 }

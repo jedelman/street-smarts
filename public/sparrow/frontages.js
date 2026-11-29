@@ -528,7 +528,8 @@ export function buildFrontages(scene, detail, { coarse = false, uses = null } = 
 
   // Which ground-floor openings a shop front replaces. A row a pipeline typed (tools/ghent) names its business
   // and how it meets the street: a "storefront" replaces them, like a generated plan's; any other typology
-  // keeps the building's own doors and windows, and the new use shows through them.
+  // keeps the building's own doors and windows, and the new use shows through them. (A shop's second front onto a
+  // courtyard passage keeps them too, but the pipeline has made its middle window a door: ours, and said so.)
   const shopsByWall = new Map();
   for (const row of detail.shops) {
     const [wall, lo, hi] = row;
@@ -578,7 +579,7 @@ export function buildFrontages(scene, detail, { coarse = false, uses = null } = 
       // Kept where it is, and lit: through it, what the ground floor holds now.
       const cy0 = bottom + height / 2;
       if (door) {
-        sh.door = { x: along - sh.lo, top: bottom + height };
+        sh.door = { x: along - sh.lo, top: bottom + height, y0: bottom };
         add("windows", w, along, cy0, 0.03, width + 2 * FRAME_M, height + 2 * FRAME_M, 1, sh.biz.paints[0]);
         add("glass", w, along, bottom + height * 0.72, 0.04, width * 0.55, height * 0.32, 1, "#f2c27a");
       } else {
@@ -613,6 +614,7 @@ export function buildFrontages(scene, detail, { coarse = false, uses = null } = 
   // Each front's sign: its own name and face, from a stream of its own (so the front's shape is what it was), measured
   // now and lettered once every sign is known.
   const signs = new Map(), pendingLetters = [], usedNames = new Set();
+  const nameBySource = new Map(); // a business with a second front (onto a courtyard) keeps its one name and face
   const [mc, mg] = canvas(8, 8);
   const REF_PX = 44;
   const aspectOf = (sgn) => { mg.font = cssFont(sgn.face, REF_PX); return (mg.measureText(lettered(sgn.text, sgn.face)).width + REF_PX * 0.4) / Math.round(REF_PX * 1.32); };
@@ -633,10 +635,17 @@ export function buildFrontages(scene, detail, { coarse = false, uses = null } = 
     const X = (x) => lo + x; // positions along the run (0..L) map to the wall's own `along`
     const srng = rngFor(`${id}:sign`);
     // A name nobody else on the site has: individually owned shops, not a chain (redrawn, in a fixed order, so it holds).
-    let text = nameFor(biz, srng);
-    for (let k = 0; k < 12 && usedNames.has(text); k++) text = nameFor(biz, srng);
-    usedNames.add(text);
-    const sign = { key: id, text, face: faceFor(biz, srng) };
+    const source = row[10] || null;
+    let text, face;
+    if (source && nameBySource.has(source)) ({ text, face } = nameBySource.get(source));
+    else {
+      text = nameFor(biz, srng);
+      for (let k = 0; k < 12 && usedNames.has(text); k++) text = nameFor(biz, srng);
+      usedNames.add(text);
+      face = faceFor(biz, srng);
+      if (source) nameBySource.set(source, { text, face });
+    }
+    const sign = { key: id, text, face };
     signs.set(id, sign);
     const aspect = aspectOf(sign);
     const grown = sh.keep
@@ -654,6 +663,15 @@ export function buildFrontages(scene, detail, { coarse = false, uses = null } = 
       }
       const rect = !tex ? undefined : tex.atlas === "insides" ? insides.rects[tex.name] : tex.atlas === "icons" ? icons.rects[tex.name] : stripes.rect(bi);
       add(q.k, w, X(q.x), q.y, q.out, q.sx, q.sy, q.sz, color, rect, q.rx, q.ry);
+    }
+    // A kept door above the ground with no yard in front (a shop's second door, onto a courtyard) gets steps up to it,
+    // as the yard grammar gives a house's street door.
+    if (sh.keep && sh.door && sh.door.y0 > 0.2 && !grownYards.get(wi)) {
+      const rise = sh.door.y0, n = Math.max(1, Math.round(rise / 0.18));
+      for (let k = 0; k < n; k++) {
+        const h = rise * (n - k) / n;
+        add("yard", w, X(sh.door.x), h / 2, 0.15 + k * 0.28, 1.4, h, 0.3, "#b9b3a8");
+      }
     }
     const kit = biz;
     const front = new THREE.Vector3().copy(w.A).addScaledVector(w.u, X(at)).addScaledVector(w.n, 1.6);

@@ -5,10 +5,15 @@
 //   node tools/ghent/showcase.mjs                         choose: writes public/sites/ghent-streets/showcase.json
 //   node tools/ghent/showcase.mjs --capture http://localhost:8765
 //                                                         and photograph each shot into showcase/<id>.jpg
+//   node tools/ghent/showcase.mjs --capture http://localhost:8765 --only courtyard,walking
+//                                                         photograph only those shots (the rest keep their photos)
 //   node tools/ghent/showcase.mjs --tour --glb /archive/ghent-streets/ghent-first/model.glb --out <dir> --capture <url>
 //                                                         an archived build's showcase: its tour's six stops
 //
 // The criteria (one shot each, never two of the same lot):
+//   walking   the longest single line of walking street (the first change to the baseline), looked along
+//   courtyard the courtyard passage with the most shops opening onto it (ties: the shortest, so its shops are near
+//             enough its heart to show in one frame), looked into
 //   porches   the block face with the most porches (at least six house fronts), from the yard grammar (yards.js)
 //   cafe      a converted café or bistro whose house keeps a full porch: the adaptive reuse in one frame
 //   stacked   the apartment building with the widest stacked porch
@@ -20,6 +25,7 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { growYard } from "../../public/sparrow/yards.js";
 import { prepare, fromPoint, metresTo } from "../../public/sites/ghent-streets/walkgraph.js";
+import { streetCost, courtyardCost, sum } from "../../public/sites/ghent-streets/streetcost.js";
 
 const ROOT = new URL("../../", import.meta.url).pathname;
 const SITE = `${ROOT}public/sites/ghent-streets/`;
@@ -115,6 +121,69 @@ function chooseShots() {
     return { stand: r2(st), look: r2([l[0], lookY, l[1]]), pitch: -60, zoom: 0.75 };
   };
   const label = (k) => { const [st, b, par] = k.split("|"); return { street: nice(st), block: b, side: par === "1" ? "odd" : "even" }; };
+  const CH = JSON.parse(readFileSync(`${SITE}changes.json`)), PRICES = JSON.parse(readFileSync(`${SITE}streetprices.json`));
+  const pointAt = (line, d) => { // the point d metres along a polyline (survey metres), and the direction there
+    for (let j = 1; j < line.length; j++) {
+      const a = line[j - 1], b = line[j], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (d <= L || j === line.length - 1) { const f = Math.min(1, d / L); return { p: [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], u: [(b[0] - a[0]) / L, (b[1] - a[1]) / L] }; }
+      d -= L;
+    }
+  };
+  const spanText = ([lo, hi]) => { const f = (v) => (v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : `$${Math.round(v / 1e3)}k`); return f(lo) === f(hi) ? f(lo) : `${f(lo)}–${f(hi)}`; };
+
+  // walking
+  {
+    let best = null;
+    for (const [src, piece] of Object.entries(CH.streets.pieces)) {
+      if (piece.treatment !== "walking") continue;
+      const i = +src.split(":").pop(), line = S.streets[i].line;
+      const len = line.slice(1).reduce((a, q, j) => a + Math.hypot(q[0] - line[j][0], q[1] - line[j][1]), 0);
+      if (!best || len > best.len) best = { src, piece, i, line, len };
+    }
+    // Stand on the paved path 16 m in from one end (past the corner, which stays asphalt), a metre off the middle, and
+    // look along the line 50 m on, from a camera pulled back and a little up so the street's pattern shows.
+    const s0 = pointAt(best.line, 16), s1 = pointAt(best.line, Math.min(best.len - 2, 66));
+    const stand = [s0.p[0] - s0.u[1] * 1.0, -(s0.p[1] + s0.u[0] * 1.0)], look = [s1.p[0], 2.4, -s1.p[1]];
+    const name = best.piece.name;
+    shots.push({ id: "walking", title: `A walking street: ${name}`,
+      caption: `${Math.round(best.len)} m of ${name} without cars: a 20 ft paved path kept clear for fire engines, a soft surface and a row of new trees along each curb.`,
+      why: [`Chosen as the longest single stretch of walking street in the first change to the baseline: ${Math.round(best.len)} m of ${name}, with ${best.piece.trees} new trees.`,
+        `The rule (ours, from the City's street data): a residential street with about one driveway per 100 m or fewer goes car-free, keeping a paved path 20 ft (6.1 m) wide down the middle clear for fire engines, deliveries and those driveways (Jason's choice: the fire code's width for an access road). The City's own trees and streetlights stand where its data puts them, some in that path.`,
+        `Remaking this stretch would cost about ${spanText(sum(streetCost(best.piece, PRICES)))} at the prices in Money, which says what they leave out.`],
+      look_for: "The paved path down the middle, clear for fire engines; the trees in their beds along the curbs.", source: best.src,
+      stand: r2(stand), look: r2(look), pitch: 30, zoom: 2.2 });
+  }
+  // courtyard
+  {
+    const land = (c) => Object.values(c.lots).reduce((a, l) => a + l.m2, 0);
+    const pathLen = (c) => c.path.slice(1).reduce((a, q, j) => a + Math.hypot(q[0] - c.path[j][0], q[1] - c.path[j][1]), 0);
+    const ranked = CH.courtyards.map((c, k) => k).filter((k) => CH.courtyards[k].centre)
+      .sort((a, b) => CH.courtyards[b].shops - CH.courtyards[a].shops || pathLen(CH.courtyards[a]) - pathLen(CH.courtyards[b]));
+    const k = ranked[0], c = CH.courtyards[k], [cx, cy] = c.centre;
+    const tied = ranked.filter((j) => CH.courtyards[j].shops === c.shops).length;
+    // Stand on the passage about 7 m along it from the courtyard's heart, toward its longer arm, and look back into
+    // the courtyard from a camera pulled back and up (not so far back that it ends up in a wall where the passage bends).
+    const lens = c.path.slice(1).map((q, j) => Math.hypot(q[0] - c.path[j][0], q[1] - c.path[j][1]));
+    const total = lens.reduce((a, b) => a + b, 0);
+    let d0 = 0, bestD = Infinity, acc = 0;
+    c.path.slice(1).forEach((q, j) => {
+      const a = c.path[j], L = lens[j], t = Math.max(0, Math.min(1, ((cx - a[0]) * (q[0] - a[0]) + (cy - a[1]) * (q[1] - a[1])) / (L * L)));
+      const dist = Math.hypot(a[0] + (q[0] - a[0]) * t - cx, a[1] + (q[1] - a[1]) * t - cy);
+      if (dist < bestD) { bestD = dist; d0 = acc + t * L; }
+      acc += L;
+    });
+    const along = total - d0 > d0 ? Math.min(total - 1, d0 + 7) : Math.max(1, d0 - 7);
+    const sp = pointAt(c.path, along).p, stand = [sp[0], -sp[1]];
+    const [a, b] = c.streets.map(nice), r = courtyardCost(c, PRICES);
+    shots.push({ id: "courtyard", title: `A courtyard passage between ${a} and ${b}`,
+      caption: c.shops === 1 ? "1 shopfront opens onto it: the back or side of a business in a building the baseline converts."
+        : `${c.shops} shopfronts open onto it: the backs and sides of businesses in buildings the baseline converts.`,
+      why: [`Chosen as the courtyard passage with the most shops opening onto it: ${c.shops}${tied > 1 ? `; of the ${tied} with that many, the shortest (${Math.round(pathLen(c))} m), so its shops are near enough its heart to show in one frame` : ""}.`,
+        "The rule (ours): a passage 4 m wide whose centre line keeps about 2 m from every building, through a block's back yards between two streets, past a building the baseline converts, round the places the proposal keeps and the City's parks, opening into a courtyard where there's room. The city buys only the strips it covers. The door each of those buildings opens onto it is ours too.",
+        `About ${Math.round(land(c)).toLocaleString("en-US")} m² from ${Object.keys(c.lots).length} lots, ${spanText(r.parts.land)} at the City's FY26 assessment (not a price); about ${spanText(sum(r.parts))} with its paving, bed and tree.`],
+      look_for: "The new doors and lit windows on the backs of the buildings, the brick underfoot, the tree at the courtyard's heart.", source: `courtyard:${k}`,
+      stand: r2(stand), look: r2([cx, 2.4, -cy]), pitch: 12, zoom: 1.5 });
+  }
 
   // porches
   {
@@ -298,12 +367,18 @@ async function capture(base, shots, outDir, page = "/ghent/", glb = null) {
 
 const tour = args.includes("--tour");
 const outDir = opt("--out") || SITE;
-const shots = (tour ? tourShots() : chooseShots()).map((s) => ({ ...s, image: `showcase/${s.id}.jpg` }));
+// Each shot says whose it is: this build's own changes (the streets and the courtyards), or a place the baseline's
+// gallery already showed, shown again here because it still stands as it was.
+const OWN = new Set(["walking", "courtyard"]);
+const shots = (tour ? tourShots() : chooseShots()).map((s) => ({ ...s, image: `showcase/${s.id}.jpg`,
+  ...(tour ? {} : { build: OWN.has(s.id) ? "This build" : "As in the baseline" }) }));
+const own = shots.filter((s) => s.build === "This build").length;
 const showcase = { version: 1, site: "ghent-streets",
   intro: tour ? "The first Ghent build's showcase: the tour's six ground floors, as different from each other as they come."
-    : "What this build changed, in six places, each chosen by a rule from the build's own data. Tap one to go there.",
+    : `What this build changed, in ${own} places, and ${shots.length - own} the baseline's gallery already showed, each chosen by a rule from the build's own data. Tap one to go there.`,
   method: tour ? "The tour's stops (tools/ghent/propose.py)." : "Chosen by tools/ghent/showcase.mjs: one shot per criterion, never two of the same lot.",
   shots };
 writeFileSync(`${outDir}showcase.json`, JSON.stringify(showcase, null, 1) + "\n");
 console.log(`showcase.json: ${shots.length} shots`, shots.map((s) => `${s.id}: ${s.title}`));
-if (opt("--capture")) await capture(opt("--capture"), shots, outDir, "/ghent/", opt("--glb"));
+const only = opt("--only") ? opt("--only").split(",") : null;
+if (opt("--capture")) await capture(opt("--capture"), only ? shots.filter((s) => only.includes(s.id)) : shots, outDir, "/ghent/", opt("--glb"));

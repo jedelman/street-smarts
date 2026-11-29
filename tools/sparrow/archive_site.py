@@ -62,7 +62,9 @@ def main():
     d = pathlib.Path(args.folder)
     if not (d / "model.glb").exists():
         raise SystemExit(f"missing {d / 'model.glb'}")
-    names = [n for n in ("model.glb", "numbers.json", "chorus.json", "thumb.jpg", "showcase.json") if (d / n).exists()]
+    # walkmask.json + walkmask.bin: where the build's people walk (the walk uses an archived build's own, or none).
+    names = [n for n in ("model.glb", "numbers.json", "chorus.json", "thumb.jpg", "showcase.json", "walkmask.json", "walkmask.bin")
+             if (d / n).exists()]
     shots = []
     if (d / "showcase.json").exists():
         shots = [s["image"] for s in json.loads((d / "showcase.json").read_text()).get("shots", []) if s.get("image")]
@@ -71,7 +73,8 @@ def main():
     entry = {"id": args.id, "title": args.title, "date": args.date, "pr": args.pr, "commit": args.commit,
              "summary": args.summary, "page": args.page, "folder": "/" + folder, "model": "model.glb",
              "files": names}
-    for k, n in (("numbers", "numbers.json"), ("chorus", "chorus.json"), ("thumb", "thumb.jpg"), ("showcase", "showcase.json")):
+    for k, n in (("numbers", "numbers.json"), ("chorus", "chorus.json"), ("thumb", "thumb.jpg"), ("showcase", "showcase.json"),
+                 ("walkmask", "walkmask.json")):
         if n in names:
             entry[k] = n
     index_key = f"archive/{args.site}/index.json"

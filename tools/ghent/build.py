@@ -16,7 +16,8 @@ Data inferred where not provided:
   - roofs: the City has footprints, not roof shapes. A house that nearly fills its rotated bounding rectangle gets
     a hip or a gable (seeded by its footprint, so it never changes); everything else is flat;
   - windows and doors: laid out in bays along each wall, a front door on the face to the street. Not surveyed:
-    "doors and windows stay where they are" means the proposal adds nothing to and takes nothing from them;
+    "doors and windows stay where they are" means the proposal adds nothing to and takes nothing from them, with one
+    exception of ours: a converted building beside a courtyard passage gets a door onto it, in its middle bay;
   - sidewalks: a strip along each street;
   - trees: each where the City's inventory puts it; height and crown from its trunk diameter (the explorer's
     allometry), coloured for late November (ours).
@@ -46,25 +47,30 @@ import pack_glb  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(__file__))
 import chorus as ghent_chorus  # noqa: E402
+import courtyards  # noqa: E402
 
 SURVEY = os.path.join(ROOT, "data/ghent/survey.json")
 PROPOSAL = os.path.join(ROOT, "data/ghent/proposal.json")
 EVERYDAY = os.path.join(ROOT, "data/ghent/everyday.json")
 LIGHTS = os.path.join(ROOT, "data/ghent/lights.json")
 WATER = os.path.join(ROOT, "data/ghent/water.json")  # tools/ghent/water.py
+STREETS_PLAN = os.path.join(ROOT, "data/ghent/streets_plan.json")  # tools/ghent/streets.py: the first change to the baseline
 SITE_DIR = os.path.join(ROOT, "public/sites/ghent-streets")
 SQFT = 10.7639
 
 HOUSE_USES = ("Single Family", "Duplex", "Triplex", "Fourplex")
 STREET_HALF = {"arterial/collector": 6.0, "residential": 4.5}   # half a carriageway, metres (ours)
 SIDEWALK_W = 2.1
-Y = {"street": 0.02, "lot": 0.08, "sidewalk": 0.14, "line": 0.15, "water": -0.9}  # the water a metre down, behind a bank (ours)
+Y = {"street": 0.02, "lot": 0.08, "sidewalk": 0.14, "line": 0.15, "water": -0.9,  # the water a metre down, behind a bank (ours)
+     "pavers": 0.04, "soft": 0.05, "planting": 0.09,  # the streets this change remakes
+     "court": 0.11}  # the courtyard passages, a step above the lawns they cross
 FIRST_FLOOR = 0.85    # a Ghent house's first floor stands above the ground: about five steps up (tools/ghent/yard-photos.md)
 FLOOR_M = 3.1
 
 COLORS = {
     "lawn": "#8b995c", "lawn_converted": "#a9a55e", "street": "#57544f", "sidewalk": "#cdc6b6",
     "water": "#4d6f7c", "bank": "#7f7668", "deck": "#bdb5a6",
+    "pavers": "#8f857a", "soft": "#cdbd93", "planting": "#5f7d3c", "court": "#9a7764",
     "line_hcg2": "#c99a3e", "line_league": "#efe9da",
     "roof_slate": "#4b4f53", "roof_brown": "#5d4f45", "roof_red": "#6e3d30", "roof_flat": "#6f6a62",
     "wall_brick": "#8f4c37", "wall_brick2": "#a0603f", "wall_cream": "#e6dbc0", "wall_white": "#efeadf",
@@ -111,7 +117,8 @@ def wall_scheme(bi, form):
 # The City's inventory forms (survey.tree_form), for late November in Norfolk (ours): oaks bronze, maples and
 # sweetgums turned, crape myrtles and dogwoods red, conifers and magnolias green.
 TREE_COLORS = {"oak": "#7d6a3c", "plane": "#a38c4c", "maple": "#b65a2f", "round": "#6f7d42", "crape": "#a2583a",
-               "small": "#9c4f3a", "pine": "#3f5e45", "cone": "#3d5a41", "evergreen": "#41613f"}
+               "small": "#9c4f3a", "pine": "#3f5e45", "cone": "#3d5a41", "evergreen": "#41613f",
+               "new": "#5f8a3a"}  # the street trees this change plants: a younger green
 TREE_FORMS = {  # the explorer's: height and crown radius = min(a + b·cm, cap)
     "oak": ((4.9, 0.23, 24), (1.2, 0.105, 10)), "plane": ((5, 0.24, 26), (1.2, 0.1, 10)),
     "maple": ((4, 0.25, 20), (1.1, 0.11, 8)), "round": ((4, 0.24, 18), (1.1, 0.1, 7.5)),
@@ -149,6 +156,16 @@ def srgb_linear(hexc):
 def gl(x, y, up=0.0):
     """Survey metres (east, north) to glTF axes (x east, y up, z south)."""
     return (x, up, -y)
+
+
+def dollars(v):
+    """Short dollars, as the panels write them (public/sites/ghent-streets/streetcost.js): $5,000, $239k, $1.2M."""
+    k = round(v / 1e3)
+    if v >= 1e4 and k < 1000:
+        return f"${k}k"
+    if v >= 1e4:
+        return f"${v / 1e6:.{0 if v >= 1e8 else 1}f}".removesuffix(".0") + "M"
+    return f"${round(v):,}"
 
 
 def polys(g):
@@ -322,6 +339,275 @@ def roof(geo, rect, form, pitch, eave, overhang=0.3):
     return top, (P(0, 0, eave), P(0, W2, eave), r0, P(L2, 0, eave), P(L2, W2, eave), r1) if form == "gable" else None
 
 
+# How the first change to the baseline remakes each street (tools/ghent/streets.py chose which), in metres across the
+# carriageway. All ours: the City's data has each street's class and one-way status, not its lanes or its parking.
+# Every remade street keeps a path 20 ft (6.1 m) wide, unobstructed and load-bearing: Jason's choice (2026-11-29), the
+# width the International Fire Code (2021, §503.2.1, as Virginia adopts it) sets for a fire apparatus access road. Jason:
+# "Since we're pedestrianizing or traffic calming existing streets the infrastructure should already be there and
+# compliant." Whether §503 governs an existing street the city remakes is open. The City's own trees and Dominion's
+# streetlights stay where their data puts them, some of them in that path.
+# Each street is laid out at the width it's drawn (the width of its name's first line, as main() draws the asphalt).
+FIRE_CLEAR = 6.1
+PATH_OFF_DRAWN_M2 = 0.05  # the most of a line's 20 ft path that may lie off the drawn street (a sliver where it's simplified)
+FIRE_CHECK = 3.048       # half of 20 ft exactly: what the checks below hold every path to
+TRAVEL_LANE = 3.5        # a one-way street keeps one travel lane (asphalt); pavers beside it make up its 20 ft
+CURB_GAP = 0.25          # a one-way street's lane and path keep this far off the curb (the drawn edge is simplified by up to it)
+PARKING_LANE = 2.4       # a street giving its curb lane to planting gives this much along each curb (7.2 m stays clear)
+NEW_TREE_SPACING = {"walking": 12.0, "partial": 14.0, "oneway": 13.0, "parking": 14.0}
+TREE_BED_LEN = 5.0       # on the walking and partial streets each new tree stands in a planted bed this long, as wide as
+BED_MARGIN = 0.1         # the ground between the 20 ft path and the curb allows (at most 1.8 m), this far from each
+TREE_CLEAR = {"crosswalk": 1.5, "light": 2.0, "other_new": 2.0, "gap": 1.0, "building": 1.0}  # a new tree keeps this far off each (ours)
+
+
+def street_ends(lines):
+    """Where street lines end, to 0.1 m: {(x, y): [(line index, 0 or -1)]}."""
+    ends = {}
+    for i, ln in enumerate(lines):
+        cs = list(ln.coords)
+        for end, c in ((0, cs[0]), (-1, cs[-1])):
+            ends.setdefault((round(c[0], 1), round(c[1], 1)), []).append((i, end))
+    return ends
+
+
+def crosswalks(lines, half_at):
+    """
+    The crosswalks: 2.5 m wide on each leg of every intersection of three or more streets, just clear of the cross
+    street's curb (ours: there's no data on crosswalks here). The walk mask opens them, and the remade streets leave a gap
+    in their planting at each. `half_at(i)` is line i's drawn half-width.
+    """
+    cross = []
+    for legs in street_ends(lines).values():
+        if len(legs) < 3:
+            continue
+        for i, end in legs:
+            ln = lines[i]
+            d0 = max(half_at(j) for j, _ in legs if j != i) + 1.5
+            if ln.length < d0 + 2:
+                continue
+            c = ln.interpolate(d0 if end == 0 else ln.length - d0)
+            c2 = ln.interpolate(d0 + 0.5 if end == 0 else ln.length - d0 - 0.5)
+            ux, uy = c2.x - c.x, c2.y - c.y
+            ul = math.hypot(ux, uy) or 1.0
+            nx, ny, span = -uy / ul, ux / ul, half_at(i) + 1.2
+            cross.append(LineString([(c.x + nx * span, c.y + ny * span), (c.x - nx * span, c.y - ny * span)]).buffer(1.25, cap_style="flat"))
+    return cross
+
+
+def street_treatments(S, plan, league, half_at, water=None, lights=(), cross=()):
+    """
+    Each treated street line's new surfaces (survey metres): {i: {"pavers", "soft", "planting": polygons, "trees":
+    [(x, y)], "treatment", "path": its 20 ft path or None}}, and the paved corners. A corner stays asphalt where traffic
+    still crosses; where every street meeting there has gone car-free or shared, it's pavers. A median crossover (streets.py's
+    "corner") goes with the corners it joins: pavers when both are paved, asphalt otherwise, never planted.
+    In two passes: first every line's carriage and what it keeps clear (the 20 ft path on walking, partial and one-way
+    lines, the kept lanes on the rest), then each line's surfaces, in a fixed order, from the part of its carriage no line
+    before it has laid out, never planting what any line keeps clear. Nothing is planted over water (the bridges keep their
+    asphalt), in a crosswalk, or across a driveway's mouth.
+    """
+    by_i = {seg["i"]: seg for seg in plan["segments"]}
+    drive_polys = [Polygon(d).buffer(0) for d in plan.get("driveways", []) if len(d) >= 3]
+    drives = unary_union(drive_polys) if drive_polys else Polygon()
+    dtree = shapely.STRtree(drive_polys)
+    reach = league.buffer(7.0)
+    water = water if water is not None else Polygon()
+    xtree = shapely.STRtree(list(cross))
+    xwalk = unary_union(list(cross)) if cross else Polygon()
+    lines = [LineString(st["line"]) for st in S["streets"]]
+    lane = lambda line, c, hw: (line.offset_curve(c) if abs(c) > 1e-6 else line).buffer(hw, quad_segs=3, cap_style="flat")
+    dry = lambda g: g.difference(water) if not water.is_empty else g
+
+    def areal(g):
+        """Only g's polygons (an overlay can leave slivers of line beside them), as one geometry."""
+        out, todo = [], [g]
+        while todo:
+            h = todo.pop()
+            if h.is_empty:
+                continue
+            if isinstance(h, Polygon):
+                out.append(h)
+            elif hasattr(h, "geoms"):
+                todo.extend(h.geoms)
+        return MultiPolygon(out) if out else Polygon()
+
+    corners, paved_corners, node_paved = [], [], {}
+    for key, legs in street_ends(lines).items():
+        if len(legs) < 3:
+            continue
+        idx = [i for i, _ in legs]
+        disc = dry(Point(key).buffer(max(half_at(i) for i in idx) + 1.0, quad_segs=4))
+        corners.append(disc)
+        real = [i for i in idx if by_i.get(i, {}).get("treatment") != "corner"]
+        if real and all(by_i.get(i, {}).get("treatment") in ("walking", "partial") for i in real):
+            paved_corners.append(disc)
+            node_paved[key] = True
+    for i, seg in by_i.items():
+        if seg["treatment"] != "corner":
+            continue
+        g = dry(lines[i].buffer(half_at(i), quad_segs=3, cap_style="flat").intersection(reach))
+        corners.append(g)
+        cs = S["streets"][i]["line"]
+        if all(node_paved.get((round(c[0], 1), round(c[1], 1))) for c in (cs[0], cs[-1])):
+            paved_corners.append(g)
+    corner_zone = unary_union(corners) if corners else Polygon()
+
+    # Pass 1: each line's carriage (never under a building: a footprint drawn over the street keeps what's under it) and
+    # what it keeps clear.
+    foot = [Polygon(b["poly"]).buffer(0) for b in S["buildings"] if len(b["poly"]) >= 3]
+    foot_tree = shapely.STRtree(foot)
+    first = {}
+    for i, seg in by_i.items():
+        t = seg["treatment"]
+        if t == "corner":
+            continue
+        line, half = lines[i], half_at(i)
+        carriage = areal(dry(line.buffer(half, quad_segs=3, cap_style="flat").intersection(reach).difference(corner_zone)))
+        under = [foot[k] for k in foot_tree.query(carriage, predicate="intersects")]
+        if under:
+            carriage = areal(carriage.difference(unary_union(under)))
+        if carriage.area < 4:
+            continue
+        f = {"t": t, "line": line, "half": half, "carriage": carriage, "path": None, "check": None, "travel": None, "keep": None}
+        if t in ("walking", "partial"):
+            f["c"] = 0.0
+        elif t == "oneway":
+            f["c"] = -(half - CURB_GAP - FIRE_CLEAR / 2)
+            f["travel"] = areal(lane(line, -(half - CURB_GAP - TRAVEL_LANE / 2), TRAVEL_LANE / 2).intersection(carriage))
+        else:
+            f["keep"] = areal(line.buffer(half - PARKING_LANE, quad_segs=3, cap_style="flat").intersection(carriage))
+        if "c" in f:
+            f["path"] = areal(lane(line, f["c"], FIRE_CLEAR / 2).intersection(carriage))
+            f["check"] = areal(lane(line, f["c"], FIRE_CHECK).intersection(carriage))
+        first[i] = f
+    path_all = unary_union([f["path"] for f in first.values() if f["path"] is not None])
+    travel_all = unary_union([f["travel"] for f in first.values() if f["travel"] is not None])
+    kept_all = unary_union([path_all, travel_all] + [f["keep"] for f in first.values() if f["keep"] is not None])
+    check_all = unary_union([f["check"] for f in first.values() if f["check"] is not None] + [travel_all]
+                            + [f["keep"] for f in first.values() if f["keep"] is not None])
+    shapely.prepare(kept_all)
+
+    city_trees = shapely.STRtree([Point(t[0], t[1]) for t in S["trees"]])
+    light_tree = shapely.STRtree([Point(l[0], l[1]) for l in lights])
+    new_trees = {}  # (cell x, cell y) -> [(x, y, line)]
+
+    def clear_of_others(p, i):
+        cx, cy = int(p.x // 4), int(p.y // 4)
+        return not any(j != i and math.hypot(x - p.x, y - p.y) < TREE_CLEAR["other_new"]
+                       for dx in (-1, 0, 1) for dy in (-1, 0, 1) for x, y, j in new_trees.get((cx + dx, cy + dy), ()))
+
+    def tree_row(line, offset, spacing, inside, i, avoid=None):
+        pts = []
+        try:
+            row = line.offset_curve(offset) if abs(offset) > 1e-6 else line
+        except Exception:
+            return pts
+        if row.is_empty or row.geom_type != "LineString":
+            return pts
+        shapely.prepare(inside)
+        d = spacing / 2
+        while d < row.length:
+            p = row.interpolate(d)
+            if (inside.contains(p) and not kept_all.contains(p) and drives.distance(p) > 2.0
+                    and not city_trees.query(p.buffer(4.0)).size
+                    and not xtree.query(p.buffer(TREE_CLEAR["crosswalk"]), predicate="intersects").size
+                    and not light_tree.query(p.buffer(TREE_CLEAR["light"]), predicate="intersects").size
+                    and not foot_tree.query(p.buffer(TREE_CLEAR["building"]), predicate="intersects").size
+                    and (avoid is None or not avoid.contains(p)) and clear_of_others(p, i)):
+                pts.append((round(p.x, 2), round(p.y, 2)))
+            d += spacing
+        return pts
+
+    def driveway_gaps(line, half, area):
+        """Bands across a curb-side strip where a driveway opens: from the curb in, the driveway's span plus 0.5 m."""
+        gaps = []
+        for k in dtree.query(line.buffer(half + 1.0)):
+            d = drive_polys[k]
+            if d.distance(line) > half + 1.0 or d.is_empty:
+                continue
+            ds = [line.project(Point(c)) for c in d.exterior.coords]
+            a, b = max(0.0, min(ds) - 0.5), min(line.length, max(ds) + 0.5)
+            if b - a < 0.5:
+                continue
+            c = d.centroid
+            m = line.project(c)
+            p0, p1 = line.interpolate(max(0.0, m - 0.5)), line.interpolate(min(line.length, m + 0.5))
+            left = (p1.x - p0.x) * (c.y - p0.y) - (p1.y - p0.y) * (c.x - p0.x) > 0
+            sub = shapely.ops.substring(line, a, b)
+            if sub.length < 0.5:
+                continue
+            band = sub.buffer((half + 0.5) * (1 if left else -1), single_sided=True)
+            if band.intersects(area):
+                gaps.append(band)
+        return unary_union(gaps) if gaps else Polygon()
+
+    # Pass 2: each line's surfaces, arterials first, then by name and line.
+    out, claimed = {}, Polygon()
+    for i in sorted(first, key=lambda i: (by_i[i]["row"] != "arterial/collector", by_i[i]["name"], i)):
+        f = first[i]
+        line, half, t, sp = f["line"], f["half"], f["t"], NEW_TREE_SPACING[f["t"]]
+        own = areal(shapely.difference(f["carriage"], claimed, grid_size=0.001))  # (on a 1 mm grid: a plain overlay misses slivers)
+        claimed = areal(shapely.union(claimed, f["carriage"], grid_size=0.001))
+        free = own.difference(kept_all)
+        rec = {"treatment": t, "pavers": Polygon(), "soft": Polygon(), "planting": Polygon(), "trees": [], "path": f["path"]}
+        if t in ("walking", "partial", "oneway"):
+            # The 20 ft path, and any part of another line's that falls in this line's ground: pavers (a travel lane stays asphalt).
+            rec["pavers"] = own.intersection(path_all).difference(travel_all)
+        if t in ("walking", "partial"):
+            # A soft surface between the path and each curb, the trees' beds in it, a gap at each crossing and driveway.
+            rec["soft"] = free
+            bed_w = min(1.8, half - FIRE_CLEAR / 2 - 2 * BED_MARGIN)
+            off = FIRE_CLEAR / 2 + BED_MARGIN + bed_w / 2
+            room = free.difference(xwalk.buffer(0.3)).difference(drives.buffer(0.5))
+            if bed_w >= 0.9:
+                rec["trees"] = tree_row(line, off, sp, room, i) + tree_row(line, -off, sp, room, i)
+            beds = []
+            for x, y in rec["trees"]:
+                d = line.project(Point(x, y))
+                a, b = line.interpolate(max(0.0, d - 0.5)), line.interpolate(min(line.length, d + 0.5))
+                ux, uy = b.x - a.x, b.y - a.y
+                ul = math.hypot(ux, uy) or 1.0
+                ux, uy = ux / ul, uy / ul
+                L2, W2 = TREE_BED_LEN / 2, bed_w / 2
+                beds.append(Polygon([(x + ux * L2 - uy * W2, y + uy * L2 + ux * W2), (x - ux * L2 - uy * W2, y - uy * L2 + ux * W2),
+                                     (x - ux * L2 + uy * W2, y - uy * L2 - ux * W2), (x + ux * L2 + uy * W2, y + uy * L2 - ux * W2)]))
+            if beds:
+                rec["planting"] = unary_union(beds).intersection(room)
+                rec["soft"] = rec["soft"].difference(rec["planting"])
+        else:
+            # A planted strip: the ground the street no longer keeps, broken at each crossing and driveway (asphalt there).
+            gaps = driveway_gaps(line, half, free)
+            rec["planting"] = free.difference(xwalk.buffer(0.3)).difference(gaps)
+            avoid = gaps.buffer(TREE_CLEAR["gap"]) if not gaps.is_empty else None
+            if t == "oneway":
+                width = 2 * half - FIRE_CLEAR - CURB_GAP
+                c = (FIRE_CLEAR + CURB_GAP) / 2
+                offs = [c - width / 4, c + width / 4] if width >= 5 else [c]
+            else:
+                offs = [half - PARKING_LANE / 2, -(half - PARKING_LANE / 2)]
+            rec["trees"] = [p for o in offs for p in tree_row(line, o, sp, rec["planting"], i, avoid)]
+        for k in ("pavers", "soft", "planting"):
+            rec[k] = rec[k].buffer(0) if not rec[k].is_empty else rec[k]
+        for x, y in rec["trees"]:
+            new_trees.setdefault((int(x // 4), int(y // 4)), []).append((x, y, i))
+        if not any(not rec[k].is_empty for k in ("pavers", "soft", "planting")):
+            continue
+        out[i] = rec
+    paved = unary_union(paved_corners) if paved_corners else Polygon()
+
+    # The checks (build.py --check runs them in CI). No bed and no new tree in any street's 20 ft path (held at exactly
+    # 20 ft), its travel lane or its kept lanes; and no ground counted twice.
+    planting = unary_union([r["planting"] for r in out.values()])
+    over = shapely.intersection(planting, check_all, grid_size=0.001).area
+    assert over < 0.05, f"{over:.2f} m² of planting inside a street's 20 ft path or kept lanes"
+    shapely.prepare(check_all)
+    bad = [(x, y) for r in out.values() for x, y in r["trees"] if check_all.contains(Point(x, y))]
+    assert not bad, f"new trees inside a street's 20 ft path or kept lanes: {bad[:5]}"
+    parts = [r[k] for r in out.values() for k in ("pavers", "soft", "planting") if not r[k].is_empty] + [paved]
+    total = sum(g.area for g in parts)
+    union = shapely.union_all(parts, grid_size=0.001).area
+    assert abs(total - union) < 1.0, f"remade ground counted twice: {total:.1f} m² summed, {union:.1f} m² in all"
+    return out, paved
+
+
 WALK_CELL = 0.5  # the walking mask's cell, metres
 # Half the width of a bridge's deck, by Overture's class (ours: the data has the line, not the width). Wide enough that
 # the streetlights Dominion's records put on each bridge stand on its deck: a footway's within 0.6 m of its line, a
@@ -330,45 +616,27 @@ BRIDGE_HALF = {"footway": 1.5, "path": 2.0, "cycleway": 2.8, "pedestrian": 2.0}
 ROAD_BRIDGE_HALF = 4.5
 
 
-def walk_mask(league, parcels, lines, carriage, walks, buildings, water=None, decks=None):
+def walk_mask(league, parcels, cross, carriage, walks, buildings, water=None, decks=None, open_streets=None):
     """
     Where people walk: the sidewalks, as a raster the walk's people route on (Jason: "people here generally keep to the
     sidewalks"). From the parcels: the public right of way is what no parcel covers inside the League's area. People
     keep to it, and to the sidewalk strip the model draws, out of the carriageway, within 7.5 m of a curb (so not out
-    over open water or a park's middle), never on the water itself (water.py), and never inside a building. They cross the street at corners: a crosswalk
-    2.5 m wide on each leg of every intersection of three or more streets, just clear of the cross street's curb (ours:
-    there's no data on crosswalks here). Only the largest connected network is kept, so nobody is stranded on a sliver.
+    over open water or a park's middle), never on the water itself (water.py), and never inside a building. They cross the street at corners, at the crosswalks
+    (crosswalks() above), and walk anywhere across the walking and shared streets and the courtyards (open_streets), but
+    not through their beds. Only the largest connected network is kept, so nobody is stranded on a sliver.
     Returns (meta, bytes): cells WALK_CELL square from (x0, y0), rows south to north, packed a bit a cell (high bit
     first) and zlib-compressed.
     """
-    half = lambda row: STREET_HALF.get(row, 4.5)
     row_of_way = league.difference(unary_union([Polygon(p["poly"]).buffer(0) for p in parcels.values()]))
     side = row_of_way.union(walks).difference(carriage).intersection(carriage.buffer(7.5)).intersection(league)
-    ends = {}
-    for i, (ln, _) in enumerate(lines):
-        cs = list(ln.coords)
-        for end, c in ((0, cs[0]), (-1, cs[-1])):
-            ends.setdefault((round(c[0], 1), round(c[1], 1)), []).append((i, end))
-    cross = []
-    for legs in ends.values():
-        if len(legs) < 3:
-            continue
-        for i, end in legs:
-            ln, row = lines[i]
-            d0 = max(half(lines[j][1]) for j, _ in legs if j != i) + 1.5
-            if ln.length < d0 + 2:
-                continue
-            c = ln.interpolate(d0 if end == 0 else ln.length - d0)
-            c2 = ln.interpolate(d0 + 0.5 if end == 0 else ln.length - d0 - 0.5)
-            ux, uy = c2.x - c.x, c2.y - c.y
-            ul = math.hypot(ux, uy) or 1.0
-            nx, ny, span = -uy / ul, ux / ul, half(row) + 1.2
-            cross.append(LineString([(c.x + nx * span, c.y + ny * span), (c.x - nx * span, c.y - ny * span)]).buffer(1.25, cap_style="flat"))
     walk = side.union(unary_union(cross).intersection(league)).difference(unary_union(buildings).buffer(0.3))
     if water is not None and not water.is_empty:
         walk = walk.difference(water.buffer(0.3))
     if decks is not None and not decks.is_empty:
         walk = walk.union(decks.buffer(-0.2))  # across the footbridges
+    if open_streets is not None and not open_streets.is_empty:
+        walk = walk.union(open_streets.intersection(league.buffer(7.0)))  # the walking and shared streets, kerb to kerb
+        walk = walk.difference(unary_union(buildings).buffer(0.3))        # and still never inside a building
     walk = walk.buffer(0)
     minx, miny, maxx, maxy = league.bounds
     x0, y0 = math.floor(minx), math.floor(miny)
@@ -429,6 +697,8 @@ def everyday_bundle(parcels, plan, detail, doors):
     kind_of = {b: k["id"] for k in E["kinds"] for b in k["businesses"]}
     proposed = []
     for sh in detail["shops"]:
+        if sh.get("court"):
+            continue  # a business's second front, onto a courtyard: counted once, at its street door
         w = detail["walls"][sh["wall"]]
         x, y = w["ax"] + w["dx"] * sh["door"] + w["nx"] * 1.6, w["ay"] + w["dy"] * sh["door"] + w["ny"] * 1.6
         k = kind_of.get(sh["business"])
@@ -487,6 +757,21 @@ def main(check=False):
     by_name = {}
     for s in S["streets"]:
         by_name.setdefault(s["name"], {"row": s["row"], "lines": []})["lines"].append(LineString(s["line"]))
+    # The first change to the baseline (streets.py): each street's new surfaces, cut out of its asphalt below.
+    SP = json.load(open(STREETS_PLAN)) if os.path.exists(STREETS_PLAN) else {"segments": []}
+    # Each line is laid out at the width its name is drawn (its first line's class), and the crosswalks are shared with
+    # the walk mask. Open water (water.py, from the City's Water layer): sidewalks and lots stop at its edge; streets cross
+    # it (bridges), and keep their asphalt there.
+    drawn_row = {}
+    for st in S["streets"]:
+        drawn_row.setdefault(st["name"], st["row"])
+    half_at = lambda i: STREET_HALF.get(drawn_row[S["streets"][i]["name"]], 4.5)
+    cross = crosswalks([LineString(s["line"]) for s in S["streets"]], half_at)
+    W = json.load(open(WATER)) if os.path.exists(WATER) else {"bodies": []}
+    water_bodies = [(b, unary_union([Polygon(p[0], p[1:]).buffer(0) for p in b["polygons"]])) for b in W["bodies"]]
+    water = unary_union([g for _, g in water_bodies]) if water_bodies else Polygon()
+    remade, paved_corners = street_treatments(S, SP, league, half_at, water, json.load(open(LIGHTS))["lights"], cross)
+    unpaved = unary_union([r[k] for r in remade.values() for k in ("pavers", "soft", "planting") if not r[k].is_empty] + [paved_corners])
     covered = Polygon()
     street_polys = []
     for name in sorted(by_name, key=lambda n: (by_name[n]["row"] != "arterial/collector", n)):
@@ -496,7 +781,7 @@ def main(check=False):
         covered = covered.union(g)
         street_polys.append((name, st["row"], g))
         geo = Geo()
-        for q in polys(g):
+        for q in polys(g.difference(unpaved).buffer(0)):  # the asphalt this change leaves
             geo.flat(q, Y["street"])
         src = f"street:{name}"
         U.node(f"street_{len(street_polys)}", {"group": "streets", "kind": "street_arterial" if st["row"] == "arterial/collector" else "street_residential", "source": src}, {"street": geo})
@@ -505,18 +790,102 @@ def main(check=False):
             f"{nice}: {'an arterial or collector street' if st['row'] == 'arterial/collector' else 'a residential street'}, in the City's classification."
             + (" NFK2050 points a neighborhood's shops toward streets like this one (p. 69)." if st["row"] == "arterial/collector" else "")
             + (" Jason's maximal proposal opens its whole frontage." if name in ("GRAYDON AVENUE", "BLOW STREET") else "")]}
-    # Open water (water.py, from the City's Water layer): sidewalks and lots stop at its edge; streets cross it (bridges).
-    W = json.load(open(WATER)) if os.path.exists(WATER) else {"bodies": []}
-    water_bodies = [(b, unary_union([Polygon(p[0], p[1:]).buffer(0) for p in b["polygons"]])) for b in W["bodies"]]
-    water = unary_union([g for _, g in water_bodies]) if water_bodies else Polygon()
     walks = unary_union([ln.buffer(STREET_HALF.get(by_name[n]["row"], 4.5) + SIDEWALK_W, quad_segs=3, cap_style="flat")
                          for n in by_name for ln in by_name[n]["lines"]]).simplify(0.25).difference(covered).difference(water).buffer(0)
+    # Every 20 ft path lies on the street as drawn (its asphalt or pavers), never under a sidewalk (build.py --check).
+    drawn = unary_union([g for _, _, g in street_polys])
+    for i, rec in remade.items():
+        if rec["path"] is not None:
+            miss = rec["path"].difference(drawn).area
+            assert miss < PATH_OFF_DRAWN_M2, f"street line {i}: {miss:.2f} m² of its 20 ft path off the drawn street"
     geo = Geo()
     for q in polys(walks):
         geo.flat(q, Y["sidewalk"])
     U.node("sidewalks", {"group": "sidewalks", "kind": "sidewalk", "source": "sidewalks"}, {"sidewalk": geo})
     facts["sidewalks"] = {"name": "the sidewalk", "answer": ["A sidewalk, drawn along every street: the City maps its sidewalks as lines, and this model infers their width."]}
-    taken = covered.union(walks).union(water)
+    # The remade streets: each treated line's soft surface, pavers and planting, with what changed and why.
+    NOUN = {"walking": "a walking street", "partial": "a partial walking street", "oneway": "one-way", "parking": "its curb lane given to planting"}
+    WHAT = {
+        "walking": "car-free, with a paved path 20 ft (6.1 m) wide down the middle kept clear for fire engines, deliveries and the few driveways, and a soft surface with a row of trees along each curb",
+        "partial": "one shared lane kept at walking pace for the cars that need it, on a paved path 20 ft (6.1 m) wide kept clear for fire engines; a soft surface with a row of trees along each curb",
+        "oneway": "one travel lane, with pavers beside it so that 20 ft (6.1 m) stays clear for fire engines; the rest, its parking included where it has any, is a planted strip with trees, broken at driveways and crossings",
+        "parking": "its travel lanes stay; its curb lane (parking, where it has any; the City's data doesn't map parking) becomes a planted strip with trees along each curb, broken at driveways and crossings",
+    }
+    FIRE = ("The rule and the lane widths are ours. Keeping 20 ft clear on every street is Jason's choice: the width the "
+            "International Fire Code (2021, §503.2.1, as Virginia adopts it) sets for a fire apparatus access road. Whether "
+            "that section governs an existing street the city remakes is open. The City's trees and Dominion's streetlights "
+            "are drawn where their data puts them: on some streets they stand in the 20 ft path, and the City's trees aren't "
+            "pruned to 13 ft 6 in.")
+    seg_of = {seg["i"]: seg for seg in SP["segments"]}
+    planted = []  # the trees this change plants: (x, y, street line)
+    for i, rec in sorted(remade.items()):
+        seg = seg_of[i]
+        nice = addr_title(seg["name"])
+        src = f"street:{seg['name']}:{i}"
+        for kind, mat, y in (("walkway", "soft", Y["soft"]), ("shared_lane", "pavers", Y["pavers"]), ("planting", "planting", Y["planting"])):
+            g = rec[mat]
+            if g.is_empty:
+                continue
+            geo = Geo()
+            for q in polys(g):
+                geo.flat(q, y)
+            U.node(f"remade_{i}_{kind}", {"group": "streets", "kind": kind, "source": src}, {mat: geo})
+        planted += [(x, yy, i) for x, yy in rec["trees"]]
+        facts[src] = {"name": f"{nice}, {NOUN[rec['treatment']]}", "arrival": f"Onto {nice}: {NOUN[rec['treatment']]}.", "answer": [
+            f"{nice}, in this change: {WHAT[rec['treatment']]}.",
+            f"Why: {seg['why']}.",
+            "The first change to the baseline proposal, pedestrianization at its fullest (Jason's choice). " + FIRE
+            + " The street's class, one-way status and driveways are the City's."
+            + (" Which way it would run is for a traffic study." if rec["treatment"] == "oneway" else "")]}
+    if paved_corners and not paved_corners.is_empty:
+        geo = Geo()
+        for q in polys(paved_corners):
+            geo.flat(q, Y["pavers"])
+        U.node("remade_corners", {"group": "streets", "kind": "shared_lane", "source": "street:corners"}, {"pavers": geo})
+        facts["street:corners"] = {"name": "a paved corner", "answer": [
+            "A corner where every street meeting it has gone car-free or shared, paved over in this change (ours)."],
+            "arrival": "Onto a paved corner."}
+    open_streets = unary_union([r[k] for r in remade.values() for k in ("pavers", "soft") if r["treatment"] in ("walking", "partial") and not r[k].is_empty]
+                               + [paved_corners])
+    # The courtyards, the second change to the baseline (courtyards.py's rule): passages the city buys through blocks' back
+    # yards, next to buildings the baseline converts, each opening into a courtyard where there's room; brick, with a
+    # planted bed and a tree at the courtyard's heart.
+    courts = courtyards.find(S, plan, [Polygon(b["poly"]).buffer(0) if len(b["poly"]) >= 3 else Polygon() for b in S["buildings"]],
+                             [(LineString(s["line"]), s["name"]) for s in S["streets"]])
+    court_all = unary_union([c["passage"].union(c["court"]) if c["court"] is not None else c["passage"] for c in courts]) if courts else Polygon()
+    court_shop_buildings = {bi for c in courts for bi in c["converted"]}
+    court_bed_m2, court_beds = [], []
+    court_near = [(c["passage"].union(c["court"]) if c["court"] is not None else c["passage"]).buffer(1.5) for c in courts]
+    court_shops = [0] * len(courts)  # the shopfronts the buildings loop opens onto each courtyard
+    for k, c in enumerate(courts):
+        whole = c["passage"].union(c["court"]) if c["court"] is not None else c["passage"]
+        bed = Polygon()
+        if c["court"] is not None:
+            mid = c["court"].centroid
+            bed = mid.buffer(2.2, quad_segs=6).intersection(c["court"])
+            planted.append((round(mid.x, 2), round(mid.y, 2), -1))
+        court_bed_m2.append(bed.area)
+        court_beds.append(bed)
+        geo, pg = Geo(), Geo()
+        for q in polys(whole.difference(bed).buffer(0)):
+            geo.flat(q, Y["court"])
+        for q in polys(bed):
+            pg.flat(q, Y["court"] + 0.06)
+        src = f"courtyard:{k}"
+        U.node(f"courtyard_{k}", {"group": "streets", "kind": "walkway", "source": src}, {"court": geo, **({"planting": pg} if not bed.is_empty else {})})
+        a, b = (addr_title(n) for n in c["streets"])
+        n_lots, m2 = len(c["lots"]), sum(c["lots"].values())
+        facts[src] = {"name": "a courtyard passage", "arrival": f"Into a courtyard passage between {a} and {b}.", "answer": [
+            f"A passage through this block's back yards, joining {a} and {b}{', opening into a courtyard' if c['court'] is not None else ''}: "
+            f"about {m2:,.0f} m² the city would buy, from {n_lots} lot{'s' if n_lots != 1 else ''}.",
+            f"Shops open onto it from {len(c['converted'])} building{'s' if len(c['converted']) != 1 else ''} the baseline converts.",
+            "The second change to the baseline. Where it runs is our rule: a passage 4 m wide whose centre line keeps about 2 m from "
+            "every building, through the back yards between two streets, past a converted building, round the places the proposal "
+            "keeps and the City's parks. On each converted building beside it, the middle ground-floor window facing the passage "
+            "becomes a door (ours: the one exception to keeping doors and windows where they are). The lots and buildings are the City's."]}
+    # People walk the passages and courtyards, but not through the courtyard's bed and its tree.
+    open_streets = open_streets.union(court_all.difference(unary_union(court_beds)) if court_beds else court_all)
+    taken = covered.union(walks).union(water).union(court_all)
     # The water itself, a metre down (ours), and a bank from it up to the street wherever it meets land: not where the
     # City's polygon was cut off at the edge of what's drawn.
     edge_of_drawing = league.buffer(400 * 0.3048).boundary  # survey.py's ring of neighbours, 400 ft
@@ -607,8 +976,26 @@ def main(check=False):
     # Every footprint, to keep a front door from opening into a neighbour's wall.
     all_polys = [Polygon(b["poly"]).buffer(0) if len(b["poly"]) >= 3 else Polygon() for b in S["buildings"]]
     # Where people walk (the sidewalks and corner crossings), from the parcels: walk_mask above.
-    mask_meta, mask_bytes = walk_mask(league, parcels, [(LineString(s["line"]), s["row"]) for s in S["streets"]], covered, walks,
-                                      [q for q in all_polys if not q.is_empty], water, foot_decks)
+    mask_meta, mask_bytes = walk_mask(league, parcels, cross, covered, walks,
+                                      [q for q in all_polys if not q.is_empty], water, foot_decks, open_streets)
+    # Every courtyard is on the walk's network at both ends (build.py --check): a passage nobody can reach isn't a street.
+    mw, mh = mask_meta["w"], mask_meta["h"]
+    cells = np.unpackbits(np.frombuffer(zlib.decompress(mask_bytes), np.uint8))[:mw * mh].reshape(mh, mw).astype(bool)
+
+    def walkable_near(x, y, r):
+        c0, r0 = int((x - mask_meta["x0"]) / WALK_CELL), int((y - mask_meta["y0"]) / WALK_CELL)
+        k = int(math.ceil(r / WALK_CELL))
+        sub = cells[max(0, r0 - k):r0 + k + 1, max(0, c0 - k):c0 + k + 1]
+        return bool(sub.any())
+    for k, c in enumerate(courts):
+        ends = [c["path"].coords[0], c["path"].coords[-1]]
+        assert all(walkable_near(x, y, 1.5) for x, y in ends), f"courtyard {k}: a passage end off the walk's network"
+    # And nobody walks through a new tree: every one this change plants stands off the network.
+    def walkable_at(x, y):
+        c0, r0 = int((x - mask_meta["x0"]) / WALK_CELL), int((y - mask_meta["y0"]) / WALK_CELL)
+        return 0 <= r0 < mh and 0 <= c0 < mw and bool(cells[r0, c0])
+    on = [(x, y) for x, y, _ in planted if walkable_at(x, y)]
+    assert not on, f"{len(on)} new trees on the walk's network, e.g. {on[:3]}"
     # The survey cuts a row's footprint at each lot line; a slice past every lot line (a bay or stoop drawn over the
     # right-of-way) belongs to no parcel. Where it overlaps a parcel's building and shares its City height (so it was
     # one footprint), it goes back into that building, so the facade is its outer face.
@@ -717,6 +1104,8 @@ def main(check=False):
         # The face to the street: the proposal's front for its parcel's main building, else the longest wall
         # that faces a street within 25 m.
         wall_ids = []
+        court_face = {}  # walls of a converted building that face a courtyard passage (-> which): a second shop opens onto it
+        opens_court = main_b and r.get("status") == "converted" and bi in court_shop_buildings
         for i in range(len(ring)):
             a, c = ring[i], ring[(i + 1) % len(ring)]
             dx, dy = c[0] - a[0], c[1] - a[1]
@@ -728,9 +1117,12 @@ def main(check=False):
             mid = Point((a[0] + c[0]) / 2 + nx * 3, (a[1] + c[1]) / 2 + ny * 3)
             hidden = blocked(bi, a, c, (nx, ny))
             public = covered.distance(mid) < 22 and not hidden
+            faces_court = opens_court and not hidden and court_all.buffer(1.5).contains(mid)
             detail["walls"].append({"ax": a[0], "ay": a[1], "dx": dx / L, "dy": dy / L, "nx": nx, "ny": ny, "length": L,
-                                    "public": public, "on_hole": False, "building": src})
+                                    "public": public or faces_court, "on_hole": False, "building": src})
             wall_ids.append((len(detail["walls"]) - 1, L, public, a, c))
+            if faces_court:
+                court_face[len(detail["walls"]) - 1] = next((k for k, g in enumerate(court_near) if g.contains(mid)), 0)
         # Which wall is the front: the one nearest the proposal's front edge, else the longest public one.
         front_w = None
         if front:
@@ -747,7 +1139,27 @@ def main(check=False):
         if not front_w:
             pub = [w for w in wall_ids if w and w[2]]
             front_w = max(pub, key=lambda w: w[1]) if pub else None
+        # The courtyard front: the longest wall facing a passage that isn't the street front; its door in the middle bay.
+        court_w = max((w for w in wall_ids if w and w[0] in court_face and (not front_w or w[0] != front_w[0])), key=lambda w: w[1], default=None)
+        # The front door first: a seeded slot on the front wall, or the nearest one to it whose doorstep isn't inside a building.
         door_at = None
+        if front_w is not None:
+            wid, L, public, a, c = front_w
+            n = max(0, int((L - 0.6) // bay))
+            if n:
+                slots = [(k + 0.5) * L / n for k in range(n)]
+                k = min(n - 1, max(0, int(h01(bi, "door") * n))) if n > 2 else n // 2
+                ux, uy = (c[0] - a[0]) / L, (c[1] - a[1]) / L
+                nx, ny = (uy, -ux) if ccw else (-uy, ux)
+                for j in sorted(range(n), key=lambda j: abs(j - k)):
+                    steps = [Point(a[0] + ux * slots[j] + nx * o, a[1] + uy * slots[j] + ny * o) for o in (step_m, 2.2)]
+                    if not any(all_polys[q].contains(st) for st in steps for q in btree.query(st)):
+                        door_at = slots[j]
+                        break
+        # A courtyard door only with a shop behind it: a converted ground floor that has its street door.
+        if not (main_b and r.get("status") == "converted" and front_w and door_at is not None):
+            court_w = None
+        court_door = None
         for w in wall_ids:
             if not w:
                 continue
@@ -757,19 +1169,15 @@ def main(check=False):
                 continue
             slots = [(k + 0.5) * L / n for k in range(n)]
             is_front = front_w is not None and wid == front_w[0]
-            if is_front:
-                # The door: a seeded slot, or the nearest one to it whose doorstep isn't inside a building.
-                k = min(n - 1, max(0, int(h01(bi, "door") * n))) if n > 2 else n // 2
-                ux, uy = (c[0] - a[0]) / L, (c[1] - a[1]) / L
-                nx, ny = (uy, -ux) if ccw else (-uy, ux)
-                for j in sorted(range(n), key=lambda j: abs(j - k)):
-                    steps = [Point(a[0] + ux * slots[j] + nx * o, a[1] + uy * slots[j] + ny * o) for o in (step_m, 2.2)]
-                    if not any(all_polys[q].contains(st) for st in steps for q in btree.query(st)):
-                        door_at = slots[j]
-                        break
+            if court_w is not None and wid == court_w[0]:
+                court_door = min(slots, key=lambda q: abs(q - L / 2))
             for f in range(nf):
                 y0 = first + f * FLOOR_M
                 for s in slots:
+                    if f == 0 and court_door is not None and court_w is not None and wid == court_w[0] and s == court_door:
+                        detail["openings"].append({"wall": wid, "kind": "door", "floor": 0, "along": s, "z": max(0.0, first - 0.15),
+                                                   "width": 1.0, "height": 2.2})
+                        continue
                     if is_front and f == 0 and s == door_at:
                         detail["openings"].append({"wall": wid, "kind": "door", "floor": 0, "along": s, "z": max(0.0, first - 0.15),
                                                    "width": 1.0, "height": 2.2})
@@ -805,7 +1213,22 @@ def main(check=False):
             lo = max(0.3, min(door_at - span / 2, L - 0.3 - span))
             detail["shops"].append({"wall": wid, "lo": lo, "hi": lo + span, "door": door_at, "door_width": 1.0, "door_height": 2.2,
                                     "typology": typ, "business": r["business"], "source": src, "first": first})
+            # And its second front, onto the courtyard passage behind it.
+            if court_w is not None and court_door is not None:
+                cw, cL = court_w[0], court_w[1]
+                cspan = max(2.4, min(cL - 0.6, 9.0))
+                clo = max(0.3, min(court_door - cspan / 2, cL - 0.3 - cspan))
+                detail["shops"].append({"wall": cw, "lo": clo, "hi": clo + cspan, "door": court_door, "door_width": 1.0, "door_height": 2.2,
+                                        "typology": typ if typ != "storefront" else "house", "business": r["business"], "source": src,
+                                        "first": first, "court": True})
+                court_shops[court_face[cw]] += 1
 
+    # Each courtyard's answer says how many shopfronts the loop above actually opened onto it.
+    for k, n_sh in enumerate(court_shops):
+        facts[f"courtyard:{k}"]["answer"][1] = (
+            f"{n_sh} shop{'s open' if n_sh != 1 else ' opens'} onto it, each a second front of a building the baseline converts "
+            f"(its own door to the street counted once, there)." if n_sh
+            else "The converted buildings beside it don't face it squarely enough, in this model, to open a shop onto it.")
     # --- the trees
     trees = []
     for k, (x, y, form, dbh, name) in enumerate(S["trees"]):
@@ -815,6 +1238,28 @@ def main(check=False):
         trees.append({"x": x, "y": y, "form": form, "id": f"tree:{k}", "height_m": round(min(ha + hb * cm, hc) * j, 2),
                       "crown_radius_m": round(min(ra + rb * cm, rc) * (0.9 + 0.2 * h01(x, y, "r")), 2),
                       "typology": name or None, "floors": dbh or None})
+    # And the trees this change plants along its streets: drawn at about ten years' growth, species not chosen (ours), each
+    # pruned up so that its crown clears the street by 13 ft 6 in (4.115 m), the vertical clearance IFC 2021 §503.2.1 sets
+    # over a fire apparatus access road. pack_glb's crown hangs about 1.58 crown radii below the tree's top.
+    crown_low = float(pack_glb.unit_crown()[0][:, 1].min()) * pack_glb.CROWN_SQUASH  # the crown's lowest point, per unit radius
+    # A courtyard's tree (street line -1) stands in its bed, over no street: about ten years' growth, not pruned up.
+    for k, (x, y, i) in enumerate(planted):
+        if i == -1:
+            h, r = round(7.0 + 2.0 * h01(x, y, "j"), 2), 2.4 + 0.8 * h01(x, y, "r")
+            facts[f"tree:new:{k}"] = {"name": "a new courtyard tree", "answer": [
+                "A tree this change would plant at the heart of a courtyard the city buys. Where it stands, and its size (about "
+                "ten years' growth), are ours; the species isn't chosen."]}
+        else:
+            r = 2.2 + 0.6 * h01(x, y, "r")
+            h = round(4.4 + 1.6 * r + 0.4 * h01(x, y, "j"), 2)
+            assert h - pack_glb.CROWN_SQUASH * r + crown_low * r >= 4.115, f"new tree {k}: its crown hangs below 13 ft 6 in"
+        trees.append({"x": x, "y": y, "form": "new", "id": f"tree:new:{k}", "height_m": h, "crown_radius_m": round(r, 2),
+                      "typology": None, "floors": None})
+    facts["group:trees:new"] = {"name": "a new street tree", "answer": [
+        "A tree this change would plant along the remade street. Where it stands, and its size (about ten years' growth), are ours; "
+        "the species isn't chosen. It's pruned up so its crown stays 13 ft 6 in above the street, the clearance the fire code "
+        "(IFC 2021 §503.2.1) sets over a fire apparatus access road. The City's own trees are drawn where its inventory puts "
+        "them and aren't pruned to that height; some stand in the 20 ft path."]}
     # One sentence for every tree, filled from its element (typology: the species; floors: the trunk's diameter).
     facts["group:trees"] = {"name": "{typology|a tree}", "answer": [
         "{typology|A tree}{floors?, # inches across the trunk}: where the City's tree inventory puts it. "
@@ -832,6 +1277,16 @@ def main(check=False):
                 "architect": "an architects' studio", "design": "a design studio", "tailor": "a tailor's",
                 "dentist": "a dentist's office", "gallery": "an art gallery", "yoga": "a yoga studio", "barber": "a barbershop",
                 "cleaners": "a dry cleaner's"}
+    # What the courtyards take from each lot, and which converted buildings open a second front onto one.
+    def land_rate(g):
+        """The lot's FY26 assessed land value per square foot of its mapped outline (ours: see the courtyards' export)."""
+        q = parcels[g]
+        return round(q["land_value"] / (Polygon(q["poly"]).area * 10.7639104), 2) if q.get("land_value") and len(q["poly"]) >= 3 else None
+    taken_from = {}
+    for c in courts:
+        for g, m2 in c["lots"].items():
+            taken_from.setdefault(g, []).append((c, m2))
+    court_front = {sh["source"].split(":", 1)[1] for sh in detail["shops"] if sh.get("court")}
     for gpin, p in parcels.items():
         r = plan.get(gpin, {})
         name = addr_title(p["address"]) or "This lot"
@@ -842,7 +1297,9 @@ def main(check=False):
         st = r.get("status")
         if st == "converted":
             lines.append(f"In the proposal, its ground floor holds {biz_noun[r['business']]} ({r['use']}), up to "
-                         f"{r['unit_sqft']:,} sq ft, behind the doors and windows it has now.")
+                         f"{r['unit_sqft']:,} sq ft, behind the doors and windows it has now"
+                         + ("; and, onto the courtyard passage beside it, a second front through a new door (ours: the one "
+                            "exception to keeping doors and windows where they are)." if gpin in court_front else "."))
             lines.append(f"Why it may: {why}.")
             lines.append("Today HC-G2's use table (Norfolk Zoning Ordinance, Table 3.6.11) leaves this use blank: prohibited."
                          if r["amendment"] else f"It's zoned {p['zone']}, not HC-G2, so the HC-G2 amendment alone wouldn't reach it.")
@@ -853,7 +1310,13 @@ def main(check=False):
         elif st == "nothing-to-adapt":
             lines.append(f"The proposal would allow it ({why}), but there's no building here to adapt.")
         else:
-            lines.append("Not in the proposal: NFK2050 keeps neighborhood interiors residential (p. 69).")
+            lines.append("Not in the baseline proposal: NFK2050 keeps neighborhood interiors residential (p. 69).")
+        for c, m2 in taken_from.get(gpin, []):
+            ca, cb = (addr_title(n) for n in c["streets"])
+            rate = land_rate(gpin)
+            lines.append(f"A courtyard passage between {ca} and {cb} would take about {m2:,.0f} m² of this lot (our rule): "
+                         + (f"{dollars(m2 * 10.7639104 * rate)} at the City's FY26 assessed land value, not a price." if rate
+                            else "the City's FY26 assessment gives the lot no land value to price it by."))
         rec = {"name": name, "prompt": f"Read {name}", "answer": lines, "status": st}
         if p.get("photo"):
             rec["photo"] = p["photo"]
@@ -974,6 +1437,25 @@ def main(check=False):
         "unit_sqft_total": sum(r["unit_sqft"] for r in conv),
         "buildings": bstats["buildings"], "roofs_inferred": bstats["roofs_inferred"],
         "trees": len(trees), "corners": len(PR["corners"]),
+        # The first change to the baseline (streets.py's rule): each treatment's street length, and what it remakes.
+        "streets": {
+            # (the lines drawn, each measured as far as it's drawn: within 7 m of the League)
+            "km": {t: round(sum(LineString(S["streets"][i]["line"]).intersection(league.buffer(7.0)).length
+                                for i, r in remade.items() if r["treatment"] == t) / 1000, 2) for t in ("walking", "partial", "oneway", "parking")},
+            "lines": {t: sum(1 for r in remade.values() if r["treatment"] == t) for t in ("walking", "partial", "oneway", "parking")},
+            "depaved_m2": round(sum(r[k].area for r in remade.values() for k in ("soft", "planting"))),
+            "repaved_m2": round(sum(r["pavers"].area for r in remade.values()) + (paved_corners.area if paved_corners else 0)),
+            "planted_m2": round(sum(r["planting"].area for r in remade.values())),
+            "new_trees": sum(len(r["trees"]) for r in remade.values()),
+            # every street surface and paved corner once: the pieces above add up to it
+            "union_m2": round(shapely.union_all([r[k] for r in remade.values() for k in ("pavers", "soft", "planting") if not r[k].is_empty]
+                                                + [paved_corners], grid_size=0.001).area),
+        },
+        "courtyards": {"count": len(courts), "with_court": sum(1 for c in courts if c["court"] is not None),
+                       "trees": sum(1 for p in planted if p[2] == -1),
+                       "land_m2": round(sum(sum(c["lots"].values()) for c in courts)),
+                       "lots": len({g for c in courts for g in c["lots"]}),
+                       "shops_onto_them": sum(1 for sh in detail["shops"] if sh.get("court"))},
         "built": S["meta"]["built"],
     }
     site = {
@@ -985,12 +1467,12 @@ def main(check=False):
         "model": "model.glb",
         "numbers": "numbers.json",
         "renderers": {"money": "money.js", "corners": "corners.js", "place": "place.js", "everyday": "everyday.js",
-                      "gallery": "/sparrow/gallery.js"},
+                      "gallery": "/sparrow/gallery.js", "closeup": "closeup.js"},
         # This build's showcase shots (tools/ghent/showcase.mjs chooses and photographs them).
         "showcase": "showcase.json",
         "live": ["place", "everyday", "money"],
         # The panels that may offer themselves in context (each module's peek()), most telling first.
-        "surface": ["gallery", "money", "place", "everyday"],
+        "surface": ["gallery", "money", "closeup", "place", "everyday"],
         "views": False,
         # Earlier builds, for a before and after (tools/sparrow/archive_site.py uploads them; the Worker serves them).
         "archive": "/archive/ghent-streets/index.json",
@@ -1016,12 +1498,39 @@ def main(check=False):
     chorus_text = json.dumps(ghent_chorus.build(sets), indent=1, ensure_ascii=False) + "\n"
     site["chorus"] = "chorus.json"
     everyday_text = json.dumps(everyday_bundle(parcels, plan, detail, doors), separators=(",", ":"), ensure_ascii=False) + "\n"
+    # The first two changes to the baseline, for the panels (Money) and the tests: each courtyard's lots (with the City's FY26
+    # assessed land value per square foot, the basis of its price), and the streets' areas by surface.
+    changes = {
+        "version": 1,
+        "streets": {**numbers["streets"], "rule": SP.get("rule"),
+                    # Each remade street line's surfaces, keyed as its facts are (street:NAME:i), and the paved corners.
+                    "pieces": {**{f"street:{seg_of[i]['name']}:{i}": {"name": addr_title(seg_of[i]["name"]), "treatment": r["treatment"],
+                                                                      **{f"{k}_m2": round(r[k].area, 1) for k in ("pavers", "soft", "planting")},
+                                                                      "trees": len(r["trees"])} for i, r in sorted(remade.items())},
+                               "street:corners": {"name": "the paved corners", "treatment": "corners", "pavers_m2": round(paved_corners.area, 1) if paved_corners else 0,
+                                                  "soft_m2": 0, "planting_m2": 0, "trees": 0}}},
+        "courtyards": [{"streets": list(c["streets"]), "court": c["court"] is not None,
+                        # Per square foot of the parcel's own outline: a condominium's cards each give one unit's share of
+                        # the lot's area but the survey adds up all their land values (for single-card lots the City's area
+                        # and the outline's agree to 0.1%).
+                        "lots": {g: {"m2": a, "land_per_sqft": land_rate(g)} for g, a in sorted(c["lots"].items())},
+                        "paved_m2": round((c["passage"].union(c["court"]) if c["court"] is not None else c["passage"]).area - court_bed_m2[k], 1),
+                        "planting_m2": round(court_bed_m2[k], 1), "trees": 1 if c["court"] is not None else 0,
+                        "shops": court_shops[k],
+                        # Survey metres: the passage's line, and the courtyard's heart (its bed and tree), for the showcase.
+                        "path": [[round(x, 2), round(y, 2)] for x, y in c["path"].coords],
+                        "centre": [round(c["court"].centroid.x, 2), round(c["court"].centroid.y, 2)] if c["court"] is not None else None}
+                       for k, c in enumerate(courts)],
+        "sources": {"streets": SP.get("source"), "land": "City of Norfolk, Real Estate Assessment FY26 (data.norfolk.gov m5ya-5grb): "
+                    "land value and lot area, as the survey read them"},
+    }
+    changes_text = json.dumps(changes, indent=1, ensure_ascii=False) + "\n"
     site_text = json.dumps(site, indent=1, ensure_ascii=False) + "\n"
     numbers_text = json.dumps(numbers, indent=1) + "\n"
     if check:
         bad = []
         for fn, text in (("site.json", site_text), ("numbers.json", numbers_text), ("chorus.json", chorus_text),
-                         ("everyday.json", everyday_text)):
+                         ("everyday.json", everyday_text), ("changes.json", changes_text)):
             path = os.path.join(SITE_DIR, fn)
             if not os.path.exists(path) or open(path).read() != text:
                 bad.append(fn)
@@ -1030,7 +1539,7 @@ def main(check=False):
             bad.append("walkmask.bin")
         if bad:
             sys.exit(f"stale: {', '.join(bad)} (run tools/ghent/build.py and commit)")
-        print("site.json, numbers.json, chorus.json, everyday.json and walkmask.bin are current")
+        print("site.json, numbers.json, chorus.json, everyday.json, changes.json and walkmask.bin are current")
     os.makedirs(SITE_DIR, exist_ok=True)
     pack_glb.write_glb(os.path.join(SITE_DIR, "model.glb"), gltf, binc)
     if not check:
@@ -1038,6 +1547,7 @@ def main(check=False):
         open(os.path.join(SITE_DIR, "numbers.json"), "w").write(numbers_text)
         open(os.path.join(SITE_DIR, "chorus.json"), "w").write(chorus_text)
         open(os.path.join(SITE_DIR, "everyday.json"), "w").write(everyday_text)
+        open(os.path.join(SITE_DIR, "changes.json"), "w").write(changes_text)
         open(os.path.join(SITE_DIR, "walkmask.bin"), "wb").write(mask_bytes)
     size = os.path.getsize(os.path.join(SITE_DIR, "model.glb"))
     print(f"model.glb {size / 1e6:.2f} MB: {len(table['elements'])} elements, {len(gltf['meshes'])} meshes, "
