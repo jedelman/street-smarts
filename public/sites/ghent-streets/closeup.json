@@ -48,12 +48,12 @@
    },
    "after": {
     "file": "closeup/street-after.glb",
-    "bytes": 133640,
+    "bytes": 133716,
     "measures": {
      "asphalt_m2": 226,
-     "soft_m2": 339,
-     "pavers_m2": 268,
-     "planting_m2": 45,
+     "soft_m2": 179,
+     "pavers_m2": 442,
+     "planting_m2": 31,
      "court_m2": 0,
      "lawn_m2": 1421,
      "trees": 12,
@@ -101,20 +101,20 @@
    },
    "after": {
     "file": "closeup/courtyard-after.glb",
-    "bytes": 373756,
+    "bytes": 364456,
     "measures": {
      "asphalt_m2": 256,
-     "soft_m2": 532,
-     "pavers_m2": 479,
-     "planting_m2": 899,
+     "soft_m2": 261,
+     "pavers_m2": 1002,
+     "planting_m2": 647,
      "court_m2": 526,
      "lawn_m2": 3337,
-     "trees": 52,
+     "trees": 50,
      "shop_fronts": 22,
      "footprint_m2": 3310
     }
    }
   }
  ],
- "changes_sha256": "d69ad91b649f7c1d1674bab44230a82027adf1bd084a9b6a7bd5a0d04ee6f89a"
+ "changes_sha256": "529b0002b1b048f38bfc230cce1077db2d358a1d25a21e51f18d3affee334209"
 }

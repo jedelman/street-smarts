@@ -17,7 +17,7 @@
    ]
   },
   "pavers": {
-   "what": "Pavers, for the firm lanes, the paved corners and the courtyards",
+   "what": "Pavers, for the 20 ft paths kept clear for fire engines, the paved corners and the courtyards",
    "low": 18.25, "high": 32.51, "unit": "sq ft",
    "how": "Priced as permeable pavers, the only paver costs we found from public sources. The low end is a national construction-cost compilation; the high end is the average of a Maryland county's paid projects, small and on private land. A lane fire engines use needs a heavier base, which points toward the high end.",
    "sources": [

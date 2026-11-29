@@ -330,12 +330,15 @@ def roof(geo, rect, form, pitch, eave, overhang=0.3):
 
 # How the first change to the baseline remakes each street (tools/ghent/streets.py chose which), in metres across the
 # carriageway. All ours: the City's data has each street's class and one-way status, not its lanes.
-FIRE_LANE_HALF = 1.85    # a walking street keeps a firm 3.7 m lane down the middle (fire engines, deliveries, driveways)
-SHARED_LANE_HALF = 1.75  # a partial walking street keeps one 3.5 m shared lane at walking pace
-TRAVEL_LANE = 3.5        # a one-way street keeps one travel lane
-PARKING_LANE = 2.4       # a street giving its parking to planting gives this much along each curb
+# Every remade street keeps a path 20 ft (6.1 m) wide, unobstructed and load-bearing: the width the International Fire
+# Code (2021, §503.2.1, as Virginia adopts it) sets for a fire apparatus access road. Jason, 2026-11-29: "Since we're
+# pedestrianizing or traffic calming existing streets the infrastructure should already be there and compliant."
+FIRE_CLEAR = 6.1
+TRAVEL_LANE = 3.5        # a one-way street keeps one travel lane (asphalt); pavers beside it make up its 20 ft
+PARKING_LANE = 2.4       # a street giving its parking to planting gives this much along each curb (7.2 m stays clear)
 NEW_TREE_SPACING = {"walking": 12.0, "partial": 14.0, "oneway": 13.0, "parking": 14.0}
-TREE_BED = (5.0, 1.8)    # on the walking and shared streets each new tree stands in a planted bed this long and wide
+TREE_BED_LEN = 5.0       # on the walking and partial streets each new tree stands in a planted bed this long, as wide as
+BED_MARGIN = 0.1         # the ground between the 20 ft path and the curb allows (at most 1.8 m), this far from each
 
 
 def street_treatments(S, plan, league, half_of):
@@ -391,10 +394,13 @@ def street_treatments(S, plan, league, half_of):
         t, sp = seg["treatment"], NEW_TREE_SPACING[seg["treatment"]]
         rec = {"treatment": t, "pavers": Polygon(), "soft": Polygon(), "planting": Polygon(), "trees": []}
         if t in ("walking", "partial"):
-            rec["pavers"] = lane(0, FIRE_LANE_HALF if t == "walking" else SHARED_LANE_HALF).intersection(carriage)
+            # Pavers across the 20 ft path down the middle; a soft surface between it and each curb, the trees' beds in it.
+            rec["pavers"] = lane(0, FIRE_CLEAR / 2).intersection(carriage)
             rec["soft"] = carriage.difference(rec["pavers"])
-            off = half - (1.3 if t == "walking" else 1.0)
-            rec["trees"] = tree_row(line, off, sp, rec["soft"]) + tree_row(line, -off, sp, rec["soft"])
+            bed_w = min(1.8, half - FIRE_CLEAR / 2 - 2 * BED_MARGIN)
+            off = FIRE_CLEAR / 2 + BED_MARGIN + bed_w / 2
+            if bed_w >= 0.9:
+                rec["trees"] = tree_row(line, off, sp, rec["soft"]) + tree_row(line, -off, sp, rec["soft"])
             # Each tree in a planted bed along its row, gaps between them to cross: the street as a linear park.
             beds = []
             for x, y in rec["trees"]:
@@ -403,17 +409,20 @@ def street_treatments(S, plan, league, half_of):
                 ux, uy = b.x - a.x, b.y - a.y
                 ul = math.hypot(ux, uy) or 1.0
                 ux, uy = ux / ul, uy / ul
-                L2, W2 = TREE_BED[0] / 2, TREE_BED[1] / 2
+                L2, W2 = TREE_BED_LEN / 2, bed_w / 2
                 beds.append(Polygon([(x + ux * L2 - uy * W2, y + uy * L2 + ux * W2), (x - ux * L2 - uy * W2, y - uy * L2 + ux * W2),
                                      (x - ux * L2 + uy * W2, y - uy * L2 - ux * W2), (x + ux * L2 + uy * W2, y + uy * L2 - ux * W2)]))
             if beds:
                 rec["planting"] = unary_union(beds).intersection(rec["soft"])
                 rec["soft"] = rec["soft"].difference(rec["planting"])
         elif t == "oneway":
+            # Along one side, the 20 ft path: the travel lane (asphalt, as it is) and pavers beside it. The rest is planted.
+            clear = lane(-(half - FIRE_CLEAR / 2), FIRE_CLEAR / 2).intersection(carriage)
             travel = lane(-(half - TRAVEL_LANE / 2), TRAVEL_LANE / 2).intersection(carriage)
-            rec["planting"] = carriage.difference(travel)
-            width, c = 2 * half - TRAVEL_LANE, TRAVEL_LANE / 2
-            offs = [c - 1.8, c + 1.8] if width >= 6 else [c]
+            rec["pavers"] = clear.difference(travel)
+            rec["planting"] = carriage.difference(clear)
+            width, c = 2 * half - FIRE_CLEAR, FIRE_CLEAR / 2
+            offs = [c - width / 4, c + width / 4] if width >= 5 else [c]
             rec["trees"] = [p for o in offs for p in tree_row(line, o, sp, rec["planting"])]
         else:  # parking
             keep = line.buffer(half - PARKING_LANE, cap_style="flat").intersection(carriage)
@@ -421,6 +430,12 @@ def street_treatments(S, plan, league, half_of):
             rec["trees"] = tree_row(line, half - PARKING_LANE / 2, sp, rec["planting"]) + tree_row(line, -(half - PARKING_LANE / 2), sp, rec["planting"])
         for k in ("pavers", "soft", "planting"):
             rec[k] = rec[k].buffer(0) if not rec[k].is_empty else rec[k]
+        # The 20 ft path stays clear: no bed and no tree in it (build.py --check runs this in CI).
+        if t in ("walking", "partial", "oneway"):
+            path = lane(0 if t != "oneway" else -(half - FIRE_CLEAR / 2), FIRE_CLEAR / 2 - 0.01).intersection(carriage)
+            # (on a 1 mm grid: GEOS's plain overlay mis-measures the near-collinear edges a corner's cut leaves)
+            assert shapely.intersection(rec["planting"], path, grid_size=0.001).area < 0.01 and not any(path.contains(Point(x, y)) for x, y in rec["trees"]), \
+                f"street line {i} ({t}): a bed or a tree inside its 20 ft clear path"
         out[i] = rec
     return out, unary_union(paved_corners) if paved_corners else Polygon()
 
@@ -630,9 +645,9 @@ def main(check=False):
     # The remade streets: each treated line's soft surface, pavers and planting, with what changed and why.
     NOUN = {"walking": "a walking street", "partial": "a partial walking street", "oneway": "one-way", "parking": "its parking given to planting"}
     WHAT = {
-        "walking": "depaved to a soft surface, with two rows of trees and a firm lane down the middle for fire engines, deliveries and the few driveways",
-        "partial": "one shared lane kept at walking pace for the cars that need it; the rest a soft surface with a row of trees each side",
-        "oneway": "one travel lane; the lane it frees is a planted strip with trees",
+        "walking": "car-free, with a paved path 20 ft (6.1 m) wide down the middle kept clear for fire engines, deliveries and the few driveways, and a soft surface with a row of trees along each curb",
+        "partial": "one shared lane kept at walking pace for the cars that need it, on a paved path 20 ft (6.1 m) wide kept clear for fire engines; a soft surface with a row of trees along each curb",
+        "oneway": "one travel lane, with pavers beside it so that 20 ft (6.1 m) stays clear for fire engines; the rest is a planted strip with trees",
         "parking": "its travel lanes stay; its parking lanes become planted strips with trees along each curb",
     }
     seg_of = {seg["i"]: seg for seg in SP["segments"]}
@@ -654,8 +669,9 @@ def main(check=False):
             f"{nice}, in this change: {WHAT[rec['treatment']]}.",
             f"Why: {seg['why']}.",
             "The first change to the baseline proposal, pedestrianization at its fullest (Jason's choice). The rule and the lane "
-            "widths are ours; the street's class, one-way status and driveways are the City's. Which way a one-way street runs is "
-            "for a traffic study."]}
+            "widths are ours, except the 20 ft clear path: the width the International Fire Code (2021, §503.2.1, as Virginia "
+            "adopts it) sets for a fire apparatus access road. The street's class, one-way status and driveways are the City's. "
+            "Which way a one-way street runs is for a traffic study."]}
     if paved_corners and not paved_corners.is_empty:
         geo = Geo()
         for q in polys(paved_corners):
@@ -1025,13 +1041,20 @@ def main(check=False):
         trees.append({"x": x, "y": y, "form": form, "id": f"tree:{k}", "height_m": round(min(ha + hb * cm, hc) * j, 2),
                       "crown_radius_m": round(min(ra + rb * cm, rc) * (0.9 + 0.2 * h01(x, y, "r")), 2),
                       "typology": name or None, "floors": dbh or None})
-    # And the trees this change plants along its streets: drawn at about ten years' growth, species not chosen (ours).
+    # And the trees this change plants along its streets: drawn at about ten years' growth, species not chosen (ours), each
+    # pruned up so that its crown clears the street by 13 ft 6 in (4.115 m), the vertical clearance IFC 2021 §503.2.1 sets
+    # over a fire apparatus access road. pack_glb's crown hangs about 1.58 crown radii below the tree's top.
+    crown_low = float(pack_glb.unit_crown()[0][:, 1].min()) * pack_glb.CROWN_SQUASH  # the crown's lowest point, per unit radius
     for k, (x, y, i) in enumerate(planted):
-        trees.append({"x": x, "y": y, "form": "new", "id": f"tree:new:{k}", "height_m": round(7.0 + 2.0 * h01(x, y, "j"), 2),
-                      "crown_radius_m": round(2.4 + 0.8 * h01(x, y, "r"), 2), "typology": None, "floors": None})
+        r = 2.2 + 0.6 * h01(x, y, "r")
+        h = round(4.4 + 1.6 * r + 0.4 * h01(x, y, "j"), 2)
+        assert h - pack_glb.CROWN_SQUASH * r + crown_low * r >= 4.115, f"new tree {k}: its crown hangs below 13 ft 6 in"
+        trees.append({"x": x, "y": y, "form": "new", "id": f"tree:new:{k}", "height_m": h, "crown_radius_m": round(r, 2),
+                      "typology": None, "floors": None})
     facts["group:trees:new"] = {"name": "a new street tree", "answer": [
         "A tree this change would plant along the remade street. Where it stands, and its size (about ten years' growth), are ours; "
-        "the species isn't chosen."]}
+        "the species isn't chosen. It's pruned up so its crown stays 13 ft 6 in above the street, the clearance the fire code "
+        "(IFC 2021 §503.2.1) sets over a fire apparatus access road."]}
     # One sentence for every tree, filled from its element (typology: the species; floors: the trunk's diameter).
     facts["group:trees"] = {"name": "{typology|a tree}", "answer": [
         "{typology|A tree}{floors?, # inches across the trunk}: where the City's tree inventory puts it. "

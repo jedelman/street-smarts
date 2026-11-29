@@ -194,7 +194,7 @@ function streetsCards({ changes, prices }, card) {
     <table class="everyday rents"><caption>Once, to build</caption>
     <thead><tr><th scope="col"></th><th scope="col">How much</th><th scope="col">Price</th><th scope="col">Cost</th></tr></thead><tbody>
     ${row("Taking up the asphalt", `${Math.round(q.removed_m2 * SQYD_PER_M2).toLocaleString("en-US")} sq yd`, unit(P.remove), span(T.streets.remove))}
-    ${row("Pavers: firm lanes and corners", `${sqft(q.pavers_m2)} sq ft`, unit(P.pavers), span(T.streets.pavers))}
+    ${row("Pavers: the 20 ft clear paths and corners", `${sqft(q.pavers_m2)} sq ft`, unit(P.pavers), span(T.streets.pavers))}
     ${row("A soft surface to walk on", `${sqft(q.soft_m2)} sq ft`, unit(P.soft), span(T.streets.soft))}
     ${row("Planted beds and strips", `${sqft(q.planting_m2)} sq ft`, unit(P.planting), span(T.streets.planting))}
     ${row("Street trees", q.trees.toLocaleString("en-US"), unit(P.trees), span(T.streets.trees))}

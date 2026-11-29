@@ -13,10 +13,10 @@
    "oneway": 83,
    "parking": 55
   },
-  "depaved_m2": 137101,
-  "repaved_m2": 49650,
-  "planted_m2": 79526,
-  "new_trees": 2859,
+  "depaved_m2": 92378,
+  "repaved_m2": 94373,
+  "planted_m2": 63494,
+  "new_trees": 2825,
   "rule": {
    "walking_max_driveways_per_100m": 1.0,
    "driveway_reach_m": 14.0,
@@ -26,33 +26,33 @@
    "street:COLONIAL AVENUE:0": {
     "name": "Colonial Avenue",
     "treatment": "partial",
-    "pavers_m2": 295.5,
-    "soft_m2": 385.4,
-    "planting_m2": 89.9,
-    "trees": 10
+    "pavers_m2": 517.4,
+    "soft_m2": 190.2,
+    "planting_m2": 63.1,
+    "trees": 11
    },
    "street:PEMBROKE AVENUE:1": {
     "name": "Pembroke Avenue",
     "treatment": "walking",
-    "pavers_m2": 18.2,
-    "soft_m2": 22.1,
-    "planting_m2": 14.9,
+    "pavers_m2": 32.4,
+    "soft_m2": 11.3,
+    "planting_m2": 11.4,
     "trees": 2
    },
    "street:FAIRFAX AVENUE:2": {
     "name": "Fairfax Avenue",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 259.3,
     "soft_m2": 0.0,
-    "planting_m2": 836.1,
+    "planting_m2": 576.8,
     "trees": 15
    },
    "street:BEECHWOOD PLACE:9": {
     "name": "Beechwood Place",
     "treatment": "walking",
-    "pavers_m2": 254.8,
-    "soft_m2": 262.6,
-    "planting_m2": 112.6,
+    "pavers_m2": 422.4,
+    "soft_m2": 127.7,
+    "planting_m2": 79.9,
     "trees": 13
    },
    "street:W OLNEY ROAD:12": {
@@ -66,209 +66,209 @@
    "street:STOCKLEY GARDENS:15": {
     "name": "Stockley Gardens",
     "treatment": "partial",
-    "pavers_m2": 264.7,
-    "soft_m2": 346.1,
-    "planting_m2": 80.9,
+    "pavers_m2": 463.8,
+    "soft_m2": 171.6,
+    "planting_m2": 56.2,
     "trees": 9
    },
    "street:BALDWIN AVENUE:16": {
     "name": "Baldwin Avenue",
     "treatment": "partial",
-    "pavers_m2": 482.5,
-    "soft_m2": 706.5,
-    "planting_m2": 62.9,
+    "pavers_m2": 843.5,
+    "soft_m2": 364.6,
+    "planting_m2": 43.8,
     "trees": 7
    },
    "street:FAIRFAX AVENUE:17": {
     "name": "Fairfax Avenue",
     "treatment": "walking",
-    "pavers_m2": 584.4,
-    "soft_m2": 702.5,
-    "planting_m2": 144.0,
-    "trees": 16
+    "pavers_m2": 965.6,
+    "soft_m2": 358.5,
+    "planting_m2": 106.8,
+    "trees": 18
    },
    "street:HAMPTON BOULEVARD:18": {
     "name": "Hampton Boulevard",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 162.7,
     "soft_m2": 0.0,
-    "planting_m2": 542.0,
+    "planting_m2": 379.3,
     "trees": 9
    },
    "street:COLONIAL AVENUE:35": {
     "name": "Colonial Avenue",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 186.9,
     "soft_m2": 0.0,
-    "planting_m2": 621.6,
+    "planting_m2": 434.8,
     "trees": 10
    },
    "street:WASHINGTON PARK:36": {
     "name": "Washington Park",
     "treatment": "partial",
-    "pavers_m2": 681.4,
-    "soft_m2": 968.3,
-    "planting_m2": 112.0,
+    "pavers_m2": 1189.8,
+    "soft_m2": 493.8,
+    "planting_m2": 78.1,
     "trees": 13
    },
    "street:HAMPTON BOULEVARD:38": {
     "name": "Hampton Boulevard",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 116.2,
     "soft_m2": 0.0,
-    "planting_m2": 385.0,
+    "planting_m2": 268.8,
     "trees": 7
    },
    "street:COLONIAL AVENUE:45": {
     "name": "Colonial Avenue",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 187.5,
     "soft_m2": 0.0,
-    "planting_m2": 623.5,
-    "trees": 8
+    "planting_m2": 436.0,
+    "trees": 7
    },
    "street:WESTOVER AVENUE:46": {
     "name": "Westover Avenue",
     "treatment": "partial",
-    "pavers_m2": 502.3,
-    "soft_m2": 660.1,
-    "planting_m2": 138.8,
-    "trees": 16
+    "pavers_m2": 877.7,
+    "soft_m2": 333.0,
+    "planting_m2": 90.6,
+    "trees": 15
    },
    "street:MOWBRAY ARCH:47": {
     "name": "Mowbray Arch",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 182.3,
     "soft_m2": 0.0,
-    "planting_m2": 605.5,
+    "planting_m2": 423.2,
     "trees": 11
    },
    "street:GRESHAM DRIVE:52": {
     "name": "Gresham Drive",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 44.7,
     "soft_m2": 0.0,
-    "planting_m2": 156.1,
+    "planting_m2": 111.4,
     "trees": 3
    },
    "street:WARREN CRESCENT:53": {
     "name": "Warren Crescent",
     "treatment": "partial",
-    "pavers_m2": 324.0,
-    "soft_m2": 430.2,
-    "planting_m2": 89.8,
+    "pavers_m2": 567.1,
+    "soft_m2": 214.7,
+    "planting_m2": 62.2,
     "trees": 10
    },
    "street:STOCKLEY GARDENS:54": {
     "name": "Stockley Gardens",
     "treatment": "partial",
-    "pavers_m2": 277.8,
-    "soft_m2": 375.7,
-    "planting_m2": 71.9,
-    "trees": 8
+    "pavers_m2": 486.6,
+    "soft_m2": 195.0,
+    "planting_m2": 43.8,
+    "trees": 7
    },
    "street:MAURY AVENUE:55": {
     "name": "Maury Avenue",
     "treatment": "partial",
-    "pavers_m2": 482.0,
-    "soft_m2": 678.6,
-    "planting_m2": 89.9,
-    "trees": 10
+    "pavers_m2": 842.6,
+    "soft_m2": 351.7,
+    "planting_m2": 56.2,
+    "trees": 9
    },
    "street:DRUMMOND PLACE:57": {
     "name": "Drummond Place",
     "treatment": "walking",
-    "pavers_m2": 345.6,
-    "soft_m2": 363.6,
-    "planting_m2": 141.0,
+    "pavers_m2": 572.0,
+    "soft_m2": 179.2,
+    "planting_m2": 99.0,
     "trees": 16
    },
    "street:BOTETOURT STREET:58": {
     "name": "Botetourt Street",
     "treatment": "walking",
-    "pavers_m2": 414.9,
-    "soft_m2": 450.9,
-    "planting_m2": 153.0,
-    "trees": 17
+    "pavers_m2": 686.3,
+    "soft_m2": 219.6,
+    "planting_m2": 112.9,
+    "trees": 19
    },
    "street:COLONIAL AVENUE:59": {
     "name": "Colonial Avenue",
     "treatment": "partial",
-    "pavers_m2": 290.4,
-    "soft_m2": 385.3,
-    "planting_m2": 80.5,
-    "trees": 10
+    "pavers_m2": 508.2,
+    "soft_m2": 188.0,
+    "planting_m2": 60.0,
+    "trees": 11
    },
    "street:MOWBRAY ARCH:60": {
     "name": "Mowbray Arch",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 414.6,
     "soft_m2": 0.0,
-    "planting_m2": 1387.2,
+    "planting_m2": 972.6,
     "trees": 25
    },
    "street:SHIRLEY AVENUE:70": {
     "name": "Shirley Avenue",
     "treatment": "partial",
-    "pavers_m2": 163.5,
-    "soft_m2": 201.8,
-    "planting_m2": 62.9,
-    "trees": 7
+    "pavers_m2": 287.1,
+    "soft_m2": 103.6,
+    "planting_m2": 37.5,
+    "trees": 6
    },
    "street:COLONIAL AVENUE:72": {
     "name": "Colonial Avenue",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 199.4,
     "soft_m2": 0.0,
-    "planting_m2": 657.0,
-    "trees": 7
+    "planting_m2": 457.6,
+    "trees": 2
    },
    "street:WESTOVER AVENUE:73": {
     "name": "Westover Avenue",
     "treatment": "walking",
-    "pavers_m2": 49.2,
-    "soft_m2": 54.3,
-    "planting_m2": 18.0,
+    "pavers_m2": 81.7,
+    "soft_m2": 27.3,
+    "planting_m2": 12.5,
     "trees": 2
    },
    "street:W PRINCESS ANNE ROAD:74": {
     "name": "W Princess Anne Road",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 6.2,
     "soft_m2": 0.0,
-    "planting_m2": 30.9,
+    "planting_m2": 24.6,
     "trees": 1
    },
    "street:HAMPTON BOULEVARD:75": {
     "name": "Hampton Boulevard",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 173.7,
     "soft_m2": 0.0,
-    "planting_m2": 535.0,
-    "trees": 10
+    "planting_m2": 361.4,
+    "trees": 9
    },
    "street:WESTOVER AVENUE:79": {
     "name": "Westover Avenue",
     "treatment": "partial",
-    "pavers_m2": 534.5,
-    "soft_m2": 680.2,
-    "planting_m2": 170.8,
+    "pavers_m2": 934.1,
+    "soft_m2": 332.7,
+    "planting_m2": 118.8,
     "trees": 19
    },
    "street:COLONIAL AVENUE:81": {
     "name": "Colonial Avenue",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 203.8,
     "soft_m2": 0.0,
-    "planting_m2": 676.9,
-    "trees": 11
+    "planting_m2": 473.1,
+    "trees": 10
    },
    "street:STOCKLEY GARDENS:82": {
     "name": "Stockley Gardens",
     "treatment": "partial",
-    "pavers_m2": 296.2,
-    "soft_m2": 372.8,
-    "planting_m2": 103.7,
+    "pavers_m2": 518.7,
+    "soft_m2": 181.6,
+    "planting_m2": 72.4,
     "trees": 12
    },
    "street:W BRAMBLETON AVENUE:84": {
@@ -290,17 +290,17 @@
    "street:COLONIAL AVENUE:87": {
     "name": "Colonial Avenue",
     "treatment": "partial",
-    "pavers_m2": 259.7,
-    "soft_m2": 309.6,
-    "planting_m2": 107.9,
-    "trees": 12
+    "pavers_m2": 454.6,
+    "soft_m2": 153.8,
+    "planting_m2": 68.7,
+    "trees": 11
    },
    "street:FAIRFAX AVENUE:88": {
     "name": "Fairfax Avenue",
     "treatment": "partial",
-    "pavers_m2": 610.2,
-    "soft_m2": 878.6,
-    "planting_m2": 89.9,
+    "pavers_m2": 1065.8,
+    "soft_m2": 450.5,
+    "planting_m2": 62.5,
     "trees": 10
    },
    "street:W BRAMBLETON AVENUE:91": {
@@ -314,41 +314,41 @@
    "street:COLLEY AVENUE:95": {
     "name": "Colley Avenue",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 128.1,
     "soft_m2": 0.0,
-    "planting_m2": 429.1,
+    "planting_m2": 300.9,
     "trees": 7
    },
    "street:COLLEY AVENUE:96": {
     "name": "Colley Avenue",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 141.4,
     "soft_m2": 0.0,
-    "planting_m2": 472.7,
+    "planting_m2": 331.2,
     "trees": 6
    },
    "street:MANTEO STREET:97": {
     "name": "Manteo Street",
     "treatment": "partial",
-    "pavers_m2": 281.5,
-    "soft_m2": 345.5,
-    "planting_m2": 107.9,
+    "pavers_m2": 493.1,
+    "soft_m2": 166.8,
+    "planting_m2": 75.0,
     "trees": 12
    },
    "street:MANTEO STREET:98": {
     "name": "Manteo Street",
     "treatment": "partial",
-    "pavers_m2": 259.4,
-    "soft_m2": 328.8,
-    "planting_m2": 89.9,
+    "pavers_m2": 454.6,
+    "soft_m2": 161.0,
+    "planting_m2": 62.5,
     "trees": 10
    },
    "street:BALDWIN AVENUE:99": {
     "name": "Baldwin Avenue",
     "treatment": "partial",
-    "pavers_m2": 751.9,
-    "soft_m2": 1092.1,
-    "planting_m2": 98.8,
+    "pavers_m2": 1312.7,
+    "soft_m2": 561.4,
+    "planting_m2": 68.8,
     "trees": 11
    },
    "street:HAMPTON BOULEVARD:100": {
@@ -362,17 +362,17 @@
    "street:W PRINCESS ANNE ROAD:101": {
     "name": "W Princess Anne Road",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 16.2,
     "soft_m2": 0.0,
-    "planting_m2": 63.7,
+    "planting_m2": 47.5,
     "trees": 1
    },
    "street:WARREN CRESCENT:108": {
     "name": "Warren Crescent",
     "treatment": "partial",
-    "pavers_m2": 294.6,
-    "soft_m2": 375.3,
-    "planting_m2": 98.6,
+    "pavers_m2": 515.9,
+    "soft_m2": 184.0,
+    "planting_m2": 68.6,
     "trees": 11
    },
    "street:W BRAMBLETON AVENUE:113": {
@@ -394,33 +394,33 @@
    "street:BEECHWOOD PLACE:119": {
     "name": "Beechwood Place",
     "treatment": "partial",
-    "pavers_m2": 218.9,
-    "soft_m2": 275.8,
-    "planting_m2": 79.1,
+    "pavers_m2": 384.0,
+    "soft_m2": 135.0,
+    "planting_m2": 54.9,
     "trees": 9
    },
    "street:MOWBRAY ARCH:120": {
     "name": "Mowbray Arch",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 196.6,
     "soft_m2": 0.0,
-    "planting_m2": 653.4,
-    "trees": 8
+    "planting_m2": 456.8,
+    "trees": 6
    },
    "street:HAMPTON BOULEVARD:123": {
     "name": "Hampton Boulevard",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 162.3,
     "soft_m2": 0.0,
-    "planting_m2": 541.1,
+    "planting_m2": 378.8,
     "trees": 9
    },
    "street:GRESHAM DRIVE:127": {
     "name": "Gresham Drive",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 128.2,
     "soft_m2": 0.0,
-    "planting_m2": 438.5,
+    "planting_m2": 310.2,
     "trees": 8
    },
    "street:W OLNEY ROAD:138": {
@@ -434,17 +434,17 @@
    "street:DUNDAFF STREET:139": {
     "name": "Dundaff Street",
     "treatment": "walking",
-    "pavers_m2": 342.7,
-    "soft_m2": 370.4,
-    "planting_m2": 126.0,
+    "pavers_m2": 566.2,
+    "soft_m2": 185.4,
+    "planting_m2": 87.5,
     "trees": 14
    },
    "street:STOCKLEY GARDENS:140": {
     "name": "Stockley Gardens",
     "treatment": "partial",
-    "pavers_m2": 292.5,
-    "soft_m2": 380.9,
-    "planting_m2": 89.9,
+    "pavers_m2": 512.3,
+    "soft_m2": 188.4,
+    "planting_m2": 62.5,
     "trees": 10
    },
    "street:COLLEY AVENUE:143": {
@@ -453,55 +453,55 @@
     "pavers_m2": 0.0,
     "soft_m2": 0.0,
     "planting_m2": 5.3,
-    "trees": 0
+    "trees": 1
    },
    "street:MANTEO STREET:146": {
     "name": "Manteo Street",
     "treatment": "partial",
-    "pavers_m2": 267.6,
-    "soft_m2": 345.2,
-    "planting_m2": 85.0,
+    "pavers_m2": 468.7,
+    "soft_m2": 169.7,
+    "planting_m2": 59.4,
     "trees": 10
    },
    "street:MANTEO STREET:147": {
     "name": "Manteo Street",
     "treatment": "walking",
-    "pavers_m2": 26.8,
-    "soft_m2": 34.3,
-    "planting_m2": 15.0,
+    "pavers_m2": 46.6,
+    "soft_m2": 18.0,
+    "planting_m2": 11.5,
     "trees": 2
    },
    "street:WARREN CRESCENT:151": {
     "name": "Warren Crescent",
     "treatment": "partial",
-    "pavers_m2": 297.7,
-    "soft_m2": 389.0,
-    "planting_m2": 89.8,
+    "pavers_m2": 521.4,
+    "soft_m2": 192.7,
+    "planting_m2": 62.5,
     "trees": 10
    },
    "street:GRESHAM DRIVE:155": {
     "name": "Gresham Drive",
     "treatment": "walking",
-    "pavers_m2": 1112.1,
-    "soft_m2": 1158.6,
-    "planting_m2": 440.7,
-    "trees": 49
+    "pavers_m2": 1835.1,
+    "soft_m2": 565.5,
+    "planting_m2": 310.8,
+    "trees": 51
    },
    "street:RALEIGH AVENUE:156": {
     "name": "Raleigh Avenue",
     "treatment": "walking",
-    "pavers_m2": 602.7,
-    "soft_m2": 633.0,
-    "planting_m2": 234.0,
-    "trees": 26
+    "pavers_m2": 994.6,
+    "soft_m2": 306.3,
+    "planting_m2": 168.9,
+    "trees": 28
    },
    "street:GRAYDON AVENUE:164": {
     "name": "Graydon Avenue",
     "treatment": "walking",
-    "pavers_m2": 486.8,
-    "soft_m2": 554.2,
-    "planting_m2": 150.0,
-    "trees": 17
+    "pavers_m2": 804.3,
+    "soft_m2": 287.7,
+    "planting_m2": 99.0,
+    "trees": 16
    },
    "street:HAMPTON BOULEVARD:168": {
     "name": "Hampton Boulevard",
@@ -514,65 +514,65 @@
    "street:MOWBRAY ARCH:172": {
     "name": "Mowbray Arch",
     "treatment": "partial",
-    "pavers_m2": 597.5,
-    "soft_m2": 748.9,
-    "planting_m2": 198.1,
+    "pavers_m2": 1043.3,
+    "soft_m2": 363.4,
+    "planting_m2": 137.9,
     "trees": 23
    },
    "street:COLLEY AVENUE:174": {
     "name": "Colley Avenue",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 0.8,
     "soft_m2": 0.0,
-    "planting_m2": 13.2,
+    "planting_m2": 12.3,
     "trees": 1
    },
    "street:MOWBRAY ARCH:181": {
     "name": "Mowbray Arch",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 213.7,
     "soft_m2": 0.0,
-    "planting_m2": 709.2,
-    "trees": 13
+    "planting_m2": 495.5,
+    "trees": 12
    },
    "street:PEMBROKE AVENUE:186": {
     "name": "Pembroke Avenue",
     "treatment": "partial",
-    "pavers_m2": 19.8,
-    "soft_m2": 24.4,
-    "planting_m2": 17.9,
+    "pavers_m2": 37.1,
+    "soft_m2": 12.5,
+    "planting_m2": 12.5,
     "trees": 2
    },
    "street:PEMBROKE AVENUE:187": {
     "name": "Pembroke Avenue",
     "treatment": "partial",
-    "pavers_m2": 293.9,
-    "soft_m2": 363.5,
-    "planting_m2": 107.9,
+    "pavers_m2": 514.4,
+    "soft_m2": 175.9,
+    "planting_m2": 75.0,
     "trees": 12
    },
    "street:MANTEO STREET:188": {
     "name": "Manteo Street",
     "treatment": "partial",
-    "pavers_m2": 280.3,
-    "soft_m2": 361.6,
-    "planting_m2": 89.9,
+    "pavers_m2": 491.0,
+    "soft_m2": 178.3,
+    "planting_m2": 62.5,
     "trees": 10
    },
    "street:MAURY AVENUE:189": {
     "name": "Maury Avenue",
     "treatment": "partial",
-    "pavers_m2": 722.7,
-    "soft_m2": 1018.4,
-    "planting_m2": 125.9,
-    "trees": 14
+    "pavers_m2": 1261.7,
+    "soft_m2": 524.0,
+    "planting_m2": 81.3,
+    "trees": 13
    },
    "street:MANTEO STREET:190": {
     "name": "Manteo Street",
     "treatment": "walking",
-    "pavers_m2": 279.7,
-    "soft_m2": 288.4,
-    "planting_m2": 123.2,
+    "pavers_m2": 463.6,
+    "soft_m2": 141.1,
+    "planting_m2": 86.6,
     "trees": 14
    },
    "street:W OLNEY ROAD:191": {
@@ -602,18 +602,18 @@
    "street:WAGNER ROAD:197": {
     "name": "Wagner Road",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 161.9,
     "soft_m2": 0.0,
-    "planting_m2": 534.6,
-    "trees": 7
+    "planting_m2": 372.7,
+    "trees": 5
    },
    "street:REDGATE AVENUE:199": {
     "name": "Redgate Avenue",
     "treatment": "partial",
-    "pavers_m2": 455.3,
-    "soft_m2": 609.8,
-    "planting_m2": 116.9,
-    "trees": 13
+    "pavers_m2": 796.1,
+    "soft_m2": 310.9,
+    "planting_m2": 75.0,
+    "trees": 12
    },
    "street:COLLEY AVENUE:200": {
     "name": "Colley Avenue",
@@ -626,65 +626,65 @@
    "street:MEMORIAL PLACE:201": {
     "name": "Memorial Place",
     "treatment": "walking",
-    "pavers_m2": 281.2,
-    "soft_m2": 303.8,
-    "planting_m2": 106.7,
-    "trees": 12
+    "pavers_m2": 465.2,
+    "soft_m2": 146.4,
+    "planting_m2": 80.2,
+    "trees": 14
    },
    "street:STOCKLEY GARDENS:202": {
     "name": "Stockley Gardens",
     "treatment": "partial",
-    "pavers_m2": 286.1,
-    "soft_m2": 378.3,
-    "planting_m2": 80.9,
+    "pavers_m2": 500.9,
+    "soft_m2": 188.2,
+    "planting_m2": 56.3,
     "trees": 9
    },
    "street:WASHINGTON PARK:205": {
     "name": "Washington Park",
     "treatment": "partial",
-    "pavers_m2": 692.9,
-    "soft_m2": 994.9,
-    "planting_m2": 102.4,
+    "pavers_m2": 1209.8,
+    "soft_m2": 509.1,
+    "planting_m2": 71.3,
     "trees": 12
    },
    "street:COLLEY AVENUE:208": {
     "name": "Colley Avenue",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 163.9,
     "soft_m2": 0.0,
-    "planting_m2": 546.2,
+    "planting_m2": 382.2,
     "trees": 8
    },
    "street:REDGATE AVENUE:210": {
     "name": "Redgate Avenue",
     "treatment": "partial",
-    "pavers_m2": 39.4,
-    "soft_m2": 55.1,
-    "planting_m2": 17.9,
+    "pavers_m2": 71.2,
+    "soft_m2": 28.7,
+    "planting_m2": 12.5,
     "trees": 2
    },
    "street:REDGATE AVENUE:211": {
     "name": "Redgate Avenue",
     "treatment": "partial",
-    "pavers_m2": 467.9,
-    "soft_m2": 614.9,
-    "planting_m2": 129.9,
+    "pavers_m2": 817.7,
+    "soft_m2": 304.4,
+    "planting_m2": 90.6,
     "trees": 15
    },
    "street:COLONIAL AVENUE:212": {
     "name": "Colonial Avenue",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 201.5,
     "soft_m2": 0.0,
-    "planting_m2": 658.7,
-    "trees": 8
+    "planting_m2": 457.2,
+    "trees": 5
    },
    "street:MANTEO STREET:214": {
     "name": "Manteo Street",
     "treatment": "partial",
-    "pavers_m2": 284.6,
-    "soft_m2": 368.4,
-    "planting_m2": 89.9,
+    "pavers_m2": 498.5,
+    "soft_m2": 181.9,
+    "planting_m2": 62.5,
     "trees": 10
    },
    "street:HAMPTON BOULEVARD:215": {
@@ -706,34 +706,34 @@
    "street:STOCKLEY GARDENS:217": {
     "name": "Stockley Gardens",
     "treatment": "partial",
-    "pavers_m2": 266.7,
-    "soft_m2": 356.8,
-    "planting_m2": 71.9,
+    "pavers_m2": 467.1,
+    "soft_m2": 178.4,
+    "planting_m2": 50.0,
     "trees": 8
    },
    "street:W PRINCESS ANNE ROAD:218": {
     "name": "W Princess Anne Road",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 349.7,
     "soft_m2": 0.0,
-    "planting_m2": 1153.5,
-    "trees": 16
+    "planting_m2": 803.8,
+    "trees": 11
    },
    "street:COLONIAL AVENUE:225": {
     "name": "Colonial Avenue",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 213.2,
     "soft_m2": 0.0,
-    "planting_m2": 707.8,
-    "trees": 9
+    "planting_m2": 494.6,
+    "trees": 8
    },
    "street:RALEIGH AVENUE:226": {
     "name": "Raleigh Avenue",
     "treatment": "walking",
-    "pavers_m2": 547.0,
-    "soft_m2": 631.0,
-    "planting_m2": 162.0,
-    "trees": 18
+    "pavers_m2": 904.0,
+    "soft_m2": 316.6,
+    "planting_m2": 119.4,
+    "trees": 20
    },
    "street:COLLEY AVENUE:229": {
     "name": "Colley Avenue",
@@ -746,49 +746,49 @@
    "street:REDGATE AVENUE:230": {
     "name": "Redgate Avenue",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 442.3,
     "soft_m2": 0.0,
-    "planting_m2": 1461.5,
-    "trees": 25
+    "planting_m2": 1019.2,
+    "trees": 23
    },
    "street:COLLEY AVENUE:254": {
     "name": "Colley Avenue",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 166.4,
     "soft_m2": 0.0,
-    "planting_m2": 554.3,
+    "planting_m2": 388.0,
     "trees": 7
    },
    "street:GRAYDON AVENUE:256": {
     "name": "Graydon Avenue",
     "treatment": "partial",
-    "pavers_m2": 498.9,
-    "soft_m2": 635.2,
-    "planting_m2": 155.5,
+    "pavers_m2": 871.4,
+    "soft_m2": 310.2,
+    "planting_m2": 108.0,
     "trees": 18
    },
    "street:WESTOVER AVENUE:258": {
     "name": "Westover Avenue",
     "treatment": "partial",
-    "pavers_m2": 519.4,
-    "soft_m2": 667.4,
-    "planting_m2": 155.6,
+    "pavers_m2": 907.0,
+    "soft_m2": 327.1,
+    "planting_m2": 108.2,
     "trees": 18
    },
    "street:MANTEO STREET:261": {
     "name": "Manteo Street",
     "treatment": "partial",
-    "pavers_m2": 231.6,
-    "soft_m2": 301.8,
-    "planting_m2": 71.8,
+    "pavers_m2": 406.0,
+    "soft_m2": 149.3,
+    "planting_m2": 50.0,
     "trees": 8
    },
    "street:GRAYDON AVENUE:262": {
     "name": "Graydon Avenue",
     "treatment": "partial",
-    "pavers_m2": 672.9,
-    "soft_m2": 840.8,
-    "planting_m2": 224.8,
+    "pavers_m2": 1175.1,
+    "soft_m2": 407.2,
+    "planting_m2": 156.2,
     "trees": 25
    },
    "street:HAMPTON BOULEVARD:264": {
@@ -802,33 +802,33 @@
    "street:WESTOVER AVENUE:267": {
     "name": "Westover Avenue",
     "treatment": "partial",
-    "pavers_m2": 597.0,
-    "soft_m2": 760.4,
-    "planting_m2": 183.3,
+    "pavers_m2": 1041.8,
+    "soft_m2": 371.6,
+    "planting_m2": 127.3,
     "trees": 21
    },
    "street:RALEIGH AVENUE:273": {
     "name": "Raleigh Avenue",
     "treatment": "walking",
-    "pavers_m2": 201.0,
-    "soft_m2": 243.4,
-    "planting_m2": 54.0,
+    "pavers_m2": 333.6,
+    "soft_m2": 127.3,
+    "planting_m2": 37.5,
     "trees": 6
    },
    "street:STOCKLEY GARDENS:274": {
     "name": "Stockley Gardens",
     "treatment": "walking",
-    "pavers_m2": 308.6,
-    "soft_m2": 348.1,
-    "planting_m2": 104.8,
-    "trees": 12
+    "pavers_m2": 511.2,
+    "soft_m2": 169.7,
+    "planting_m2": 80.7,
+    "trees": 14
    },
    "street:RALEIGH AVENUE:275": {
     "name": "Raleigh Avenue",
     "treatment": "partial",
-    "pavers_m2": 450.1,
-    "soft_m2": 638.2,
-    "planting_m2": 80.2,
+    "pavers_m2": 787.0,
+    "soft_m2": 325.5,
+    "planting_m2": 56.0,
     "trees": 9
    },
    "street:W BRAMBLETON AVENUE:276": {
@@ -842,10 +842,10 @@
    "street:COLONIAL AVENUE:278": {
     "name": "Colonial Avenue",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 206.1,
     "soft_m2": 0.0,
-    "planting_m2": 684.0,
-    "trees": 12
+    "planting_m2": 478.0,
+    "trees": 10
    },
    "street:W OLNEY ROAD:279": {
     "name": "W Olney Road",
@@ -858,50 +858,50 @@
    "street:WARREN CRESCENT:282": {
     "name": "Warren Crescent",
     "treatment": "partial",
-    "pavers_m2": 208.8,
-    "soft_m2": 251.9,
-    "planting_m2": 87.3,
+    "pavers_m2": 366.4,
+    "soft_m2": 120.9,
+    "planting_m2": 60.7,
     "trees": 10
    },
    "street:MOWBRAY ARCH:283": {
     "name": "Mowbray Arch",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 440.2,
     "soft_m2": 0.0,
-    "planting_m2": 1456.1,
+    "planting_m2": 1015.9,
     "trees": 27
    },
    "street:COLONIAL AVENUE:284": {
     "name": "Colonial Avenue",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 169.3,
     "soft_m2": 0.0,
-    "planting_m2": 562.5,
-    "trees": 10
+    "planting_m2": 393.2,
+    "trees": 7
    },
    "street:GRAYDON AVENUE:285": {
     "name": "Graydon Avenue",
     "treatment": "partial",
-    "pavers_m2": 450.4,
-    "soft_m2": 587.3,
-    "planting_m2": 129.2,
+    "pavers_m2": 787.2,
+    "soft_m2": 289.8,
+    "planting_m2": 89.9,
     "trees": 15
    },
    "street:RALEIGH AVENUE:286": {
     "name": "Raleigh Avenue",
     "treatment": "walking",
-    "pavers_m2": 336.4,
-    "soft_m2": 344.9,
-    "planting_m2": 141.0,
+    "pavers_m2": 555.6,
+    "soft_m2": 168.1,
+    "planting_m2": 98.7,
     "trees": 16
    },
    "street:RALEIGH AVENUE:288": {
     "name": "Raleigh Avenue",
     "treatment": "walking",
-    "pavers_m2": 283.8,
-    "soft_m2": 306.5,
-    "planting_m2": 108.0,
-    "trees": 12
+    "pavers_m2": 469.8,
+    "soft_m2": 146.9,
+    "planting_m2": 81.6,
+    "trees": 14
    },
    "street:HAMPTON BOULEVARD:289": {
     "name": "Hampton Boulevard",
@@ -914,18 +914,18 @@
    "street:COLONIAL AVENUE:292": {
     "name": "Colonial Avenue",
     "treatment": "partial",
-    "pavers_m2": 148.8,
-    "soft_m2": 181.4,
-    "planting_m2": 63.3,
-    "trees": 8
+    "pavers_m2": 261.7,
+    "soft_m2": 93.5,
+    "planting_m2": 38.3,
+    "trees": 7
    },
    "street:COLLEY AVENUE:295": {
     "name": "Colley Avenue",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 187.7,
     "soft_m2": 0.0,
-    "planting_m2": 625.7,
-    "trees": 11
+    "planting_m2": 437.9,
+    "trees": 10
    },
    "street:W OLNEY ROAD:297": {
     "name": "W Olney Road",
@@ -938,97 +938,97 @@
    "street:STOCKLEY GARDENS:298": {
     "name": "Stockley Gardens",
     "treatment": "walking",
-    "pavers_m2": 312.8,
-    "soft_m2": 323.9,
-    "planting_m2": 135.1,
+    "pavers_m2": 518.2,
+    "soft_m2": 157.6,
+    "planting_m2": 96.1,
     "trees": 16
    },
    "street:BOISSEVAIN AVENUE:299": {
     "name": "Boissevain Avenue",
     "treatment": "walking",
-    "pavers_m2": 127.0,
-    "soft_m2": 150.8,
-    "planting_m2": 42.0,
-    "trees": 5
+    "pavers_m2": 211.7,
+    "soft_m2": 84.0,
+    "planting_m2": 24.0,
+    "trees": 4
    },
    "street:COLLEY AVENUE:309": {
     "name": "Colley Avenue",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 72.8,
     "soft_m2": 0.0,
-    "planting_m2": 248.5,
+    "planting_m2": 175.7,
     "trees": 4
    },
    "street:HAMPTON BOULEVARD:310": {
     "name": "Hampton Boulevard",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 167.9,
     "soft_m2": 0.0,
-    "planting_m2": 559.4,
+    "planting_m2": 391.5,
     "trees": 10
    },
    "street:MANTEO STREET:311": {
     "name": "Manteo Street",
     "treatment": "walking",
-    "pavers_m2": 27.6,
-    "soft_m2": 35.5,
-    "planting_m2": 15.0,
+    "pavers_m2": 48.0,
+    "soft_m2": 18.7,
+    "planting_m2": 11.5,
     "trees": 2
    },
    "street:W PRINCESS ANNE ROAD:313": {
     "name": "W Princess Anne Road",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 358.2,
     "soft_m2": 0.0,
-    "planting_m2": 1183.7,
-    "trees": 20
+    "planting_m2": 825.5,
+    "trees": 21
    },
    "street:HAMPTON BOULEVARD:316": {
     "name": "Hampton Boulevard",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 158.3,
     "soft_m2": 0.0,
-    "planting_m2": 528.1,
+    "planting_m2": 369.8,
     "trees": 9
    },
    "street:STOCKLEY GARDENS:319": {
     "name": "Stockley Gardens",
     "treatment": "partial",
-    "pavers_m2": 266.3,
-    "soft_m2": 375.6,
-    "planting_m2": 53.9,
+    "pavers_m2": 466.6,
+    "soft_m2": 191.7,
+    "planting_m2": 37.5,
     "trees": 6
    },
    "street:BALDWIN AVENUE:320": {
     "name": "Baldwin Avenue",
     "treatment": "partial",
-    "pavers_m2": 85.6,
-    "soft_m2": 109.8,
-    "planting_m2": 35.9,
+    "pavers_m2": 151.7,
+    "soft_m2": 54.5,
+    "planting_m2": 25.0,
     "trees": 4
    },
    "street:W PRINCESS ANNE ROAD:323": {
     "name": "W Princess Anne Road",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 513.8,
     "soft_m2": 0.0,
-    "planting_m2": 1689.8,
-    "trees": 26
+    "planting_m2": 1176.0,
+    "trees": 22
    },
    "street:GRAYDON AVENUE:325": {
     "name": "Graydon Avenue",
     "treatment": "walking",
-    "pavers_m2": 568.9,
-    "soft_m2": 621.7,
-    "planting_m2": 204.0,
-    "trees": 23
+    "pavers_m2": 940.3,
+    "soft_m2": 317.9,
+    "planting_m2": 136.5,
+    "trees": 22
    },
    "street:RALEIGH AVENUE:328": {
     "name": "Raleigh Avenue",
     "treatment": "walking",
-    "pavers_m2": 248.6,
-    "soft_m2": 252.8,
-    "planting_m2": 103.3,
+    "pavers_m2": 409.9,
+    "soft_m2": 123.1,
+    "planting_m2": 71.7,
     "trees": 12
    },
    "street:COLLEY AVENUE:330": {
@@ -1042,9 +1042,9 @@
    "street:BLOW STREET:331": {
     "name": "Blow Street",
     "treatment": "partial",
-    "pavers_m2": 281.6,
-    "soft_m2": 381.6,
-    "planting_m2": 71.9,
+    "pavers_m2": 493.2,
+    "soft_m2": 191.9,
+    "planting_m2": 50.0,
     "trees": 8
    },
    "street:HAMPTON BOULEVARD:332": {
@@ -1058,90 +1058,90 @@
    "street:BOTETOURT STREET:339": {
     "name": "Botetourt Street",
     "treatment": "partial",
-    "pavers_m2": 294.5,
-    "soft_m2": 406.1,
-    "planting_m2": 67.8,
+    "pavers_m2": 515.8,
+    "soft_m2": 205.2,
+    "planting_m2": 47.4,
     "trees": 8
    },
    "street:PEMBROKE AVENUE:340": {
     "name": "Pembroke Avenue",
     "treatment": "partial",
-    "pavers_m2": 124.4,
-    "soft_m2": 161.6,
-    "planting_m2": 44.9,
+    "pavers_m2": 219.3,
+    "soft_m2": 80.4,
+    "planting_m2": 31.3,
     "trees": 5
    },
    "street:MANTEO STREET:344": {
     "name": "Manteo Street",
     "treatment": "walking",
-    "pavers_m2": 307.0,
-    "soft_m2": 345.8,
-    "planting_m2": 104.8,
-    "trees": 12
+    "pavers_m2": 508.5,
+    "soft_m2": 187.7,
+    "planting_m2": 61.4,
+    "trees": 10
    },
    "street:COLLEY AVENUE:359": {
     "name": "Colley Avenue",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 10.0,
     "soft_m2": 0.0,
-    "planting_m2": 42.7,
+    "planting_m2": 32.7,
     "trees": 1
    },
    "street:MANTEO STREET:361": {
     "name": "Manteo Street",
     "treatment": "partial",
-    "pavers_m2": 247.5,
-    "soft_m2": 300.0,
-    "planting_m2": 100.0,
-    "trees": 12
+    "pavers_m2": 433.9,
+    "soft_m2": 149.8,
+    "planting_m2": 63.9,
+    "trees": 11
    },
    "street:PEMBROKE AVENUE:365": {
     "name": "Pembroke Avenue",
     "treatment": "partial",
-    "pavers_m2": 293.5,
-    "soft_m2": 373.4,
-    "planting_m2": 98.9,
+    "pavers_m2": 514.0,
+    "soft_m2": 183.0,
+    "planting_m2": 68.8,
     "trees": 11
    },
    "street:MOWBRAY ARCH:367": {
     "name": "Mowbray Arch",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 439.3,
     "soft_m2": 0.0,
-    "planting_m2": 1457.7,
-    "trees": 23
+    "planting_m2": 1018.4,
+    "trees": 21
    },
    "street:HAMPTON BOULEVARD:369": {
     "name": "Hampton Boulevard",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 67.9,
     "soft_m2": 0.0,
-    "planting_m2": 225.5,
+    "planting_m2": 157.6,
     "trees": 4
    },
    "street:STOCKLEY GARDENS:370": {
     "name": "Stockley Gardens",
     "treatment": "partial",
-    "pavers_m2": 272.6,
-    "soft_m2": 412.5,
-    "planting_m2": 27.0,
+    "pavers_m2": 477.6,
+    "soft_m2": 215.7,
+    "planting_m2": 18.8,
     "trees": 3
    },
    "street:MAURY AVENUE:371": {
     "name": "Maury Avenue",
     "treatment": "walking",
-    "pavers_m2": 91.5,
-    "soft_m2": 103.7,
-    "planting_m2": 38.3,
+    "pavers_m2": 153.2,
+    "soft_m2": 51.9,
+    "planting_m2": 28.3,
     "trees": 5
    },
    "street:GRAYDON AVENUE:373": {
     "name": "Graydon Avenue",
     "treatment": "walking",
-    "pavers_m2": 707.0,
-    "soft_m2": 757.9,
-    "planting_m2": 264.3,
-    "trees": 30
+    "pavers_m2": 1167.7,
+    "soft_m2": 370.0,
+    "planting_m2": 191.5,
+    "trees": 32
    },
    "street:COLLEY AVENUE:382": {
     "name": "Colley Avenue",
@@ -1154,82 +1154,82 @@
    "street:BLOW STREET:383": {
     "name": "Blow Street",
     "treatment": "walking",
-    "pavers_m2": 23.2,
-    "soft_m2": 29.2,
-    "planting_m2": 15.0,
+    "pavers_m2": 40.6,
+    "soft_m2": 15.2,
+    "planting_m2": 11.5,
     "trees": 2
    },
    "street:GRAYDON AVENUE:384": {
     "name": "Graydon Avenue",
     "treatment": "walking",
-    "pavers_m2": 567.0,
-    "soft_m2": 601.0,
-    "planting_m2": 221.9,
+    "pavers_m2": 937.1,
+    "soft_m2": 297.6,
+    "planting_m2": 155.2,
     "trees": 25
    },
    "street:REDGATE AVENUE:387": {
     "name": "Redgate Avenue",
     "treatment": "walking",
-    "pavers_m2": 19.9,
-    "soft_m2": 28.5,
+    "pavers_m2": 32.8,
+    "soft_m2": 15.6,
     "planting_m2": 0.0,
     "trees": 0
    },
    "street:REDGATE AVENUE:390": {
     "name": "Redgate Avenue",
     "treatment": "partial",
-    "pavers_m2": 415.2,
-    "soft_m2": 550.4,
-    "planting_m2": 107.6,
-    "trees": 12
+    "pavers_m2": 725.0,
+    "soft_m2": 267.6,
+    "planting_m2": 80.7,
+    "trees": 13
    },
    "street:CHILDRENS LANE:394": {
     "name": "Childrens Lane",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 172.9,
     "soft_m2": 0.0,
-    "planting_m2": 571.0,
+    "planting_m2": 398.1,
     "trees": 10
    },
    "street:RALEIGH AVENUE:396": {
     "name": "Raleigh Avenue",
     "treatment": "walking",
-    "pavers_m2": 127.1,
-    "soft_m2": 177.9,
-    "planting_m2": 15.1,
+    "pavers_m2": 212.0,
+    "soft_m2": 96.6,
+    "planting_m2": 11.6,
     "trees": 2
    },
    "street:CHILDRENS LANE:397": {
     "name": "Childrens Lane",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 231.8,
     "soft_m2": 0.0,
-    "planting_m2": 762.0,
+    "planting_m2": 530.2,
     "trees": 13
    },
    "street:COLONIAL AVENUE:402": {
     "name": "Colonial Avenue",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 215.8,
     "soft_m2": 0.0,
-    "planting_m2": 715.9,
-    "trees": 12
+    "planting_m2": 500.1,
+    "trees": 11
    },
    "street:BOISSEVAIN AVENUE:403": {
     "name": "Boissevain Avenue",
     "treatment": "partial",
-    "pavers_m2": 563.8,
-    "soft_m2": 702.9,
-    "planting_m2": 192.6,
-    "trees": 22
+    "pavers_m2": 984.8,
+    "soft_m2": 346.6,
+    "planting_m2": 127.9,
+    "trees": 21
    },
    "street:STOCKLEY GARDENS:404": {
     "name": "Stockley Gardens",
     "treatment": "walking",
-    "pavers_m2": 302.9,
-    "soft_m2": 362.3,
-    "planting_m2": 81.0,
-    "trees": 9
+    "pavers_m2": 501.6,
+    "soft_m2": 178.2,
+    "planting_m2": 66.5,
+    "trees": 12
    },
    "street:W OLNEY ROAD:405": {
     "name": "W Olney Road",
@@ -1242,25 +1242,25 @@
    "street:DUNDAFF STREET:407": {
     "name": "Dundaff Street",
     "treatment": "walking",
-    "pavers_m2": 271.3,
-    "soft_m2": 304.2,
-    "planting_m2": 93.9,
+    "pavers_m2": 449.4,
+    "soft_m2": 153.3,
+    "planting_m2": 66.7,
     "trees": 11
    },
    "street:BOTETOURT STREET:413": {
     "name": "Botetourt Street",
     "treatment": "partial",
-    "pavers_m2": 265.5,
-    "soft_m2": 372.8,
-    "planting_m2": 53.9,
+    "pavers_m2": 464.8,
+    "soft_m2": 189.9,
+    "planting_m2": 37.5,
     "trees": 6
    },
    "street:FAIRFAX AVENUE:414": {
     "name": "Fairfax Avenue",
     "treatment": "partial",
-    "pavers_m2": 497.3,
-    "soft_m2": 660.7,
-    "planting_m2": 131.9,
+    "pavers_m2": 869.2,
+    "soft_m2": 328.4,
+    "planting_m2": 92.2,
     "trees": 15
    },
    "street:W OLNEY ROAD:415": {
@@ -1274,73 +1274,73 @@
    "street:PEMBROKE AVENUE:416": {
     "name": "Pembroke Avenue",
     "treatment": "partial",
-    "pavers_m2": 283.2,
-    "soft_m2": 375.3,
-    "planting_m2": 80.9,
+    "pavers_m2": 496.2,
+    "soft_m2": 187.0,
+    "planting_m2": 56.3,
     "trees": 9
    },
    "street:GRESHAM DRIVE:424": {
     "name": "Gresham Drive",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 167.3,
     "soft_m2": 0.0,
-    "planting_m2": 549.2,
+    "planting_m2": 381.9,
     "trees": 9
    },
    "street:MOWBRAY ARCH:425": {
     "name": "Mowbray Arch",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 139.2,
     "soft_m2": 0.0,
-    "planting_m2": 452.8,
-    "trees": 9
+    "planting_m2": 313.6,
+    "trees": 7
    },
    "street:CORE AVENUE:426": {
     "name": "Core Avenue",
     "treatment": "partial",
-    "pavers_m2": 231.4,
-    "soft_m2": 293.7,
-    "planting_m2": 80.9,
+    "pavers_m2": 405.8,
+    "soft_m2": 144.0,
+    "planting_m2": 56.3,
     "trees": 9
    },
    "street:BLOW STREET:429": {
     "name": "Blow Street",
     "treatment": "partial",
-    "pavers_m2": 265.8,
-    "soft_m2": 330.0,
-    "planting_m2": 98.9,
+    "pavers_m2": 465.8,
+    "soft_m2": 160.1,
+    "planting_m2": 68.7,
     "trees": 11
    },
    "street:BLOW STREET:430": {
     "name": "Blow Street",
     "treatment": "partial",
-    "pavers_m2": 232.4,
-    "soft_m2": 302.9,
-    "planting_m2": 71.9,
+    "pavers_m2": 407.2,
+    "soft_m2": 149.9,
+    "planting_m2": 50.0,
     "trees": 8
    },
    "street:MANTEO STREET:433": {
     "name": "Manteo Street",
     "treatment": "walking",
-    "pavers_m2": 258.6,
-    "soft_m2": 276.3,
-    "planting_m2": 105.0,
+    "pavers_m2": 428.7,
+    "soft_m2": 137.2,
+    "planting_m2": 74.0,
     "trees": 12
    },
    "street:COLONIAL AVENUE:434": {
     "name": "Colonial Avenue",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 263.7,
     "soft_m2": 0.0,
-    "planting_m2": 867.3,
-    "trees": 9
+    "planting_m2": 603.6,
+    "trees": 6
    },
    "street:COLLEY AVENUE:513": {
     "name": "Colley Avenue",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 1.3,
     "soft_m2": 0.0,
-    "planting_m2": 14.8,
+    "planting_m2": 13.4,
     "trees": 1
    },
    "street:W OLNEY ROAD:514": {
@@ -1362,9 +1362,9 @@
    "street:W BRAMBLETON AVENUE:516": {
     "name": "W Brambleton Avenue",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 19.5,
     "soft_m2": 0.0,
-    "planting_m2": 75.7,
+    "planting_m2": 56.2,
     "trees": 1
    },
    "street:W OLNEY ROAD:517": {
@@ -1402,25 +1402,25 @@
    "street:SOUTH MOWBRAY ARCH:537": {
     "name": "South Mowbray Arch",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 241.5,
     "soft_m2": 0.0,
-    "planting_m2": 804.9,
+    "planting_m2": 563.4,
     "trees": 14
    },
    "street:YARMOUTH STREET:538": {
     "name": "Yarmouth Street",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 379.8,
     "soft_m2": 0.0,
-    "planting_m2": 1253.9,
-    "trees": 21
+    "planting_m2": 874.1,
+    "trees": 20
    },
    "street:GRACE STREET:539": {
     "name": "Grace Street",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 243.8,
     "soft_m2": 0.0,
-    "planting_m2": 809.9,
+    "planting_m2": 566.1,
     "trees": 15
    },
    "street:W BRAMBLETON AVENUE:540": {
@@ -1434,138 +1434,138 @@
    "street:SPOTSWOOD AVENUE:543": {
     "name": "Spotswood Avenue",
     "treatment": "partial",
-    "pavers_m2": 749.0,
-    "soft_m2": 1120.2,
-    "planting_m2": 66.5,
+    "pavers_m2": 1307.8,
+    "soft_m2": 581.5,
+    "planting_m2": 46.4,
     "trees": 8
    },
    "street:COLONIAL AVENUE:544": {
     "name": "Colonial Avenue",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 187.6,
     "soft_m2": 0.0,
-    "planting_m2": 623.4,
+    "planting_m2": 435.8,
     "trees": 8
    },
    "street:COLONIAL AVENUE:546": {
     "name": "Colonial Avenue",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 175.0,
     "soft_m2": 0.0,
-    "planting_m2": 582.6,
+    "planting_m2": 407.6,
     "trees": 11
    },
    "street:CORE AVENUE:553": {
     "name": "Core Avenue",
     "treatment": "walking",
-    "pavers_m2": 246.7,
-    "soft_m2": 259.3,
-    "planting_m2": 104.8,
+    "pavers_m2": 409.0,
+    "soft_m2": 127.9,
+    "planting_m2": 73.9,
     "trees": 12
    },
    "street:CORE AVENUE:554": {
     "name": "Core Avenue",
     "treatment": "partial",
-    "pavers_m2": 224.7,
-    "soft_m2": 301.2,
-    "planting_m2": 62.9,
+    "pavers_m2": 394.0,
+    "soft_m2": 150.9,
+    "planting_m2": 43.7,
     "trees": 7
    },
    "street:HAMPTON BOULEVARD:555": {
     "name": "Hampton Boulevard",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 159.5,
     "soft_m2": 0.0,
-    "planting_m2": 531.5,
+    "planting_m2": 372.0,
     "trees": 9
    },
    "street:HAMPTON BOULEVARD:557": {
     "name": "Hampton Boulevard",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 159.6,
     "soft_m2": 0.0,
-    "planting_m2": 532.2,
-    "trees": 9
+    "planting_m2": 372.5,
+    "trees": 8
    },
    "street:CORE AVENUE:559": {
     "name": "Core Avenue",
     "treatment": "walking",
-    "pavers_m2": 239.0,
-    "soft_m2": 248.2,
-    "planting_m2": 104.9,
+    "pavers_m2": 396.3,
+    "soft_m2": 121.9,
+    "planting_m2": 73.9,
     "trees": 12
    },
    "street:CORE AVENUE:560": {
     "name": "Core Avenue",
     "treatment": "partial",
-    "pavers_m2": 229.3,
-    "soft_m2": 281.3,
-    "planting_m2": 89.9,
+    "pavers_m2": 402.0,
+    "soft_m2": 136.0,
+    "planting_m2": 62.5,
     "trees": 10
    },
    "street:COLLEY AVENUE:561": {
     "name": "Colley Avenue",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 49.3,
     "soft_m2": 0.0,
-    "planting_m2": 171.8,
+    "planting_m2": 122.5,
     "trees": 3
    },
    "street:COLLEY AVENUE:562": {
     "name": "Colley Avenue",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 118.9,
     "soft_m2": 0.0,
-    "planting_m2": 399.2,
-    "trees": 5
+    "planting_m2": 280.3,
+    "trees": 4
    },
    "street:PEMBROKE AVENUE:563": {
     "name": "Pembroke Avenue",
     "treatment": "walking",
-    "pavers_m2": 449.9,
-    "soft_m2": 513.4,
-    "planting_m2": 135.0,
+    "pavers_m2": 742.7,
+    "soft_m2": 261.9,
+    "planting_m2": 93.8,
     "trees": 15
    },
    "street:STOCKLEY GARDENS:565": {
     "name": "Stockley Gardens",
     "treatment": "walking",
-    "pavers_m2": 286.8,
-    "soft_m2": 357.2,
-    "planting_m2": 63.0,
-    "trees": 7
+    "pavers_m2": 474.9,
+    "soft_m2": 181.7,
+    "planting_m2": 50.4,
+    "trees": 9
    },
    "street:W PRINCESS ANNE ROAD:566": {
     "name": "W Princess Anne Road",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 252.7,
     "soft_m2": 0.0,
-    "planting_m2": 836.0,
+    "planting_m2": 583.3,
     "trees": 15
    },
    "street:MAURY AVENUE:568": {
     "name": "Maury Avenue",
     "treatment": "partial",
-    "pavers_m2": 538.1,
-    "soft_m2": 752.3,
-    "planting_m2": 99.3,
-    "trees": 12
+    "pavers_m2": 939.5,
+    "soft_m2": 374.6,
+    "planting_m2": 75.6,
+    "trees": 13
    },
    "street:COLLEY AVENUE:569": {
     "name": "Colley Avenue",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 3.7,
     "soft_m2": 0.0,
-    "planting_m2": 22.7,
+    "planting_m2": 19.0,
     "trees": 1
    },
    "street:PEMBROKE AVENUE:570": {
     "name": "Pembroke Avenue",
     "treatment": "walking",
-    "pavers_m2": 104.9,
-    "soft_m2": 126.1,
-    "planting_m2": 27.0,
-    "trees": 3
+    "pavers_m2": 173.7,
+    "soft_m2": 58.7,
+    "planting_m2": 25.5,
+    "trees": 5
    },
    "street:FAIRFAX AVENUE:571": {
     "name": "Fairfax Avenue",
@@ -1586,9 +1586,9 @@
    "street:COLLEY AVENUE:573": {
     "name": "Colley Avenue",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 3.6,
     "soft_m2": 0.0,
-    "planting_m2": 22.7,
+    "planting_m2": 19.0,
     "trees": 1
    },
    "street:COLLEY AVENUE:574": {
@@ -1658,10 +1658,10 @@
    "street:BOISSEVAIN AVENUE:582": {
     "name": "Boissevain Avenue",
     "treatment": "partial",
-    "pavers_m2": 446.5,
-    "soft_m2": 618.4,
-    "planting_m2": 92.8,
-    "trees": 11
+    "pavers_m2": 780.3,
+    "soft_m2": 324.9,
+    "planting_m2": 52.4,
+    "trees": 9
    },
    "street:COLLEY AVENUE:583": {
     "name": "Colley Avenue",
@@ -1714,73 +1714,73 @@
    "street:SPOTSWOOD AVENUE:601": {
     "name": "Spotswood Avenue",
     "treatment": "walking",
-    "pavers_m2": 854.9,
-    "soft_m2": 894.9,
-    "planting_m2": 339.1,
-    "trees": 38
+    "pavers_m2": 1411.5,
+    "soft_m2": 447.1,
+    "planting_m2": 230.3,
+    "trees": 37
    },
    "street:W 20TH STREET:602": {
     "name": "W 20TH Street",
     "treatment": "partial",
-    "pavers_m2": 627.6,
-    "soft_m2": 856.7,
-    "planting_m2": 139.0,
-    "trees": 16
+    "pavers_m2": 1095.9,
+    "soft_m2": 436.7,
+    "planting_m2": 90.6,
+    "trees": 15
    },
    "street:FAIRFAX AVENUE:604": {
     "name": "Fairfax Avenue",
     "treatment": "walking",
-    "pavers_m2": 372.4,
-    "soft_m2": 437.7,
-    "planting_m2": 105.0,
+    "pavers_m2": 616.0,
+    "soft_m2": 225.1,
+    "planting_m2": 74.0,
     "trees": 12
    },
    "street:COLLEY AVENUE:605": {
     "name": "Colley Avenue",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 196.8,
     "soft_m2": 0.0,
-    "planting_m2": 653.7,
+    "planting_m2": 456.9,
     "trees": 11
    },
    "street:HAMPTON BOULEVARD:608": {
     "name": "Hampton Boulevard",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 210.9,
     "soft_m2": 0.0,
-    "planting_m2": 690.6,
+    "planting_m2": 479.7,
     "trees": 13
    },
    "street:WASHINGTON PARK:609": {
     "name": "Washington Park",
     "treatment": "walking",
-    "pavers_m2": 808.0,
-    "soft_m2": 914.2,
-    "planting_m2": 251.1,
+    "pavers_m2": 1333.9,
+    "soft_m2": 471.3,
+    "planting_m2": 168.0,
     "trees": 28
    },
    "street:COLLEY AVENUE:621": {
     "name": "Colley Avenue",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 70.0,
     "soft_m2": 0.0,
-    "planting_m2": 239.4,
+    "planting_m2": 169.5,
     "trees": 4
    },
    "street:COLLEY AVENUE:622": {
     "name": "Colley Avenue",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 11.2,
     "soft_m2": 0.0,
-    "planting_m2": 46.9,
+    "planting_m2": 35.7,
     "trees": 1
    },
    "street:COLLEY AVENUE:623": {
     "name": "Colley Avenue",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 14.7,
     "soft_m2": 0.0,
-    "planting_m2": 58.4,
+    "planting_m2": 43.7,
     "trees": 1
    },
    "street:COLLEY AVENUE:636": {
@@ -1818,9 +1818,9 @@
    "street:FAIRFAX AVENUE:642": {
     "name": "Fairfax Avenue",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 239.5,
     "soft_m2": 0.0,
-    "planting_m2": 823.8,
+    "planting_m2": 584.2,
     "trees": 15
    },
    "street:W OLNEY ROAD:643": {
@@ -1866,153 +1866,153 @@
    "street:CHILDRENS LANE:648": {
     "name": "Childrens Lane",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 213.1,
     "soft_m2": 0.0,
-    "planting_m2": 710.8,
+    "planting_m2": 497.7,
     "trees": 13
    },
    "street:GRESHAM DRIVE:649": {
     "name": "Gresham Drive",
     "treatment": "oneway",
-    "pavers_m2": 0.0,
+    "pavers_m2": 298.9,
     "soft_m2": 0.0,
-    "planting_m2": 1016.3,
-    "trees": 18
+    "planting_m2": 717.5,
+    "trees": 19
    },
    "street:HARRINGTON AVENUE:650": {
     "name": "Harrington Avenue",
     "treatment": "partial",
-    "pavers_m2": 885.8,
-    "soft_m2": 1266.9,
-    "planting_m2": 134.7,
+    "pavers_m2": 1546.2,
+    "soft_m2": 647.6,
+    "planting_m2": 93.7,
     "trees": 15
    },
    "street:HARRINGTON AVENUE:651": {
     "name": "Harrington Avenue",
     "treatment": "partial",
-    "pavers_m2": 553.1,
-    "soft_m2": 703.8,
-    "planting_m2": 174.9,
+    "pavers_m2": 966.1,
+    "soft_m2": 343.8,
+    "planting_m2": 121.9,
     "trees": 20
    },
    "street:GATES AVENUE:653": {
     "name": "Gates Avenue",
     "treatment": "partial",
-    "pavers_m2": 739.4,
-    "soft_m2": 973.8,
-    "planting_m2": 197.7,
+    "pavers_m2": 1290.9,
+    "soft_m2": 482.3,
+    "planting_m2": 137.7,
     "trees": 23
    },
    "street:BRANDON AVENUE:654": {
     "name": "Brandon Avenue",
     "treatment": "partial",
-    "pavers_m2": 588.3,
-    "soft_m2": 819.1,
-    "planting_m2": 115.0,
-    "trees": 13
+    "pavers_m2": 1027.7,
+    "soft_m2": 420.7,
+    "planting_m2": 74.1,
+    "trees": 12
    },
    "street:BRANDON AVENUE:655": {
     "name": "Brandon Avenue",
     "treatment": "partial",
-    "pavers_m2": 359.1,
-    "soft_m2": 479.7,
-    "planting_m2": 90.0,
+    "pavers_m2": 627.0,
+    "soft_m2": 239.3,
+    "planting_m2": 62.5,
     "trees": 10
    },
    "street:BRANDON AVENUE:656": {
     "name": "Brandon Avenue",
     "treatment": "partial",
-    "pavers_m2": 168.3,
-    "soft_m2": 219.4,
-    "planting_m2": 49.0,
+    "pavers_m2": 294.2,
+    "soft_m2": 108.1,
+    "planting_m2": 34.5,
     "trees": 6
    },
    "street:SPOTSWOOD AVENUE:657": {
     "name": "Spotswood Avenue",
     "treatment": "walking",
-    "pavers_m2": 462.6,
-    "soft_m2": 591.2,
-    "planting_m2": 81.0,
-    "trees": 9
+    "pavers_m2": 764.9,
+    "soft_m2": 307.0,
+    "planting_m2": 62.9,
+    "trees": 11
    },
    "street:SHIRLEY AVENUE:658": {
     "name": "Shirley Avenue",
     "treatment": "partial",
-    "pavers_m2": 503.9,
-    "soft_m2": 716.6,
-    "planting_m2": 84.8,
+    "pavers_m2": 880.4,
+    "soft_m2": 365.6,
+    "planting_m2": 59.3,
     "trees": 10
    },
    "street:SHIRLEY AVENUE:659": {
     "name": "Shirley Avenue",
     "treatment": "walking",
-    "pavers_m2": 304.6,
-    "soft_m2": 367.5,
-    "planting_m2": 78.2,
+    "pavers_m2": 504.2,
+    "soft_m2": 190.7,
+    "planting_m2": 55.3,
     "trees": 9
    },
    "street:BALDWIN AVENUE:660": {
     "name": "Baldwin Avenue",
     "treatment": "partial",
-    "pavers_m2": 134.3,
-    "soft_m2": 171.7,
-    "planting_m2": 49.0,
+    "pavers_m2": 236.4,
+    "soft_m2": 84.3,
+    "planting_m2": 34.4,
     "trees": 6
    },
    "street:BALDWIN AVENUE:661": {
     "name": "Baldwin Avenue",
     "treatment": "partial",
-    "pavers_m2": 492.6,
-    "soft_m2": 670.2,
-    "planting_m2": 113.5,
+    "pavers_m2": 860.6,
+    "soft_m2": 336.5,
+    "planting_m2": 79.2,
     "trees": 13
    },
    "street:SHIRLEY AVENUE:662": {
     "name": "Shirley Avenue",
     "treatment": "partial",
-    "pavers_m2": 779.2,
-    "soft_m2": 1090.0,
-    "planting_m2": 144.0,
-    "trees": 16
+    "pavers_m2": 1360.2,
+    "soft_m2": 565.5,
+    "planting_m2": 87.5,
+    "trees": 14
    },
    "street:SHIRLEY AVENUE:663": {
     "name": "Shirley Avenue",
     "treatment": "partial",
-    "pavers_m2": 480.5,
-    "soft_m2": 703.3,
-    "planting_m2": 62.8,
-    "trees": 7
+    "pavers_m2": 839.9,
+    "soft_m2": 369.2,
+    "planting_m2": 37.5,
+    "trees": 6
    },
    "street:GATES AVENUE:666": {
     "name": "Gates Avenue",
     "treatment": "partial",
-    "pavers_m2": 540.7,
-    "soft_m2": 688.2,
-    "planting_m2": 170.9,
+    "pavers_m2": 944.4,
+    "soft_m2": 336.6,
+    "planting_m2": 118.8,
     "trees": 19
    },
    "street:SPOTSWOOD AVENUE:667": {
     "name": "Spotswood Avenue",
     "treatment": "partial",
-    "pavers_m2": 512.6,
-    "soft_m2": 671.1,
-    "planting_m2": 143.9,
+    "pavers_m2": 895.5,
+    "soft_m2": 332.2,
+    "planting_m2": 100.0,
     "trees": 16
    },
    "street:SHIRLEY AVENUE:668": {
     "name": "Shirley Avenue",
     "treatment": "walking",
-    "pavers_m2": 96.0,
-    "soft_m2": 106.0,
-    "planting_m2": 42.4,
+    "pavers_m2": 160.7,
+    "soft_m2": 53.2,
+    "planting_m2": 30.6,
     "trees": 5
    },
    "street:MILL STREET:672": {
     "name": "Mill Street",
     "treatment": "partial",
-    "pavers_m2": 285.0,
-    "soft_m2": 372.5,
-    "planting_m2": 84.8,
+    "pavers_m2": 498.7,
+    "soft_m2": 184.2,
+    "planting_m2": 59.4,
     "trees": 10
    },
    "street:W BRAMBLETON AVENUE:673": {
@@ -2034,9 +2034,9 @@
    "street:REDGATE AVENUE:678": {
     "name": "Redgate Avenue",
     "treatment": "walking",
-    "pavers_m2": 47.3,
-    "soft_m2": 58.2,
-    "planting_m2": 20.5,
+    "pavers_m2": 80.4,
+    "soft_m2": 29.6,
+    "planting_m2": 16.0,
     "trees": 3
    },
    "street:corners": {

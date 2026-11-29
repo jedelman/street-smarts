@@ -140,17 +140,17 @@ function chooseShots() {
       const len = line.slice(1).reduce((a, q, j) => a + Math.hypot(q[0] - line[j][0], q[1] - line[j][1]), 0);
       if (!best || len > best.len) best = { src, piece, i, line, len };
     }
-    // Stand on the firm lane 16 m in from one end (past the corner, which stays asphalt), a metre off the middle, and
+    // Stand on the paved path 16 m in from one end (past the corner, which stays asphalt), a metre off the middle, and
     // look along the line 50 m on, from a camera pulled back and a little up so the street's pattern shows.
     const s0 = pointAt(best.line, 16), s1 = pointAt(best.line, Math.min(best.len - 2, 66));
     const stand = [s0.p[0] - s0.u[1] * 1.0, -(s0.p[1] + s0.u[0] * 1.0)], look = [s1.p[0], 2.4, -s1.p[1]];
     const name = best.piece.name;
     shots.push({ id: "walking", title: `A walking street: ${name}`,
-      caption: `${Math.round(best.len)} m of ${name} without cars: a soft surface, two rows of new trees, a firm lane for fire engines.`,
+      caption: `${Math.round(best.len)} m of ${name} without cars: a 20 ft paved path kept clear for fire engines, a soft surface and a row of new trees along each curb.`,
       why: [`Chosen as the longest single stretch of walking street in the first change to the baseline: ${Math.round(best.len)} m of ${name}, with ${best.piece.trees} new trees.`,
-        `The rule (ours, from the City's street data): a residential street with about one driveway per 100 m or fewer goes car-free, keeping a 3.7 m firm lane down the middle for fire engines, deliveries and those driveways.`,
+        `The rule (ours, from the City's street data): a residential street with about one driveway per 100 m or fewer goes car-free, keeping a paved path 20 ft (6.1 m) wide down the middle clear for fire engines, deliveries and those driveways (the fire code's width for an access road).`,
         `Remaking this stretch would cost about ${spanText(sum(streetCost(best.piece, PRICES)))} at the prices in Money, which says what they leave out.`],
-      look_for: "The soft surface from curb to curb, the trees in their beds, the firm lane between them.", source: best.src,
+      look_for: "The paved path down the middle, clear for fire engines; the trees in their beds along the curbs.", source: best.src,
       stand: r2(stand), look: r2(look), pitch: 30, zoom: 2.2 });
   }
   // courtyard

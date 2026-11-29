@@ -51,7 +51,7 @@
  "unit_sqft_total": 646240,
  "buildings": 1707,
  "roofs_inferred": 1272,
- "trees": 6951,
+ "trees": 6917,
  "corners": 83,
  "streets": {
   "km": {
@@ -66,10 +66,10 @@
    "oneway": 83,
    "parking": 55
   },
-  "depaved_m2": 137101,
-  "repaved_m2": 49650,
-  "planted_m2": 79526,
-  "new_trees": 2859
+  "depaved_m2": 92378,
+  "repaved_m2": 94373,
+  "planted_m2": 63494,
+  "new_trees": 2825
  },
  "courtyards": {
   "count": 20,

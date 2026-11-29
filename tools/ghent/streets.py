@@ -6,11 +6,14 @@ Writes data/ghent/streets_plan.json.
 The rule (Jason chose "maximal": every residential street becomes walking or partial walking; the collectors and
 arterials go one-way or lose their parking to planting). The thresholds are ours:
   - A residential street (the City's ROW class) with about one driveway per 100 m or fewer becomes a WALKING STREET:
-    depaved to a soft surface and planted with two rows of trees, keeping a firm 3.7 m lane down the middle for fire
-    engines, deliveries and the few driveways.
-  - Any other residential street becomes a PARTIAL WALKING street: one shared lane at walking pace, the rest a soft
-    surface with a row of trees each side.
-  - A two-way collector or arterial goes ONE-WAY: one travel lane, and the lane it frees becomes a planted strip.
+    depaved to a soft surface and planted with two rows of trees, keeping a paved path 20 ft (6.1 m) wide down the middle
+    clear for fire engines, deliveries and the few driveways.
+  - Any other residential street becomes a PARTIAL WALKING street: one shared lane at walking pace on the same 20 ft
+    paved path, a soft surface with a row of trees along each curb.
+  - A two-way collector or arterial goes ONE-WAY: one travel lane with pavers beside it to keep 20 ft clear, and the rest
+    becomes a planted strip.
+  (The 20 ft: every street keeps the width the International Fire Code, 2021 §503.2.1, sets for a fire apparatus access
+  road. build.py draws the cross-sections.)
   - A collector or arterial that's already one-way keeps its lanes and gives its parking to planting (PARKING
     REDUCTION): a planted strip with trees along each curb.
 Which way a one-way street runs is for a traffic study; the model doesn't say.

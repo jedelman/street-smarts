@@ -7,13 +7,13 @@
   {
    "id": "walking",
    "title": "A walking street: Gresham Drive",
-   "caption": "314 m of Gresham Drive without cars: a soft surface, two rows of new trees, a firm lane for fire engines.",
+   "caption": "314 m of Gresham Drive without cars: a 20 ft paved path kept clear for fire engines, a soft surface and a row of new trees along each curb.",
    "why": [
-    "Chosen as the longest single stretch of walking street in the first change to the baseline: 314 m of Gresham Drive, with 49 new trees.",
-    "The rule (ours, from the City's street data): a residential street with about one driveway per 100 m or fewer goes car-free, keeping a 3.7 m firm lane down the middle for fire engines, deliveries and those driveways.",
-    "Remaking this stretch would cost about $382k–$917k at the prices in Money, which says what they leave out."
+    "Chosen as the longest single stretch of walking street in the first change to the baseline: 314 m of Gresham Drive, with 51 new trees.",
+    "The rule (ours, from the City's street data): a residential street with about one driveway per 100 m or fewer goes car-free, keeping a paved path 20 ft (6.1 m) wide down the middle clear for fire engines, deliveries and those driveways (the fire code's width for an access road).",
+    "Remaking this stretch would cost about $491k–$1.1M at the prices in Money, which says what they leave out."
    ],
-   "look_for": "The soft surface from curb to curb, the trees in their beds, the firm lane between them.",
+   "look_for": "The paved path down the middle, clear for fire engines; the trees in their beds along the curbs.",
    "source": "street:GRESHAM DRIVE:155",
    "stand": [
     -510.17,
