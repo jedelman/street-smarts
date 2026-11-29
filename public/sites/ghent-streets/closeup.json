@@ -1,0 +1,120 @@
+{
+ "version": 1,
+ "note": "Made by tools/ghent/diorama.mjs from two builds' models, cut to the same box; where the box cuts through a building, a dark face closes it. Baked in: the trees, windows, doors, and each shop front's lit windows and a plain sign board. Left out: the shop fronts' awnings, hanging signs and what stands outside them (tables, benches, planters, window boxes); the yards' porches, steps, beds, hedges and fences; the people; the lamps; the signs' lettering.",
+ "before": {
+  "id": "ghent-baseline",
+  "title": "The baseline proposal, lived in"
+ },
+ "after": {
+  "title": "This build: the first change to the baseline"
+ },
+ "places": [
+  {
+   "id": "street",
+   "title": "A walking street: Fairfax Avenue",
+   "why": "Chosen as the stretch of walking street with the most buildings along it: walls of 13 buildings within the 64 m square round the middle of this line of Fairfax Avenue.",
+   "source": "street:FAIRFAX AVENUE:17",
+   "shot": {
+    "stand": [
+     448.01,
+     606.37
+    ],
+    "look": [
+     418.01,
+     2.4,
+     590.37
+    ],
+    "pitch": 30,
+    "zoom": 2.2
+   },
+   "box": {
+    "size_m": 64
+   },
+   "orbit": "87deg 55deg auto",
+   "before": {
+    "file": "closeup/street-before.glb",
+    "bytes": 106452,
+    "measures": {
+     "asphalt_m2": 879,
+     "soft_m2": 0,
+     "pavers_m2": 0,
+     "planting_m2": 0,
+     "court_m2": 0,
+     "lawn_m2": 1421,
+     "trees": 7,
+     "shop_fronts": 0,
+     "footprint_m2": 1461
+    }
+   },
+   "after": {
+    "file": "closeup/street-after.glb",
+    "bytes": 133640,
+    "measures": {
+     "asphalt_m2": 226,
+     "soft_m2": 339,
+     "pavers_m2": 268,
+     "planting_m2": 45,
+     "court_m2": 0,
+     "lawn_m2": 1421,
+     "trees": 12,
+     "shop_fronts": 0,
+     "footprint_m2": 1461
+    }
+   }
+  },
+  {
+   "id": "courtyard",
+   "title": "A courtyard passage between Graydon Avenue and W Princess Anne Road",
+   "why": "Chosen as the courtyard passage with the most shops opening onto it: 5; of the 2 with that many, the shortest (107 m), so its shops are near enough its heart to show in one frame.",
+   "source": "courtyard:14",
+   "shot": {
+    "stand": [
+     219.23,
+     -216.2
+    ],
+    "look": [
+     226.81,
+     2.4,
+     -209.68
+    ],
+    "pitch": 25,
+    "zoom": 1.6
+   },
+   "box": {
+    "size_m": 104
+   },
+   "orbit": "39deg 55deg auto",
+   "before": {
+    "file": "closeup/courtyard-before.glb",
+    "bytes": 216492,
+    "measures": {
+     "asphalt_m2": 2151,
+     "soft_m2": 0,
+     "pavers_m2": 0,
+     "planting_m2": 0,
+     "court_m2": 0,
+     "lawn_m2": 3871,
+     "trees": 21,
+     "shop_fronts": 17,
+     "footprint_m2": 3310
+    }
+   },
+   "after": {
+    "file": "closeup/courtyard-after.glb",
+    "bytes": 373756,
+    "measures": {
+     "asphalt_m2": 256,
+     "soft_m2": 532,
+     "pavers_m2": 479,
+     "planting_m2": 899,
+     "court_m2": 526,
+     "lawn_m2": 3337,
+     "trees": 52,
+     "shop_fronts": 22,
+     "footprint_m2": 3310
+    }
+   }
+  }
+ ],
+ "changes_sha256": "d69ad91b649f7c1d1674bab44230a82027adf1bd084a9b6a7bd5a0d04ee6f89a"
+}

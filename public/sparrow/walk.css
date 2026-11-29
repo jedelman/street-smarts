@@ -220,6 +220,19 @@
   .gallery-nav [data-step] { font-size: 1.3rem; line-height: 1; text-decoration: none; }
   table.everyday caption { text-align: left; font-size: 0.78rem; color: var(--ink); padding-bottom: 0.2rem; }
   table.everyday tr.changed td:not(:nth-child(2)) { color: var(--accent); font-weight: 600; }
+  /* Up close (a site's closeup panel): two models stacked, cameras locked together, a line between before and after. */
+  .closeup-stage { position: relative; height: min(56vh, 340px); border-radius: 8px; overflow: hidden; background: #1d1a17; margin: 0.45rem 0 0.3rem; }
+  .closeup-stage model-viewer { position: absolute; inset: 0; width: 100%; height: 100%; background: transparent; --poster-color: transparent; }
+  .closeup-stage model-viewer.before { clip-path: inset(0 calc(100% - var(--split)) 0 0); }
+  .closeup-line { position: absolute; top: 0; bottom: 0; left: var(--split); width: 2px; margin-left: -1px; background: var(--accent); box-shadow: 0 0 0 1px rgba(0,0,0,0.3); pointer-events: none; }
+  .closeup-stage .tag { position: absolute; top: 0.45rem; font-size: 0.68rem; letter-spacing: 0.06em; text-transform: uppercase; color: #fff; background: rgba(0,0,0,0.5); padding: 0.15rem 0.45rem; border-radius: 4px; pointer-events: none; }
+  .closeup-stage .before-tag { left: 0.45rem; }
+  .closeup-stage .after-tag { right: 0.45rem; }
+  .closeup-wait { position: absolute; left: 0; right: 0; bottom: 0.5rem; margin: 0; text-align: center; pointer-events: none; }
+  .closeup-stage.all-after .before-tag, .closeup-stage.all-before .after-tag { display: none; }
+  .closeup-stage.closeup-failed .tag, .closeup-stage.closeup-failed .closeup-line { display: none; }
+  .closeup-slider { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 0.4rem; }
+  .closeup-slider input { flex: 1; accent-color: var(--accent); }
   .its { list-style: none; margin: 0; padding: 0; }
   .its li { display: grid; grid-template-columns: 5.5rem 1fr; gap: 0.6rem; padding: 0.55rem 0; border-top: 1px solid var(--line); align-items: start; }
   .its li:first-child { border-top: 0; grid-template-columns: 1fr; }

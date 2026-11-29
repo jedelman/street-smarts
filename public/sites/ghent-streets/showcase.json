@@ -30,23 +30,23 @@
   },
   {
    "id": "courtyard",
-   "title": "A courtyard passage between Manteo Street and Colley Avenue",
+   "title": "A courtyard passage between Graydon Avenue and W Princess Anne Road",
    "caption": "5 shops open onto it from the backs of buildings the baseline converts.",
    "why": [
-    "Chosen as the courtyard passage with the most shops opening onto it: 5.",
+    "Chosen as the courtyard passage with the most shops opening onto it: 5; of the 2 with that many, the shortest (107 m), so its shops are near enough its heart to show in one frame.",
     "The rule (ours): a passage at least 2 m from every building, through a block's back yards between two streets, past a building the baseline converts, opening into a courtyard where it's widest. The city buys only the strips it covers.",
-    "About 841 m² from 26 lots, $356k at the City's FY26 assessment (not a price); about $520k–$650k with its paving, bed and tree."
+    "About 541 m² from 8 lots, $190k at the City's FY26 assessment (not a price); about $296k–$380k with its paving, bed and tree."
    ],
    "look_for": "The shopfronts on the backs of the houses, the brick underfoot, the tree at the courtyard's heart.",
-   "source": "courtyard:6",
+   "source": "courtyard:14",
    "stand": [
-    85.83,
-    -168.74
+    219.23,
+    -216.2
    ],
    "look": [
-    95.56,
+    226.81,
     2.4,
-    -166.44
+    -209.68
    ],
    "pitch": 25,
    "zoom": 1.6,

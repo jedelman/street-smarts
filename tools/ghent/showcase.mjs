@@ -5,12 +5,15 @@
 //   node tools/ghent/showcase.mjs                         choose: writes public/sites/ghent-streets/showcase.json
 //   node tools/ghent/showcase.mjs --capture http://localhost:8765
 //                                                         and photograph each shot into showcase/<id>.jpg
+//   node tools/ghent/showcase.mjs --capture http://localhost:8765 --only courtyard,walking
+//                                                         photograph only those shots (the rest keep their photos)
 //   node tools/ghent/showcase.mjs --tour --glb /archive/ghent-streets/ghent-first/model.glb --out <dir> --capture <url>
 //                                                         an archived build's showcase: its tour's six stops
 //
 // The criteria (one shot each, never two of the same lot):
 //   walking   the longest single line of walking street (the first change to the baseline), looked along
-//   courtyard the courtyard passage with the most shops opening onto it (ties: the most land), looked into
+//   courtyard the courtyard passage with the most shops opening onto it (ties: the shortest, so its shops are near
+//             enough its heart to show in one frame), looked into
 //   porches   the block face with the most porches (at least six house fronts), from the yard grammar (yards.js)
 //   cafe      a converted café or bistro whose house keeps a full porch: the adaptive reuse in one frame
 //   stacked   the apartment building with the widest stacked porch
@@ -153,9 +156,11 @@ function chooseShots() {
   // courtyard
   {
     const land = (c) => Object.values(c.lots).reduce((a, l) => a + l.m2, 0);
-    const k = CH.courtyards.map((c, k) => k).filter((k) => CH.courtyards[k].centre)
-      .sort((a, b) => CH.courtyards[b].shops - CH.courtyards[a].shops || land(CH.courtyards[b]) - land(CH.courtyards[a]))[0];
-    const c = CH.courtyards[k], [cx, cy] = c.centre;
+    const pathLen = (c) => c.path.slice(1).reduce((a, q, j) => a + Math.hypot(q[0] - c.path[j][0], q[1] - c.path[j][1]), 0);
+    const ranked = CH.courtyards.map((c, k) => k).filter((k) => CH.courtyards[k].centre)
+      .sort((a, b) => CH.courtyards[b].shops - CH.courtyards[a].shops || pathLen(CH.courtyards[a]) - pathLen(CH.courtyards[b]));
+    const k = ranked[0], c = CH.courtyards[k], [cx, cy] = c.centre;
+    const tied = ranked.filter((j) => CH.courtyards[j].shops === c.shops).length;
     // Stand on the passage about 10 m along it from the courtyard's heart, toward its longer arm, and look back into
     // the courtyard from a camera pulled back and up.
     const lens = c.path.slice(1).map((q, j) => Math.hypot(q[0] - c.path[j][0], q[1] - c.path[j][1]));
@@ -172,7 +177,7 @@ function chooseShots() {
     const [a, b] = c.streets.map(nice), r = courtyardCost(c, PRICES);
     shots.push({ id: "courtyard", title: `A courtyard passage between ${a} and ${b}`,
       caption: `${c.shops} shops open onto it from the backs of buildings the baseline converts.`,
-      why: [`Chosen as the courtyard passage with the most shops opening onto it: ${c.shops}.`,
+      why: [`Chosen as the courtyard passage with the most shops opening onto it: ${c.shops}${tied > 1 ? `; of the ${tied} with that many, the shortest (${Math.round(pathLen(c))} m), so its shops are near enough its heart to show in one frame` : ""}.`,
         "The rule (ours): a passage at least 2 m from every building, through a block's back yards between two streets, past a building the baseline converts, opening into a courtyard where it's widest. The city buys only the strips it covers.",
         `About ${Math.round(land(c)).toLocaleString("en-US")} m² from ${Object.keys(c.lots).length} lots, ${spanText(r.parts.land)} at the City's FY26 assessment (not a price); about ${spanText(sum(r.parts))} with its paving, bed and tree.`],
       look_for: "The shopfronts on the backs of the houses, the brick underfoot, the tree at the courtyard's heart.", source: `courtyard:${k}`,
@@ -369,4 +374,5 @@ const showcase = { version: 1, site: "ghent-streets",
   shots };
 writeFileSync(`${outDir}showcase.json`, JSON.stringify(showcase, null, 1) + "\n");
 console.log(`showcase.json: ${shots.length} shots`, shots.map((s) => `${s.id}: ${s.title}`));
-if (opt("--capture")) await capture(opt("--capture"), shots, outDir, "/ghent/", opt("--glb"));
+const only = opt("--only") ? opt("--only").split(",") : null;
+if (opt("--capture")) await capture(opt("--capture"), only ? shots.filter((s) => only.includes(s.id)) : shots, outDir, "/ghent/", opt("--glb"));
