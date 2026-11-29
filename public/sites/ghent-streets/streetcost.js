@@ -88,8 +88,9 @@ export function totals(changes, prices) {
 
 /** Dollars, short: $940k, $23.4M (three figures at most). */
 export function dollars(v) {
-  if (v >= 1e6) return `$${(v / 1e6).toFixed(v >= 1e8 ? 0 : 1).replace(/\.0$/, "")}M`;
-  if (v >= 1e4) return `$${Math.round(v / 1e3)}k`;
+  const k = Math.round(v / 1e3); // rounded first, so $999,600 is "$1M", never "$1000k"
+  if (v >= 1e4 && k < 1000) return `$${k}k`;
+  if (v >= 1e4) return `$${(v / 1e6).toFixed(v >= 1e8 ? 0 : 1).replace(/\.0$/, "")}M`;
   return `$${Math.round(v).toLocaleString("en-US")}`;
 }
 

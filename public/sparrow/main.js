@@ -1048,12 +1048,16 @@ function tapAt(x, y) {
   }
   const target = el && el.group === "activity_glow" ? site.elements.find((e) => e.group === "activity" && e.source === el.source) || el : el;
   if (!isOpen && focus === target) { touch(target); return; } // already in reach
+  // Open ground with something to say (a remade street, a paved corner, a courtyard) says it on arrival, unless it's the
+  // ground already underfoot, so walking along a street doesn't repeat its card.
+  const from = bird.under;
+  const speaks = isOpen && target && target !== from && target.facts && target.facts.answer && /^(street:|courtyard:)/.test(target.source || "");
   goal = {
     point, el: target,
     stopDist: isOpen ? 0.25 : 1.0,
     land: true,
     autoTouch: !isOpen && !!target,
-    arrived: () => { if (!isOpen) touch(target); },
+    arrived: () => { if (!isOpen || speaks) touch(target); },
   };
   pingAt(point);
 }

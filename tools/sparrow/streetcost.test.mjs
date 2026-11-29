@@ -44,6 +44,7 @@ test("short dollars", () => {
   assert.equal(dollars(23_400_000), "$23.4M");
   assert.equal(dollars(239_000), "$239k");
   assert.equal(dollars(5_000), "$5,000");
+  assert.equal(dollars(999_600), "$1M");
   assert.equal(span([5.2e6, 5.2e6]), "$5.2M");
   assert.equal(span([2.9e6, 6.9e6]), "$2.9M&ndash;$6.9M");
 });

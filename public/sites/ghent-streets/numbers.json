@@ -66,19 +66,19 @@
    "oneway": 66,
    "parking": 9
   },
-  "depaved_m2": 63525,
+  "depaved_m2": 63503,
   "repaved_m2": 92056,
-  "planted_m2": 30902,
+  "planted_m2": 30880,
   "new_trees": 1582,
-  "union_m2": 155580
+  "union_m2": 155558
  },
  "courtyards": {
-  "count": 20,
+  "count": 19,
   "with_court": 19,
   "trees": 19,
-  "land_m2": 13332,
-  "lots": 186,
-  "shops_onto_them": 47
+  "land_m2": 11743,
+  "lots": 177,
+  "shops_onto_them": 41
  },
  "built": "2026-11-27"
 }

@@ -46,16 +46,22 @@ test("Ghent's mask: the sidewalks connect, and the lots aren't on it", () => {
   assert.equal(n, meta.walkable, "as many walkable cells as the build counted");
   const m = makeMask(bits, meta);
   const S = JSON.parse(readFileSync(new URL("../../data/ghent/survey.json", import.meta.url), "utf8"));
-  // The courtyard passages the first change to the baseline buys run through lots on purpose (changes.json): not those.
+  // The courtyard passages the second change to the baseline buys run through lots on purpose (changes.json): a lot
+  // whose middle lies on one (within 2.5 m of its line, or 12 m of its courtyard's heart) isn't checked.
   const changes = JSON.parse(readFileSync(new URL("../../public/sites/ghent-streets/changes.json", import.meta.url), "utf8"));
-  const bought = new Set(changes.courtyards.flatMap((c) => Object.keys(c.lots)));
-  assert.ok(bought.size > 0, "some lots give land to a courtyard");
+  const segDist = (x, y, [ax, ay], [bx, by]) => {
+    const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L));
+    return Math.hypot(x - ax - t * dx, y - ay - t * dy);
+  };
+  const onCourt = (x, y) => changes.courtyards.some((c) => c.path.some((q, i) => i > 0 && segDist(x, y, c.path[i - 1], q) < 2.5)
+    || (c.centre && Math.hypot(x - c.centre[0], y - c.centre[1]) < 12));
   // The middle of every other lot of some size is off the mask.
   let checked = 0;
   for (const p of S.parcels) {
-    if (!p.lot_sqft || p.lot_sqft < 8000 || bought.has(p.gpin)) continue;
+    if (!p.lot_sqft || p.lot_sqft < 8000) continue;
     const xs = p.poly.map((q) => q[0]), ys = p.poly.map((q) => q[1]);
     const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+    if (onCourt(cx, cy)) continue;
     // only where the box's middle is inside the lot (a convex-enough lot)
     let inside = false;
     for (let i = 0, j = p.poly.length - 1; i < p.poly.length; j = i++) {
@@ -67,6 +73,28 @@ test("Ghent's mask: the sidewalks connect, and the lots aren't on it", () => {
     if (++checked >= 200) break;
   }
   assert.ok(checked > 50, `checked ${checked} lots`);
+  // Nobody walks inside a building: the middle of every footprint of some size is off the mask.
+  let rooms = 0;
+  for (const b of S.buildings) {
+    if (b.poly.length < 3) continue;
+    const xs = b.poly.map((q) => q[0]), ys = b.poly.map((q) => q[1]);
+    if (Math.max(...xs) - Math.min(...xs) < 4 || Math.max(...ys) - Math.min(...ys) < 4) continue;
+    const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+    let inside = false;
+    for (let i = 0, j = b.poly.length - 1; i < b.poly.length; j = i++) {
+      const [xi, yi] = b.poly[i], [xj, yj] = b.poly[j];
+      if (yi > cy !== yj > cy && cx < ((xj - xi) * (cy - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+    if (!inside) continue;
+    assert.equal(m.walkable(cx, -cy), false, `building ${b.parcel || "?"}: its middle is off the mask`);
+    rooms++;
+  }
+  assert.ok(rooms > 500, `checked ${rooms} buildings`);
+  // Each courtyard passage meets the network at both ends, and its courtyard's tree and bed are off it.
+  for (const [k, c] of changes.courtyards.entries()) {
+    for (const [x, y] of [c.path[0], c.path[c.path.length - 1]]) assert.ok(m.nearest(x, -y, 2), `courtyard ${k}: an end on the network`);
+    if (c.centre) assert.equal(m.walkable(c.centre[0], -c.centre[1]), false, `courtyard ${k}: its tree is off the network`);
+  }
   // Two sidewalk spots a few blocks apart are joined by a way that stays on the mask.
   const a = m.nearest(26, -695, 10), b = m.nearest(120, -620, 10);
   const way = m.path(a, b, { margin: 60 });
