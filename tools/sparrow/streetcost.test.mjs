@@ -64,7 +64,11 @@ test("Ghent's bundle: every price sourced and quoted, quantities that add up, la
   assert.ok(Math.abs(q.pavers_m2 - numbers.streets.repaved_m2) < 5, `pavers ${q.pavers_m2} vs ${numbers.streets.repaved_m2}`);
   assert.ok(Math.abs(q.soft_m2 + q.planting_m2 - numbers.streets.depaved_m2) < 5);
   assert.ok(Math.abs(q.planting_m2 - numbers.streets.planted_m2) < 5);
-  assert.equal(q.trees + q.court_trees, numbers.streets.new_trees);
+  assert.equal(q.trees, numbers.streets.new_trees);
+  assert.equal(q.court_trees, numbers.courtyards.trees);
+  // Each piece of ground is counted once: the pieces and the paved corners add up to the remade ground as a whole.
+  assert.ok(Math.abs(q.pavers_m2 + q.soft_m2 + q.planting_m2 - numbers.streets.union_m2) < 5,
+    `pieces ${q.pavers_m2 + q.soft_m2 + q.planting_m2} vs the whole ${numbers.streets.union_m2}`);
   assert.equal(changes.courtyards.length, numbers.courtyards.count);
   assert.equal(changes.courtyards.reduce((a, c) => a + c.shops, 0), numbers.courtyards.shops_onto_them, "each shopfront counted to its courtyard");
   for (const part of [...Object.values(T.streets), ...Object.values(T.courts), T.upkeep]) assert.ok(part[0] >= 0 && part[1] >= part[0]);

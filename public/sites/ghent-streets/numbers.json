@@ -51,29 +51,31 @@
  "unit_sqft_total": 646240,
  "buildings": 1707,
  "roofs_inferred": 1272,
- "trees": 6917,
+ "trees": 5693,
  "corners": 83,
  "streets": {
   "km": {
-   "walking": 4.44,
-   "partial": 9.14,
-   "oneway": 5.54,
-   "parking": 5.54
+   "walking": 3.91,
+   "partial": 9.7,
+   "oneway": 5.53,
+   "parking": 0.71
   },
   "lines": {
-   "walking": 45,
-   "partial": 79,
-   "oneway": 83,
-   "parking": 55
+   "walking": 43,
+   "partial": 75,
+   "oneway": 66,
+   "parking": 9
   },
-  "depaved_m2": 92378,
-  "repaved_m2": 94373,
-  "planted_m2": 63494,
-  "new_trees": 2825
+  "depaved_m2": 63525,
+  "repaved_m2": 92056,
+  "planted_m2": 30902,
+  "new_trees": 1582,
+  "union_m2": 155580
  },
  "courtyards": {
   "count": 20,
   "with_court": 19,
+  "trees": 19,
   "land_m2": 13332,
   "lots": 186,
   "shops_onto_them": 47
