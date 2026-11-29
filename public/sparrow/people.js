@@ -72,7 +72,8 @@ const SIZES = [[1, 0.34], [2, 0.4], [3, 0.17], [4, 0.09]];
  */
 /**
  * route (optional): (from, to) => [{x, z}, ...] or null: a way along a site's walking mask (walkmask.js), so people
- * keep to the sidewalks and cross at corners; without one they walk straight, wherever the line is clear.
+ * keep to the sidewalks and cross at corners, and walk anywhere across the streets and courtyards a build opens to
+ * walking; without one they walk straight, wherever the line is clear.
  * keepTo (optional): (x, z) => whether that spot is walkable; a companion with no room beside the leader falls in
  * behind, single file.
  */

@@ -16,7 +16,8 @@ Data inferred where not provided:
   - roofs: the City has footprints, not roof shapes. A house that nearly fills its rotated bounding rectangle gets
     a hip or a gable (seeded by its footprint, so it never changes); everything else is flat;
   - windows and doors: laid out in bays along each wall, a front door on the face to the street. Not surveyed:
-    "doors and windows stay where they are" means the proposal adds nothing to and takes nothing from them;
+    "doors and windows stay where they are" means the proposal adds nothing to and takes nothing from them, with one
+    exception of ours: a converted building beside a courtyard passage gets a door onto it, in its middle bay;
   - sidewalks: a strip along each street;
   - trees: each where the City's inventory puts it; height and crown from its trunk diameter (the explorer's
     allometry), coloured for late November (ours).
@@ -621,7 +622,8 @@ def walk_mask(league, parcels, cross, carriage, walks, buildings, water=None, de
     sidewalks"). From the parcels: the public right of way is what no parcel covers inside the League's area. People
     keep to it, and to the sidewalk strip the model draws, out of the carriageway, within 7.5 m of a curb (so not out
     over open water or a park's middle), never on the water itself (water.py), and never inside a building. They cross the street at corners, at the crosswalks
-    (crosswalks() above). Only the largest connected network is kept, so nobody is stranded on a sliver.
+    (crosswalks() above), and walk anywhere across the walking and shared streets and the courtyards (open_streets), but
+    not through their beds. Only the largest connected network is kept, so nobody is stranded on a sliver.
     Returns (meta, bytes): cells WALK_CELL square from (x0, y0), rows south to north, packed a bit a cell (high bit
     first) and zlib-compressed.
     """
@@ -1240,16 +1242,24 @@ def main(check=False):
     # pruned up so that its crown clears the street by 13 ft 6 in (4.115 m), the vertical clearance IFC 2021 §503.2.1 sets
     # over a fire apparatus access road. pack_glb's crown hangs about 1.58 crown radii below the tree's top.
     crown_low = float(pack_glb.unit_crown()[0][:, 1].min()) * pack_glb.CROWN_SQUASH  # the crown's lowest point, per unit radius
+    # A courtyard's tree (street line -1) stands in its bed, over no street: about ten years' growth, not pruned up.
     for k, (x, y, i) in enumerate(planted):
-        r = 2.2 + 0.6 * h01(x, y, "r")
-        h = round(4.4 + 1.6 * r + 0.4 * h01(x, y, "j"), 2)
-        assert h - pack_glb.CROWN_SQUASH * r + crown_low * r >= 4.115, f"new tree {k}: its crown hangs below 13 ft 6 in"
+        if i == -1:
+            h, r = round(7.0 + 2.0 * h01(x, y, "j"), 2), 2.4 + 0.8 * h01(x, y, "r")
+            facts[f"tree:new:{k}"] = {"name": "a new courtyard tree", "answer": [
+                "A tree this change would plant at the heart of a courtyard the city buys. Where it stands, and its size (about "
+                "ten years' growth), are ours; the species isn't chosen."]}
+        else:
+            r = 2.2 + 0.6 * h01(x, y, "r")
+            h = round(4.4 + 1.6 * r + 0.4 * h01(x, y, "j"), 2)
+            assert h - pack_glb.CROWN_SQUASH * r + crown_low * r >= 4.115, f"new tree {k}: its crown hangs below 13 ft 6 in"
         trees.append({"x": x, "y": y, "form": "new", "id": f"tree:new:{k}", "height_m": h, "crown_radius_m": round(r, 2),
                       "typology": None, "floors": None})
     facts["group:trees:new"] = {"name": "a new street tree", "answer": [
         "A tree this change would plant along the remade street. Where it stands, and its size (about ten years' growth), are ours; "
         "the species isn't chosen. It's pruned up so its crown stays 13 ft 6 in above the street, the clearance the fire code "
-        "(IFC 2021 §503.2.1) sets over a fire apparatus access road."]}
+        "(IFC 2021 §503.2.1) sets over a fire apparatus access road. The City's own trees are drawn where its inventory puts "
+        "them and aren't pruned to that height; some stand in the 20 ft path."]}
     # One sentence for every tree, filled from its element (typology: the species; floors: the trunk's diameter).
     facts["group:trees"] = {"name": "{typology|a tree}", "answer": [
         "{typology|A tree}{floors?, # inches across the trunk}: where the City's tree inventory puts it. "
@@ -1488,7 +1498,7 @@ def main(check=False):
     chorus_text = json.dumps(ghent_chorus.build(sets), indent=1, ensure_ascii=False) + "\n"
     site["chorus"] = "chorus.json"
     everyday_text = json.dumps(everyday_bundle(parcels, plan, detail, doors), separators=(",", ":"), ensure_ascii=False) + "\n"
-    # The first change to the baseline, for the panels (Money) and the tests: each courtyard's lots (with the City's FY26
+    # The first two changes to the baseline, for the panels (Money) and the tests: each courtyard's lots (with the City's FY26
     # assessed land value per square foot, the basis of its price), and the streets' areas by surface.
     changes = {
         "version": 1,

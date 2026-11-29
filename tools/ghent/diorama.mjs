@@ -538,9 +538,9 @@ for (const P of PLACES) {
 
 const closeup = {
   version: 1,
-  note: "Made by tools/ghent/diorama.mjs from two builds' models, cut to the same box; where the box cuts through a building, a dark face closes it. Baked in: the trees, windows, doors, and each shop front's lit windows and a plain sign board. Left out: the shop fronts' awnings, hanging signs and what stands outside them (tables, benches, planters, window boxes); the yards' porches, steps, beds, hedges and fences; the people; the lamps; the signs' lettering.",
+  note: "Made by tools/ghent/diorama.mjs from two builds' models, cut to the same box; where the box cuts through a building, a dark face closes it. Baked in: the trees, windows, doors, and each shop front's lit windows and a plain sign board. Left out: the shop fronts' awnings, hanging signs and what stands outside them (tables, benches, planters, window boxes); the yards' porches, steps, beds, hedges and fences; the people; the lamps; the signs' lettering. The door each converted building beside the courtyard opens onto it, where its middle window was, is ours: the one exception to keeping doors and windows where they are.",
   before: { id: "ghent-baseline", title: archive },
-  after: { title: "This build: the first change to the baseline" },
+  after: { title: "This build: the first two changes to the baseline" },
   places,
   // What the after models were cut from: the bundle's changes.json, by hash (a test fails when it moves on without them).
   changes_sha256: createHash("sha256").update(readFileSync(`${SITE}changes.json`)).digest("hex"),

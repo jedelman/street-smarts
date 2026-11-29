@@ -1,4 +1,4 @@
-// Ghent Streets' "Up close" panel: one street and one courtyard, before and after the first change to the baseline,
+// Ghent Streets' "Up close" panel: one street and one courtyard, before and after the first two changes to the baseline,
 // as models you can turn in the hand (Jason, 2026-11-28). Each place is two small GLBs cut to the same box from two
 // builds (tools/ghent/diorama.mjs): the baseline proposal and this build. They're stacked in two <model-viewer>s whose
 // cameras move together, and a slider moves the line between them. What changed inside the box is measured from the
@@ -52,7 +52,7 @@ export async function render(el, ctx) {
   const d = await load();
   if (!d) { el.textContent = "The models for this panel couldn't load."; return; }
   const base = new URL(".", import.meta.url);
-  el.innerHTML = `<p class="lede">One street and one courtyard, before and after the first change to the baseline. Drag to turn, pinch (or hold Ctrl and scroll) to zoom, and slide the line to compare.</p>`
+  el.innerHTML = `<p class="lede">One street and one courtyard, before and after the first two changes to the baseline. Drag to turn, pinch (or hold Ctrl and scroll) to zoom, and slide the line to compare.</p>`
     + d.places.map((p, i) => {
       const m = (k) => [p.before.measures[k], p.after.measures[k]];
       const rows = ROWS.filter(([k]) => m(k)[0] || m(k)[1]).map(([k, label, unit]) => {

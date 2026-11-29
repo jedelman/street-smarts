@@ -1,4 +1,4 @@
-// What the first change to the baseline costs (public/sites/ghent-streets/streetcost.js): unit conversions, a street
+// What the first two changes to the baseline cost (public/sites/ghent-streets/streetcost.js): unit conversions, a street
 // line and a courtyard by hand, and the real bundle's prices, sources and quantities.
 import { test } from "node:test";
 import assert from "node:assert/strict";

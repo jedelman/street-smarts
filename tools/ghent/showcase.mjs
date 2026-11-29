@@ -148,7 +148,7 @@ function chooseShots() {
     shots.push({ id: "walking", title: `A walking street: ${name}`,
       caption: `${Math.round(best.len)} m of ${name} without cars: a 20 ft paved path kept clear for fire engines, a soft surface and a row of new trees along each curb.`,
       why: [`Chosen as the longest single stretch of walking street in the first change to the baseline: ${Math.round(best.len)} m of ${name}, with ${best.piece.trees} new trees.`,
-        `The rule (ours, from the City's street data): a residential street with about one driveway per 100 m or fewer goes car-free, keeping a paved path 20 ft (6.1 m) wide down the middle clear for fire engines, deliveries and those driveways (the fire code's width for an access road).`,
+        `The rule (ours, from the City's street data): a residential street with about one driveway per 100 m or fewer goes car-free, keeping a paved path 20 ft (6.1 m) wide down the middle clear for fire engines, deliveries and those driveways (Jason's choice: the fire code's width for an access road). The City's own trees and streetlights stand where its data puts them, some in that path.`,
         `Remaking this stretch would cost about ${spanText(sum(streetCost(best.piece, PRICES)))} at the prices in Money, which says what they leave out.`],
       look_for: "The paved path down the middle, clear for fire engines; the trees in their beds along the curbs.", source: best.src,
       stand: r2(stand), look: r2(look), pitch: 30, zoom: 2.2 });
@@ -161,8 +161,8 @@ function chooseShots() {
       .sort((a, b) => CH.courtyards[b].shops - CH.courtyards[a].shops || pathLen(CH.courtyards[a]) - pathLen(CH.courtyards[b]));
     const k = ranked[0], c = CH.courtyards[k], [cx, cy] = c.centre;
     const tied = ranked.filter((j) => CH.courtyards[j].shops === c.shops).length;
-    // Stand on the passage about 10 m along it from the courtyard's heart, toward its longer arm, and look back into
-    // the courtyard from a camera pulled back and up.
+    // Stand on the passage about 7 m along it from the courtyard's heart, toward its longer arm, and look back into
+    // the courtyard from a camera pulled back and up (not so far back that it ends up in a wall where the passage bends).
     const lens = c.path.slice(1).map((q, j) => Math.hypot(q[0] - c.path[j][0], q[1] - c.path[j][1]));
     const total = lens.reduce((a, b) => a + b, 0);
     let d0 = 0, bestD = Infinity, acc = 0;
@@ -172,16 +172,17 @@ function chooseShots() {
       if (dist < bestD) { bestD = dist; d0 = acc + t * L; }
       acc += L;
     });
-    const along = total - d0 > d0 ? Math.min(total - 1, d0 + 10) : Math.max(1, d0 - 10);
+    const along = total - d0 > d0 ? Math.min(total - 1, d0 + 7) : Math.max(1, d0 - 7);
     const sp = pointAt(c.path, along).p, stand = [sp[0], -sp[1]];
     const [a, b] = c.streets.map(nice), r = courtyardCost(c, PRICES);
     shots.push({ id: "courtyard", title: `A courtyard passage between ${a} and ${b}`,
-      caption: `${c.shops} shops open onto it from the backs of buildings the baseline converts.`,
+      caption: c.shops === 1 ? "1 shopfront opens onto it: the back or side of a business in a building the baseline converts."
+        : `${c.shops} shopfronts open onto it: the backs and sides of businesses in buildings the baseline converts.`,
       why: [`Chosen as the courtyard passage with the most shops opening onto it: ${c.shops}${tied > 1 ? `; of the ${tied} with that many, the shortest (${Math.round(pathLen(c))} m), so its shops are near enough its heart to show in one frame` : ""}.`,
-        "The rule (ours): a passage at least 2 m from every building, through a block's back yards between two streets, past a building the baseline converts, opening into a courtyard where it's widest. The city buys only the strips it covers.",
+        "The rule (ours): a passage 4 m wide whose centre line keeps about 2 m from every building, through a block's back yards between two streets, past a building the baseline converts, round the places the proposal keeps and the City's parks, opening into a courtyard where there's room. The city buys only the strips it covers. The door each of those buildings opens onto it is ours too.",
         `About ${Math.round(land(c)).toLocaleString("en-US")} m² from ${Object.keys(c.lots).length} lots, ${spanText(r.parts.land)} at the City's FY26 assessment (not a price); about ${spanText(sum(r.parts))} with its paving, bed and tree.`],
-      look_for: "The shopfronts on the backs of the houses, the brick underfoot, the tree at the courtyard's heart.", source: `courtyard:${k}`,
-      stand: r2(stand), look: r2([cx, 2.4, -cy]), pitch: 25, zoom: 1.6 });
+      look_for: "The new doors and lit windows on the backs of the buildings, the brick underfoot, the tree at the courtyard's heart.", source: `courtyard:${k}`,
+      stand: r2(stand), look: r2([cx, 2.4, -cy]), pitch: 12, zoom: 1.5 });
   }
 
   // porches
@@ -366,10 +367,15 @@ async function capture(base, shots, outDir, page = "/ghent/", glb = null) {
 
 const tour = args.includes("--tour");
 const outDir = opt("--out") || SITE;
-const shots = (tour ? tourShots() : chooseShots()).map((s) => ({ ...s, image: `showcase/${s.id}.jpg` }));
+// Each shot says whose it is: this build's own changes (the streets and the courtyards), or a place the baseline's
+// gallery already showed, shown again here because it still stands as it was.
+const OWN = new Set(["walking", "courtyard"]);
+const shots = (tour ? tourShots() : chooseShots()).map((s) => ({ ...s, image: `showcase/${s.id}.jpg`,
+  ...(tour ? {} : { build: OWN.has(s.id) ? "This build" : "As in the baseline" }) }));
+const own = shots.filter((s) => s.build === "This build").length;
 const showcase = { version: 1, site: "ghent-streets",
   intro: tour ? "The first Ghent build's showcase: the tour's six ground floors, as different from each other as they come."
-    : `What this build changed, in ${shots.length} places, each chosen by a rule from the build's own data. Tap one to go there.`,
+    : `What this build changed, in ${own} places, and ${shots.length - own} the baseline's gallery already showed, each chosen by a rule from the build's own data. Tap one to go there.`,
   method: tour ? "The tour's stops (tools/ghent/propose.py)." : "Chosen by tools/ghent/showcase.mjs: one shot per criterion, never two of the same lot.",
   shots };
 writeFileSync(`${outDir}showcase.json`, JSON.stringify(showcase, null, 1) + "\n");

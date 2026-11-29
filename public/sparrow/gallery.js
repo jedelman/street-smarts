@@ -55,7 +55,7 @@ export async function render(el, ctx) {
   const grid = () => {
     state.i = null;
     el.innerHTML = `<p class="lede">${esc(sc.intro)}</p><ul class="gallery">${sc.shots.map((s, i) => `<li><button type="button" data-i="${i}">`
-      + `<img src="${src(s)}" alt="" loading="lazy"><b>${esc(s.title)}</b><span>${esc(s.caption)}</span></button></li>`).join("")}</ul>`
+      + `<img src="${src(s)}" alt="" loading="lazy"><b>${esc(s.title)}</b><span>${s.build ? `<em>${esc(s.build)}.</em> ` : ""}${esc(s.caption)}</span></button></li>`).join("")}</ul>`
       + `<p class="fine">${esc(sc.method)}</p>`;
     for (const b of el.querySelectorAll("button[data-i]")) b.addEventListener("click", () => go(+b.dataset.i));
   };
@@ -68,7 +68,7 @@ export async function render(el, ctx) {
       + `<button type="button" class="linklike" data-step="-1" aria-label="Previous shot">&lsaquo;</button>`
       + `<button type="button" class="linklike" data-step="1" aria-label="Next shot">&rsaquo;</button></p>`
       + `<figure class="photo"><img src="${src(s)}" alt="${esc(s.title)}, as the walk shows it."></figure>`
-      + `<h3>${esc(s.title)}</h3>${(s.why || []).map((w) => `<p>${esc(w)}</p>`).join("")}`
+      + `<h3>${esc(s.title)}</h3>${s.build ? `<p class="small">${esc(s.build)}.</p>` : ""}${(s.why || []).map((w) => `<p>${esc(w)}</p>`).join("")}`
       + (s.look_for ? `<p><b>Look for:</b> ${esc(s.look_for)}</p>` : "")
       + `<p><button type="button" class="linklike" data-again>Take me back there</button></p>`;
     el.querySelector("[data-back]").addEventListener("click", grid);

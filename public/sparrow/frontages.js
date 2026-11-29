@@ -528,7 +528,8 @@ export function buildFrontages(scene, detail, { coarse = false, uses = null } = 
 
   // Which ground-floor openings a shop front replaces. A row a pipeline typed (tools/ghent) names its business
   // and how it meets the street: a "storefront" replaces them, like a generated plan's; any other typology
-  // keeps the building's own doors and windows, and the new use shows through them.
+  // keeps the building's own doors and windows, and the new use shows through them. (A shop's second front onto a
+  // courtyard passage keeps them too, but the pipeline has made its middle window a door: ours, and said so.)
   const shopsByWall = new Map();
   for (const row of detail.shops) {
     const [wall, lo, hi] = row;

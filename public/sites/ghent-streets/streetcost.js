@@ -1,4 +1,4 @@
-// What the first change to the baseline would cost the city: the model's quantities (changes.json, from build.py) at
+// What the first two changes to the baseline (the streets and the courtyards) would cost the city: the model's quantities (changes.json, from build.py) at
 // sourced unit prices (streetprices.json), as ranges. Pure, so Node can test it; money.js renders it.
 //   - A remade street line: its asphalt taken up (wherever pavers, a soft surface or planting go), then each surface
 //     laid, then its trees.

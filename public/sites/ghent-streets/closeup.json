@@ -1,12 +1,12 @@
 {
  "version": 1,
- "note": "Made by tools/ghent/diorama.mjs from two builds' models, cut to the same box; where the box cuts through a building, a dark face closes it. Baked in: the trees, windows, doors, and each shop front's lit windows and a plain sign board. Left out: the shop fronts' awnings, hanging signs and what stands outside them (tables, benches, planters, window boxes); the yards' porches, steps, beds, hedges and fences; the people; the lamps; the signs' lettering.",
+ "note": "Made by tools/ghent/diorama.mjs from two builds' models, cut to the same box; where the box cuts through a building, a dark face closes it. Baked in: the trees, windows, doors, and each shop front's lit windows and a plain sign board. Left out: the shop fronts' awnings, hanging signs and what stands outside them (tables, benches, planters, window boxes); the yards' porches, steps, beds, hedges and fences; the people; the lamps; the signs' lettering. The door each converted building beside the courtyard opens onto it, where its middle window was, is ours: the one exception to keeping doors and windows where they are.",
  "before": {
   "id": "ghent-baseline",
   "title": "The baseline proposal, lived in"
  },
  "after": {
-  "title": "This build: the first change to the baseline"
+  "title": "This build: the first two changes to the baseline"
  },
  "places": [
   {
@@ -48,15 +48,15 @@
    },
    "after": {
     "file": "closeup/street-after.glb",
-    "bytes": 133716,
+    "bytes": 138560,
     "measures": {
-     "asphalt_m2": 226,
-     "soft_m2": 179,
+     "asphalt_m2": 9,
+     "soft_m2": 374,
      "pavers_m2": 442,
-     "planting_m2": 31,
+     "planting_m2": 54,
      "court_m2": 0,
      "lawn_m2": 1421,
-     "trees": 12,
+     "trees": 13,
      "shop_fronts": 0,
      "footprint_m2": 1461
     }
@@ -64,57 +64,57 @@
   },
   {
    "id": "courtyard",
-   "title": "A courtyard passage between Graydon Avenue and W Princess Anne Road",
-   "why": "Chosen as the courtyard passage with the most shops opening onto it: 5; of the 2 with that many, the shortest (107 m), so its shops are near enough its heart to show in one frame.",
-   "source": "courtyard:14",
+   "title": "A courtyard passage between Colonial Avenue and Boissevain Avenue",
+   "why": "Chosen as the courtyard passage with the most shops opening onto it: 4; of the 4 with that many, the shortest (93 m), so its shops are near enough its heart to show in one frame.",
+   "source": "courtyard:10",
    "shot": {
     "stand": [
-     219.23,
-     -216.2
+     244.63,
+     338.29
     ],
     "look": [
-     226.81,
+     249.98,
      2.4,
-     -209.68
+     346.74
     ],
     "pitch": 25,
     "zoom": 1.6
    },
    "box": {
-    "size_m": 104
+    "size_m": 103
    },
-   "orbit": "39deg 55deg auto",
+   "orbit": "29deg 55deg auto",
    "before": {
     "file": "closeup/courtyard-before.glb",
-    "bytes": 216492,
+    "bytes": 239056,
     "measures": {
-     "asphalt_m2": 2151,
+     "asphalt_m2": 2441,
      "soft_m2": 0,
      "pavers_m2": 0,
      "planting_m2": 0,
      "court_m2": 0,
-     "lawn_m2": 3871,
-     "trees": 21,
-     "shop_fronts": 17,
-     "footprint_m2": 3310
+     "lawn_m2": 3323,
+     "trees": 28,
+     "shop_fronts": 11,
+     "footprint_m2": 2965
     }
    },
    "after": {
     "file": "closeup/courtyard-after.glb",
-    "bytes": 364456,
+    "bytes": 288304,
     "measures": {
-     "asphalt_m2": 256,
-     "soft_m2": 261,
-     "pavers_m2": 1002,
-     "planting_m2": 647,
-     "court_m2": 526,
-     "lawn_m2": 3337,
-     "trees": 50,
-     "shop_fronts": 22,
-     "footprint_m2": 3310
+     "asphalt_m2": 1393,
+     "soft_m2": 244,
+     "pavers_m2": 529,
+     "planting_m2": 298,
+     "court_m2": 543,
+     "lawn_m2": 2772,
+     "trees": 36,
+     "shop_fronts": 15,
+     "footprint_m2": 2965
     }
    }
   }
  ],
- "changes_sha256": "529b0002b1b048f38bfc230cce1077db2d358a1d25a21e51f18d3affee334209"
+ "changes_sha256": "8083af3ee788528606f8d443cbf6be1f74bd92a464f72ea39020dd6be020776f"
 }

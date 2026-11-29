@@ -1,5 +1,5 @@
 """
-courtyards.py: the second half of the first change to the baseline (Jason, 2026-11-28): "courtyards interior to blocks,
+courtyards.py: the second change to the baseline (Jason, 2026-11-28): "courtyards interior to blocks,
 purchased by the city and used as pedestrian streets, with commercial frontage." By rule (Jason's choice): where a
 block's rear yards can join into a passage between two streets, next to buildings the baseline converts.
 
