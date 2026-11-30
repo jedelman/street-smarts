@@ -161,12 +161,45 @@ shop. The answer moves with the walking, and the walking moves with the answer.
   these improvements!" #55's Money card has the city paying, which spreads one neighborhood's streets over every
   Norfolk taxpayer. The ledger should show at least two ways to pay:
   - the city's budget;
-  - Ghent itself, through a local service district (Virginia lets a locality levy one; Va. Code § 15.2-2400, to
-    read).
+  - Ghent itself, through a service district, as Downtown Norfolk has done since 1999.
 
-  For each, it shows what a Ghent household pays, and what everyone else in Norfolk pays. A rough first figure (our
-  arithmetic): #55's streets and courtyards come to $31M–$57M; the 23507 ZIP has about 3,600 homes (ACS). If the
-  League's area holds about that many, it's roughly $9,000–$16,000 a home, once.
+  For each, it shows what a Ghent household pays, and what everyone else in Norfolk pays.
+
+  Jason (2026-11-30): "Ghent should pay its own way first because the City's first pushback will be on equity. But
+  Ghent gets to prove the model with a special tax district ... and if it works other neighborhoods (East Beach!
+  Freemason! Lambert's Point! Berkeley!) can do it their own way!"
+
+  **The law** (read on LIS, 2026-11-30):
+  - § 15.2-2400: a district is created by ordinance after a public hearing.
+  - § 15.2-2403(1): its powers include "beautification and landscaping" and sidewalks. Street construction needs a
+    "petition of over 50 percent of the property owners who own not less than 50 percent of the property to be
+    served".
+  - § 15.2-2403(2) separately allows transportation improvements to existing roads. How the two fit is a question for
+    a lawyer.
+  - § 15.2-2403(3) lets the district acquire real estate (the courtyards).
+  - § 15.2-2403(6): the levy is spent only in the district, and "a locality creating a service district may contribute
+    from its general fund any amount of funds it deems appropriate".
+  - § 15.2-2403(7) lets it accept contributions from any source.
+
+  **The precedent:** Downtown's district was ordained in 1999 and renewed in 2009, 2014, 2019 and 2026 (Downtown
+  Norfolk Council). Norfolk's FY2026 budget ordinance appropriates its taxes to the Council under § 15.2-2400. Its rate
+  isn't read yet.
+
+  **The arithmetic** (ours, from the FY26 assessments in the build): the League's 960 taxable lots are assessed at
+  $792M, so a levy of 1 cent per $100 raises about $79,000 a year. Paying #55's $31M–$57M over 20 to 30 years at 4%
+  (our assumption) takes 23 to 53 cents per $100 on top of the city's own rate: about $1,100 to $2,600 a year on a
+  $500,000 house. The lots the League's tax-exempt owners hold (the medical campus, churches, the City's own) are
+  assessed at $2.6B, three-quarters of the area's value, and pay no levy.
+
+  **The levers this gives:**
+  - phasing (one street first);
+  - crediting the city's avoided repaving;
+  - a city match, which the statute allows;
+  - contributions from the tax-exempt owners;
+  - grants.
+
+  The same rate raises less where values are lower, so the match is what makes "their own way" possible in Lambert's
+  Point or Berkley.
 - **A co-op:** a building's own finances. Acquisition at the City's FY26 assessment (already in the build) is a
   labelled proxy for price; the financing terms are parameters. It compares today's rents with the co-op's carrying
   cost and shows the equity that stays local. What owning changes about people's behavior is the weakest evidence in
