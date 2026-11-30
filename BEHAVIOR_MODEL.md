@@ -230,6 +230,42 @@ Jason: "That might be our first Pedestrianization target."
   arrive, and that's the first thing the spots' owners will ask about. How many walk in and how many drive is unknown
   (§8); the evening count (§6) is how to find out.
 
+### 4.7 Ghent beside the neighborhoods Jason named
+
+Jason (2026-11-30) named the places Ghent could be like: "West Side of NYC, the single family homes around Greenwich
+Village! Alberta neighborhood in Portland, Fremont, Wallingford, Ballard, Greenlake, in Seattle! Old Town Alexandria,
+downtown Charlottesville, the Fan in Richmond". By ZIP code, which is coarse (a ZIP isn't a neighborhood):
+
+| ZIP (roughly) | People per km² | Commuters by car | On foot | By transit | Homes with no car | Home value against its own metro |
+|---|---|---|---|---|---|---|
+| Ghent (23507) | 2,826 | 84% | 12% | 0% | 8% | 1.30x |
+| Ghent (23517) | 2,305 | 91% | 6% | 1% | 13% | 0.89x |
+| The Fan (23220) | 2,768 | 79% | 12% | 4% | 18% | 1.14x |
+| Old Town Alexandria (22314) | 3,819 | 71% | 7% | 20% | 11% | 1.53x |
+| Alberta, Portland (97211) | 1,827 | 78% | 6% | 7% | 7% | 1.03x |
+| Fremont, Wallingford, Green Lake (98103) | 4,431 | 68% | 7% | 19% | 11% | 1.22x |
+| Ballard (98107) | 5,093 | 62% | 7% | 19% | 13% | 1.14x |
+| West Village (10014) | 23,275 | 4% | 26% | 56% | 82% | 2.68x |
+
+- **Sources:** the Census Bureau's ACS 2020–2024 5-year estimates via Census Reporter (B01003 population, B08301 means
+  of transportation to work, B25044 vehicles available), with land area from TIGER 2023; read 2026-11-30.
+  Commuter shares leave out people who work from home. Home value is Zillow's ZHVI (mid-tier, single-family and
+  condo, smoothed, October 2026) for the ZIP, divided by its metro's. Our arithmetic throughout.
+- **Left out:** downtown Charlottesville's ZIP (22902) is mostly rural (141 people per km²), so it says nothing about
+  the downtown; it needs tracts.
+- **What it shows:**
+  - On density, walking to work and its premium over its own metro, Ghent's main ZIP looks like the Fan and like the
+    Seattle neighborhoods, not behind them.
+  - The gap in absolute home value is mostly the metro's: Hampton Roads is cheaper than Seattle, Washington or New York.
+  - Where Ghent differs is transit (0% against 4–20%) and households without a car (8% against 11–18% outside
+    Portland).
+  - The West Village is another kind of place: eight times the density, and four in five homes without a car.
+- **What it can't show:** errands. Commuting is the only trip the ACS counts, and hospital and university workers who
+  walk to work lift both Ghent's figure and the Fan's. Jason's claim is about the rest of the day, which is what the
+  counting morning and the model are for.
+- **The comparison that would settle it:** the same count of places within a ten-minute walk (Overture, the source
+  Day to day uses) in Ghent and in each of these.
+
 ## 5. The video
 
 - **The walk already draws a crowd:** `people.js`, instanced, six draw calls for everyone. Its header says "Not
