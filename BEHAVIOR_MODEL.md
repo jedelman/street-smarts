@@ -155,6 +155,18 @@ shop. The answer moves with the walking, and the walking moves with the answer.
     `everyday.json`. Food service, for example, has an entry rate of 0.090 and an exit rate of 0.077 a year
     (2019–2023).
   - The closing threshold is calibrated to the exit rates.
+- **Who pays** (a lever, and the first question anyone outside Ghent will ask). Jason (2026-11-30): "Ghent is a
+  walkable island in the middle of a pretty fragmented, underinvested, segregated metro. It beats by the values around
+  it being pushed down (cf: Arbitrary Lines, Segregation by Design). Because of that, only Ghent can afford to make
+  these improvements!" #55's Money card has the city paying, which spreads one neighborhood's streets over every
+  Norfolk taxpayer. The ledger should show at least two ways to pay:
+  - the city's budget;
+  - Ghent itself, through a local service district (Virginia lets a locality levy one; Va. Code § 15.2-2400, to
+    read).
+
+  For each, it shows what a Ghent household pays, and what everyone else in Norfolk pays. A rough first figure (our
+  arithmetic): #55's streets and courtyards come to $31M–$57M; the 23507 ZIP has about 3,600 homes (ACS). If the
+  League's area holds about that many, it's roughly $9,000–$16,000 a home, once.
 - **A co-op:** a building's own finances. Acquisition at the City's FY26 assessment (already in the build) is a
   labelled proxy for price; the financing terms are parameters. It compares today's rents with the co-op's carrying
   cost and shows the equity that stays local. What owning changes about people's behavior is the weakest evidence in
