@@ -28,6 +28,11 @@ baseline) merged.
 > Colley is weird: there are a bunch of night out spots, but they're for specific people. It's the best walking
 > street we have.... And still sees 6000-14000 cars per day. That might be our first Pedestrianization target.
 
+> We just biked through Ghent on a sunday afternoon and found 4 walkers vs at least 100 cars, not counting people
+> walking from their car to their house or parking and walking into a restaurant. My theory is that this car
+> dependency is actually killing the neighborhood but everyone here moved from strip mall country so they can't even
+> see it.
+
 ## 2. What it claims, and what it doesn't
 
 - **It claims the crowd:** how many people are on a block at an hour, how many cars pass, how many seats are filled,
@@ -264,6 +269,11 @@ record, in the spirit of the decision ledger, and they're the "before" against w
 checked.
 
 Jason will do the count ("I can do the count," 2026-11-29).
+
+**A first observation** (Jason, Sunday 2026-11-29, afternoon, by bike): 4 people walking against at least 100 cars,
+leaving out the short walks between a parked car and a door. It's a moving count over one route, in late November, so
+it isn't comparable with a fixed corner's hour. It is the first record, and the counting morning should test whether
+the ratio holds where one person stands still for an hour.
 
 **Add a Colley evening.** Colley's offer is its evenings, so count one Friday or Saturday evening hour on the stretch
 with the night-out spots, and add a sixth tally: people getting out of cars parked on or near Colley. That splits the
