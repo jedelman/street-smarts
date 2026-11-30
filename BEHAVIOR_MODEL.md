@@ -33,6 +33,9 @@ baseline) merged.
 > dependency is actually killing the neighborhood but everyone here moved from strip mall country so they can't even
 > see it.
 
+> When I walk here I read the architecture as being built for pedestrians. ... It's like having one person living in
+> a mansion by themselves - the space is very nice but it's going to waste.
+
 ## 2. What it claims, and what it doesn't
 
 - **It claims the crowd:** how many people are on a block at an hour, how many cars pass, how many seats are filled,
@@ -92,6 +95,12 @@ That makes a loop:
 - so the spending leaves with it;
 - so nothing near can last;
 - so there's still nothing to walk to.
+
+What "killing" means here (Jason, 2026-11-30): not decline by the market's measures, but waste. The streets, the
+porches and the grid were built for people on foot, and they carry cars. The claim the model can test is that gap:
+how much of daily life the place could hold within a walk, against how much it does. One measure of it is how much a
+Ghent household drives in a week, against a household in the suburbs around it. If the two are close, Ghent delivers
+suburban days in a walking neighborhood's buildings.
 
 The proposal's ground floors are an attempt to turn this loop the other way: something to walk to, so errands go on
 foot, so the spending stays, so the shops last. **The model's central question is whether, and where, the loop
