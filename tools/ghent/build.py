@@ -26,7 +26,14 @@ Data inferred where not provided:
   - trees: each where the City's inventory puts it; its height measured by the LiDAR where its crown stands over it
     (lidar.py) and the measurement is no more than 1.8 times what its trunk's diameter gives (above that it's most
     likely a neighbour's crown over a young tree), else from the diameter (the explorer's allometry); its crown from the
-    diameter, kept clear of the ground under a measured top; coloured for late November (ours).
+    diameter, kept clear of the ground under a measured top; coloured for late November (ours);
+  - the ground: measured where tools/ghent/surfaces.py measured it, from the LiDAR and USDA's NAIP photograph (flown
+    20 June 2025). A lot is a lawn but for its paving, asphalt or concrete, where the two agree it isn't grass (and,
+    under and near the trees, where the paving they found runs on into what the laser alone reads as asphalt); under
+    the other trees and past the laser's tiles, a lawn. Each street's asphalt is drawn in one of three tones by how dark
+    the laser reads it (the darkest third of the measured streets, the middle, the lightest), or as concrete where it
+    reads as concrete: Jason, 2026-12-05, "main roads are repaved more often, and the courts and mews are typically
+    concrete." The courtyard passages are Belgian block, as Ghent paves (Jason, the same day).
 
 Run:  tools/vibe-render/.venv/bin/python tools/ghent/build.py [--check]
       --check: rebuild in memory and fail if the committed site.json or numbers.json differ.
@@ -61,6 +68,7 @@ EVERYDAY = os.path.join(ROOT, "data/ghent/everyday.json")
 LIGHTS = os.path.join(ROOT, "data/ghent/lights.json")
 WATER = os.path.join(ROOT, "data/ghent/water.json")  # tools/ghent/water.py
 STREETS_PLAN = os.path.join(ROOT, "data/ghent/streets_plan.json")  # tools/ghent/streets.py: the first change to the baseline
+SURFACES = os.path.join(ROOT, "data/ghent/surfaces.json")  # tools/ghent/surfaces.py: the lots' paving and the streets' asphalt
 SITE_DIR = os.path.join(ROOT, "public/sites/ghent-streets")
 SQFT = 10.7639
 
@@ -75,8 +83,15 @@ FLOOR_M = 3.1
 
 COLORS = {
     "lawn": "#8b995c", "lawn_converted": "#a9a55e", "street": "#57544f", "sidewalk": "#cdc6b6",
+    # The streets' asphalt in three tones, as the laser reads it (surfaces.py): the darkest third of the measured streets,
+    # the middle third (and the streets it couldn't read), the lightest third; and the streets it reads as concrete.
+    "street_fresh": "#42403c", "street_worn": "#6c6861", "street_concrete": "#aaa599",
+    # The lots' paving, where the laser and the summer photo agree it isn't grass (surfaces.py).
+    "paved_asphalt": "#615d57", "paved_concrete": "#b6b0a4",
     "water": "#4d6f7c", "bank": "#7f7668", "deck": "#bdb5a6",
-    "pavers": "#8f857a", "soft": "#cdbd93", "planting": "#5f7d3c", "court": "#9a7764",
+    # The courtyard passages ("court"): Belgian block, granite setts. Jason, 2026-12-05: "I can't remember the last time I
+    # saw brick pavers in Ghent; that's more downtown. In this neighborhood we use Belgian block."
+    "pavers": "#8f857a", "soft": "#cdbd93", "planting": "#5f7d3c", "court": "#77787a",
     "line_hcg2": "#c99a3e", "line_league": "#efe9da",
     "roof_slate": "#4b4f53", "roof_brown": "#5d4f45", "roof_red": "#6e3d30", "roof_flat": "#6f6a62",
     "wall_brick": "#8f4c37", "wall_brick2": "#a0603f", "wall_cream": "#e6dbc0", "wall_white": "#efeadf",
@@ -785,6 +800,26 @@ def main(check=False):
     water = unary_union([g for _, g in water_bodies]) if water_bodies else Polygon()
     remade, paved_corners = street_treatments(S, SP, league, half_at, water, json.load(open(LIGHTS))["lights"], cross)
     unpaved = unary_union([r[k] for r in remade.values() for k in ("pavers", "soft", "planting") if not r[k].is_empty] + [paved_corners])
+    # The ground as measured (surfaces.py): each street's asphalt by its tone, the lots' paving.
+    SF = json.load(open(SURFACES)) if os.path.exists(SURFACES) else {"meta": {}, "paved": {}, "streets": {}}
+    tone, tone_n = {}, 0
+    if SF["streets"]:
+        cut_ac = SF["meta"]["cuts"]["asphalt|concrete"]
+        asph = sorted(v["median"] for v in SF["streets"].values() if v["median"] < cut_ac)
+        tone_n = len(asph)
+        t1, t2 = asph[len(asph) // 3], asph[2 * len(asph) // 3]
+        for n, v in SF["streets"].items():
+            tone[n] = ("street_concrete" if v["median"] >= cut_ac else "street_fresh" if v["median"] < t1
+                       else "street" if v["median"] < t2 else "street_worn")
+    LASER = "the U.S. Geological Survey's LiDAR, flown 19 February 2024"
+    TONE = {
+        "street_concrete": f"Today it reads as concrete to {LASER}, not asphalt. Jason, 2026-12-05: \"the courts and mews are typically concrete.\"",
+        "street_fresh": f"Today its asphalt reads among the darkest third of the League's {{n}} measured asphalt streets to {LASER}. Fresh "
+                        "asphalt is near black and greys as it weathers, so it was most likely repaved more recently than most.",
+        "street": f"Today its asphalt reads in the middle third of the League's {{n}} measured asphalt streets to {LASER}.",
+        "street_worn": f"Today its asphalt reads among the lightest third of the League's {{n}} measured asphalt streets to {LASER}: "
+                       "fresh asphalt is near black and greys as it weathers, so its paving is most likely older than most.",
+    }
     covered = Polygon()
     street_polys = []
     for name in sorted(by_name, key=lambda n: (by_name[n]["row"] != "arterial/collector", n)):
@@ -797,12 +832,17 @@ def main(check=False):
         for q in polys(g.difference(unpaved).buffer(0)):  # the asphalt this change leaves
             geo.flat(q, Y["street"])
         src = f"street:{name}"
-        U.node(f"street_{len(street_polys)}", {"group": "streets", "kind": "street_arterial" if st["row"] == "arterial/collector" else "street_residential", "source": src}, {"street": geo})
+        U.node(f"street_{len(street_polys)}", {"group": "streets", "kind": "street_arterial" if st["row"] == "arterial/collector" else "street_residential", "source": src}, {tone.get(name, "street"): geo})
         nice = addr_title(name)
         facts[src] = {"name": nice, "arrival": f"Onto {nice}{', an arterial or collector street' if st['row'] == 'arterial/collector' else ''}.", "answer": [
             f"{nice}: {'an arterial or collector street' if st['row'] == 'arterial/collector' else 'a residential street'}, in the City's classification."
             + (" NFK2050 points a neighborhood's shops toward streets like this one (p. 69)." if st["row"] == "arterial/collector" else "")
             + (" Jason's maximal proposal opens its whole frontage." if name in ("GRAYDON AVENUE", "BLOW STREET") else "")]}
+        if name in tone:
+            said = TONE[tone[name]].format(n=tone_n)
+            if tone[name] == "street_fresh" and st["row"] == "arterial/collector":
+                said += " Jason, 2026-12-05: \"main roads are repaved more often.\""
+            facts[src]["answer"].append(said)
     walks = unary_union([ln.buffer(STREET_HALF.get(by_name[n]["row"], 4.5) + SIDEWALK_W, quad_segs=3, cap_style="flat")
                          for n in by_name for ln in by_name[n]["lines"]]).simplify(0.25).difference(covered).difference(water).buffer(0)
     # Every 20 ft path lies on the street as drawn (its asphalt or pavers), never under a sidewalk (build.py --check).
@@ -861,7 +901,7 @@ def main(check=False):
     open_streets = unary_union([r[k] for r in remade.values() for k in ("pavers", "soft") if r["treatment"] in ("walking", "partial") and not r[k].is_empty]
                                + [paved_corners])
     # The courtyards, the second change to the baseline (courtyards.py's rule): passages the city buys through blocks' back
-    # yards, next to buildings the baseline converts, each opening into a courtyard where there's room; brick, with a
+    # yards, next to buildings the baseline converts, each opening into a courtyard where there's room; Belgian block, with a
     # planted bed and a tree at the courtyard's heart.
     courts = courtyards.find(S, plan, [Polygon(b["poly"]).buffer(0) if len(b["poly"]) >= 3 else Polygon() for b in S["buildings"]],
                              [(LineString(s["line"]), s["name"]) for s in S["streets"]])
@@ -895,7 +935,9 @@ def main(check=False):
             "The second change to the baseline. Where it runs is our rule: a passage 4 m wide whose centre line keeps about 2 m from "
             "every building, through the back yards between two streets, past a converted building, round the places the proposal "
             "keeps and the City's parks. On each converted building beside it, the middle ground-floor window facing the passage "
-            "becomes a door (ours: the one exception to keeping doors and windows where they are). The lots and buildings are the City's."]}
+            "becomes a door (ours: the one exception to keeping doors and windows where they are). The lots and buildings are the City's.",
+            "It's paved in Belgian block, granite setts, as Ghent paves: Jason, 2026-12-05: \"I can't remember the last time I saw "
+            "brick pavers in Ghent; that's more downtown. In this neighborhood we use Belgian block.\""]}
     # People walk the passages and courtyards, but not through the courtyard's bed and its tree.
     open_streets = open_streets.union(court_all.difference(unary_union(court_beds)) if court_beds else court_all)
     taken = covered.union(walks).union(water).union(court_all)
@@ -957,18 +999,33 @@ def main(check=False):
             f"{name[0].upper() + name[1:]}, on a bridge over {hague}, where OpenStreetMap maps it (via Overture Maps). How wide it's drawn is ours."]}
     foot_decks = unary_union(foot_decks) if foot_decks else Polygon()
 
-    lot_of = {}
+    # Each lot is a lawn but for its paving, where the laser and the summer photo agree it isn't grass (surfaces.py).
+    paved_src = {k: [Polygon(q[0], q[1:]).buffer(0) for q in SF["paved"].get(k, [])] for k in ("asphalt", "concrete")}
+    paved_tree = {k: shapely.STRtree(v) for k, v in paved_src.items() if v}
+    lot_of, lot_paved = {}, {}
     for gpin, p in parcels.items():
         lot = Polygon(p["poly"]).buffer(0).difference(taken)
         if lot.is_empty:
             continue
         lot_of[gpin] = lot
         r = plan.get(gpin, {})
+        prims, rest = {}, lot
+        for k, tree in paved_tree.items():
+            near = [paved_src[k][i] for i in tree.query(lot, predicate="intersects")]
+            pv = unary_union(near).intersection(lot).buffer(0) if near else Polygon()
+            if pv.area < 1.0:
+                continue
+            geo = Geo()
+            for q in polys(pv):
+                geo.flat(q, Y["lot"])
+            prims["paved_" + k] = geo
+            lot_paved.setdefault(gpin, {})[k] = pv.area
+            rest = rest.difference(pv)
         geo = Geo()
-        for q in polys(lot):
+        for q in polys(rest.buffer(0)):
             geo.flat(q, Y["lot"])
         U.node(f"lot_{gpin}", {"group": "lots", "kind": "lot_converted" if r.get("status") == "converted" else "lot",
-                               "source": f"parcel:{gpin}"}, {"lawn_converted" if r.get("status") == "converted" else "lawn": geo})
+                               "source": f"parcel:{gpin}"}, {"lawn_converted" if r.get("status") == "converted" else "lawn": geo, **prims})
 
     for key, area, color, width, label in (("boundary_hcg2", hcg2, "line_hcg2", 0.8,
                                             "The edge of HC-G2, Ghent's historic district, whose use table (Table 3.6.11) the amendment would change."),
@@ -1355,6 +1412,15 @@ def main(check=False):
             lines.append(f"A courtyard passage between {ca} and {cb} would take about {m2:,.0f} m² of this lot (our rule): "
                          + (f"{dollars(m2 * 10.7639104 * rate)} at the City's FY26 assessed land value, not a price." if rate
                             else "the City's FY26 assessment gives the lot no land value to price it by."))
+        pv = lot_paved.get(gpin)
+        if pv and gpin in lot_of:
+            a, c = pv.get("asphalt", 0), pv.get("concrete", 0)
+            share = (a + c) / lot_of[gpin].area
+            kinds = " and ".join(f"{k} ({m2 * 10.7639104:,.0f} sq ft)" for k, m2 in (("asphalt", a), ("concrete", c)) if m2 >= 1)
+            lines.append(f"{'About ' + format(share, '.0%') if share >= 0.01 else 'Under 1%'} of the lot is paved, {kinds}: where {LASER}, and USDA's summer "
+                         "photograph (NAIP, 20 June 2025) agree it isn't grass, and, under and near the trees, where that paving runs "
+                         "on into ground the laser alone reads as asphalt. The laser tells asphalt from concrete. The rest is drawn "
+                         "as a lawn.")
         rec = {"name": name, "prompt": f"Read {name}", "answer": lines, "status": st}
         if p.get("photo"):
             rec["photo"] = p["photo"]

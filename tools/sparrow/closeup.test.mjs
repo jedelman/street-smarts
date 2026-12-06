@@ -68,7 +68,7 @@ test("the dioramas: both places, before and after, valid and small", () => {
       assert.ok(m.footprint_m2 > 0 && ground <= p.box.size_m ** 2 * 1.01, `${p.id} ${when}: ${ground} m² of ground in a ${p.box.size_m} m square`);
     }
   }
-  // The change shows: the street loses asphalt and gains trees; the courtyard gains brick and shop fronts.
+  // The change shows: the street loses asphalt and gains trees; the courtyard gains Belgian block and shop fronts.
   const [st, ct] = c.places;
   assert.ok(st.after.measures.asphalt_m2 < st.before.measures.asphalt_m2 && st.after.measures.trees > st.before.measures.trees);
   assert.ok(ct.after.measures.court_m2 > 0 && ct.before.measures.court_m2 === 0);

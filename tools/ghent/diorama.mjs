@@ -450,7 +450,8 @@ function diorama(M, box) {
   const area = (k) => Math.round(groundArea(buckets[k]));
   // Lawns and yards: what's open to the sky (the lawn surfaces run on under the buildings). The buildings' footprints
   // inside the box are kept too, so a test can check the ground adds up to no more than the box.
-  const measures = { asphalt_m2: area("street"), soft_m2: area("soft"), pavers_m2: area("pavers"), planting_m2: area("planting"),
+  // Asphalt: the streets' three tones (build.py); the concrete streets and the lots' paving aren't counted in it.
+  const measures = { asphalt_m2: area("street") + area("street_fresh") + area("street_worn"), soft_m2: area("soft"), pavers_m2: area("pavers"), planting_m2: area("planting"),
     court_m2: area("court"), lawn_m2: Math.round(openLawn(buckets, box, feet)), trees, shop_fronts: shops,
     footprint_m2: Math.round(feet.reduce((a, f) => a + f.area, 0)) };
   const srcMaterials = Object.fromEntries(M.gltf.materials.map((m) => [m.name, m]));
