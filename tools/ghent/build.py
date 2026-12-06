@@ -11,16 +11,22 @@ Writes, in the contract every street-smarts site shares (public/sites/README.md)
   public/sites/ghent-streets/numbers.json  the proposal's counts, for the panels
 
 Data inferred where not provided:
-  - heights: the City's building "Elevation" field (survey.py); where it's missing, from the assessor's stories,
-    else two stories for a house and one for anything small;
+  - heights: measured where the LiDAR measured them (tools/ghent/lidar.py: USGS 3DEP, flown 19 February 2024): a
+    building's roof is the median of its whole 5-ft cells, so on a pitched roof the eave sits below it by part of the
+    roof's rise (about half on a gable, less on a hip), and a house with the assessor's stories gets floors that fill
+    the measured wall. Where there's no measurement (a shed, a footprint under a crown, past the tiles): the assessor's
+    stories, else the City's building "Elevation" field (survey.py), else two stories for a house and one for anything
+    small;
   - roofs: the City has footprints, not roof shapes. A house that nearly fills its rotated bounding rectangle gets
     a hip or a gable (seeded by its footprint, so it never changes); everything else is flat;
   - windows and doors: laid out in bays along each wall, a front door on the face to the street. Not surveyed:
     "doors and windows stay where they are" means the proposal adds nothing to and takes nothing from them, with one
     exception of ours: a converted building beside a courtyard passage gets a door onto it, in its middle bay;
   - sidewalks: a strip along each street;
-  - trees: each where the City's inventory puts it; height and crown from its trunk diameter (the explorer's
-    allometry), coloured for late November (ours).
+  - trees: each where the City's inventory puts it; its height measured by the LiDAR where its crown stands over it
+    (lidar.py) and the measurement is no more than 1.8 times what its trunk's diameter gives (above that it's most
+    likely a neighbour's crown over a young tree), else from the diameter (the explorer's allometry); its crown from the
+    diameter, kept clear of the ground under a measured top; coloured for late November (ours).
 
 Run:  tools/vibe-render/.venv/bin/python tools/ghent/build.py [--check]
       --check: rebuild in memory and fail if the committed site.json or numbers.json differ.
@@ -304,6 +310,13 @@ def roof_form(b, parcel, poly):
     form = "gable" if h01(key, "roof") < 0.45 or b["type"] == "garage" else "hip"
     pitch = math.radians(28 + 12 * h01(key, "pitch"))
     return (form, rect, pitch)
+
+
+def roof_rise(rect, pitch, overhang=0.3):
+    """The rise roof() gives a hip or gable over rect: half the short side (with its overhangs) at the pitch, to 5.5 m."""
+    cs = list(rect.exterior.coords)[:3]
+    w = min(math.dist(cs[0], cs[1]), math.dist(cs[1], cs[2]))
+    return min((w + 2 * overhang) / 2 * math.tan(pitch), 5.5)
 
 
 def roof(geo, rect, form, pitch, eave, overhang=0.3):
@@ -1027,7 +1040,7 @@ def main(check=False):
         probe = Point((a[0] + c[0]) / 2 + n[0] * 2.0, (a[1] + c[1]) / 2 + n[1] * 2.0)
         return any(j != bi and all_polys[j].contains(probe) for j in btree.query(probe))
     step_m = 1.4  # the walk stands people and doorsteps 1.6 m out; a door is clear if 1.4 m and 2.2 m out are
-    bstats = {"roofs_inferred": 0, "heights_inferred": 0, "buildings": 0}
+    bstats = {"roofs_inferred": 0, "heights_inferred": 0, "heights_measured": 0, "buildings": 0}
     for bi, b in enumerate(S["buildings"]):
         if bi in merged_into:
             continue
@@ -1041,9 +1054,22 @@ def main(check=False):
         stories = p["stories"] if (p and main_b and p["stories"]) else None
         form = roof_form(b, p if main_b else None, poly)
         bstats["buildings"] += 1
-        # The eave: from the assessor's stories, else from the City's height less the roof's rise, else a guess.
+        # The eave: from the LiDAR's roof less part of the roof's rise (the median of a pitched roof's cells falls about
+        # halfway up a gable's slope, lower on a hip's), else from the assessor's stories, else from the City's height
+        # less the roof's rise, else a guess.
+        lid = b.get("lidar_h")
+        first = FIRST_FLOOR if house else 0.0
+        floor_m = FLOOR_M
         if b["type"] == "garage":
             eave = 2.8
+            lid = None
+        elif lid:
+            rise = 0.0 if form[0] == "flat" else roof_rise(form[1], form[2])
+            eave = max(2.8, lid - rise * (0.5 if form[0] == "gable" else 0.4))
+            bstats["heights_measured"] += 1
+            # The assessor's stories fill the measured wall: Ghent's floors run taller than FLOOR_M.
+            if stories and stories == int(stories):
+                floor_m = min(4.5, max(2.7, (eave - first - 0.3) / stories))
         elif stories:
             eave = (FIRST_FLOOR if house else 0) + stories * FLOOR_M + 0.3
         elif b["h"]:
@@ -1068,7 +1094,7 @@ def main(check=False):
         roof_c = "roof_context" if context else ["roof_slate", "roof_brown", "roof_red"][int(h01(bi, "roof") * 3)] if form[0] != "flat" else "roof_flat"
         wg, rg, ug = Geo(), Geo(), Geo()
         ring = list(poly.exterior.coords)[:-1]
-        split = (FIRST_FLOOR if house else 0.0) + FLOOR_M
+        split = first + floor_m
         if upper_c and eave > split + 0.8:
             walls(wg, ring, 0.0, split)
             walls(ug, ring, split, eave)
@@ -1085,7 +1111,7 @@ def main(check=False):
                 for tri in (gab[:3], gab[3:]):
                     n = np.cross(np.subtract(tri[1], tri[0]), np.subtract(tri[2], tri[0]))
                     (ug if upper_c else wg).face(list(tri), n)
-        floors = stories or max(1, round((eave - (FIRST_FLOOR if house else 0)) / FLOOR_M))
+        floors = stories or max(1, round((eave - first) / FLOOR_M))
         src = f"parcel:{b['parcel']}" if b["parcel"] else f"building:{bi}"
         U.node(f"building_{bi}", {"group": "buildings", "kind": "building_shaped" if not context else "context", "source": src,
                                   "typology": b["type"], "floors": int(math.ceil(floors)), "area": round(poly.area, 1)},
@@ -1097,10 +1123,11 @@ def main(check=False):
             continue
         ccw = ring_area(ring) > 0
         front = r.get("front") if main_b else None
-        first = FIRST_FLOOR if house else 0.0
         nf = int(max(1, round(floors)))
         bay = 2.7 if house else 3.2
         win_w, win_h = (0.85, 1.55) if house else (1.15, 1.7)
+        while lid and nf > 1 and first + (nf - 1) * floor_m + 0.8 + win_h > eave - 0.15:
+            nf -= 1  # a measured wall shorter than its stories: no window above the eave
         # The face to the street: the proposal's front for its parcel's main building, else the longest wall
         # that faces a street within 25 m.
         wall_ids = []
@@ -1172,7 +1199,7 @@ def main(check=False):
             if court_w is not None and wid == court_w[0]:
                 court_door = min(slots, key=lambda q: abs(q - L / 2))
             for f in range(nf):
-                y0 = first + f * FLOOR_M
+                y0 = first + f * floor_m
                 for s in slots:
                     if f == 0 and court_door is not None and court_w is not None and wid == court_w[0] and s == court_door:
                         detail["openings"].append({"wall": wid, "kind": "door", "floor": 0, "along": s, "z": max(0.0, first - 0.15),
@@ -1231,17 +1258,27 @@ def main(check=False):
             else "The converted buildings beside it don't face it squarely enough, in this model, to open a shop onto it.")
     # --- the trees
     trees = []
-    for k, (x, y, form, dbh, name) in enumerate(S["trees"]):
+    crown_low = float(pack_glb.unit_crown()[0][:, 1].min()) * pack_glb.CROWN_SQUASH  # the crown's lowest point, per unit radius
+    trees_measured = 0
+    for k, (x, y, form, dbh, name, *measured) in enumerate(S["trees"]):
         (ha, hb, hc), (ra, rb, rc) = TREE_FORMS.get(form, TREE_FORMS["round"])
         cm = (dbh or TREE_UNKNOWN_DBH) * 2.54
         j = 0.9 + 0.2 * h01(x, y, "j")
-        trees.append({"x": x, "y": y, "form": form, "id": f"tree:{k}", "height_m": round(min(ha + hb * cm, hc) * j, 2),
-                      "crown_radius_m": round(min(ra + rb * cm, rc) * (0.9 + 0.2 * h01(x, y, "r")), 2),
-                      "typology": name or None, "floors": dbh or None})
+        drawn = min(ha + hb * cm, hc)
+        # A LiDAR top more than 1.8 times what the diameter gives is most likely a neighbour's crown over a young tree
+        # (trunks under 8 in read a median 1.5-1.7 times taller, those over 8 in about as tall): the diameter's height stays.
+        lidar_ok = bool(measured and measured[0] and measured[0] <= 1.8 * drawn)
+        th = measured[0] if lidar_ok else round(drawn * j, 2)
+        cr = min(ra + rb * cm, rc) * (0.9 + 0.2 * h01(x, y, "r"))
+        if lidar_ok:
+            trees_measured += 1
+            # A crown drawn from the diameter under a measured top: no lower than 1.5 m off the ground.
+            cr = min(cr, max(0.6, (th - 1.5) / (pack_glb.CROWN_SQUASH - crown_low)))
+        trees.append({"x": x, "y": y, "form": form, "id": f"tree:{k}", "height_m": th,
+                      "crown_radius_m": round(cr, 2), "typology": name or None, "floors": dbh or None})
     # And the trees this change plants along its streets: drawn at about ten years' growth, species not chosen (ours), each
     # pruned up so that its crown clears the street by 13 ft 6 in (4.115 m), the vertical clearance IFC 2021 §503.2.1 sets
     # over a fire apparatus access road. pack_glb's crown hangs about 1.58 crown radii below the tree's top.
-    crown_low = float(pack_glb.unit_crown()[0][:, 1].min()) * pack_glb.CROWN_SQUASH  # the crown's lowest point, per unit radius
     # A courtyard's tree (street line -1) stands in its bed, over no street: about ten years' growth, not pruned up.
     for k, (x, y, i) in enumerate(planted):
         if i == -1:
@@ -1263,7 +1300,8 @@ def main(check=False):
     # One sentence for every tree, filled from its element (typology: the species; floors: the trunk's diameter).
     facts["group:trees"] = {"name": "{typology|a tree}", "answer": [
         "{typology|A tree}{floors?, # inches across the trunk}: where the City's tree inventory puts it. "
-        "Its height and crown are drawn from that diameter, so they're approximate."]}
+        f"Its height is the LiDAR's, flown in February 2024, where its crown stands over it ({trees_measured:,} of the City's "
+        f"{len(S['trees']):,} trees here); otherwise it's drawn from that diameter, as its crown's spread always is."]}
 
     # --- facts for every parcel
     rules = PR["rules"]
@@ -1332,8 +1370,9 @@ def main(check=False):
             rec["typology"] = r["typology"]
         facts[f"parcel:{gpin}"] = rec
     facts["group:buildings"] = {"name": "a building", "prompt": "Look at the building", "answer": [
-        "A building (the City's type: {typology|not given}), from the City's building footprints. Its height is the City's where it "
-        "has one; its roof and windows are inferred."]}
+        "A building (the City's type: {typology|not given}), from the City's building footprints. Its height is the LiDAR's, "
+        "flown in February 2024, where it measured the roof (most buildings), else the City's; its roof's shape and windows "
+        "are inferred."]}
 
     gltf, binc = U.packed()
     gltf, binc = pack_glb.add_trees(gltf, binc, trees, colors=TREE_COLORS)
@@ -1370,7 +1409,8 @@ def main(check=False):
         [c for x, y in list(orient(q, 1.0).exterior.coords)[:-1] for c in (round(x, 2), round(-y, 2))]
         for _, g in water_bodies for q in polys(g)]}
     table["site"] = {"id": "ghent-streets", "pipeline": "adaptive reuse (tools/ghent)", "inferred": [
-        "building heights where the City's field is missing", "roof shapes", "windows and doors", "sidewalks", "tree sizes"]}
+        "building heights the LiDAR didn't measure and the City's field lacks", "roof shapes", "windows and doors", "sidewalks",
+        "tree heights the LiDAR didn't measure", "tree crowns"]}
 
     # What the map draws over the plan, at map scale (a line 0.8 m wide on the ground is lost at 1.7 m a pixel):
     # glTF x/z, so the walk needs no conversion.
@@ -1436,6 +1476,7 @@ def main(check=False):
         "converted_by_business": {k: sum(r["business"] == k for r in conv) for k in sorted({r["business"] for r in conv})},
         "unit_sqft_total": sum(r["unit_sqft"] for r in conv),
         "buildings": bstats["buildings"], "roofs_inferred": bstats["roofs_inferred"],
+        "heights_measured": bstats["heights_measured"], "trees_measured": trees_measured,
         "trees": len(trees), "corners": len(PR["corners"]),
         # The first change to the baseline (streets.py's rule): each treatment's street length, and what it remakes.
         "streets": {
@@ -1552,7 +1593,8 @@ def main(check=False):
     size = os.path.getsize(os.path.join(SITE_DIR, "model.glb"))
     print(f"model.glb {size / 1e6:.2f} MB: {len(table['elements'])} elements, {len(gltf['meshes'])} meshes, "
           f"{len(detail['walls'])} walls, {len(detail['openings'])} openings, {len(detail['shops'])} shops, {len(trees)} trees, "
-          f"{len(PR['waypoints'])} waypoints; {bstats['roofs_inferred']} roofs and {bstats['heights_inferred']} heights inferred")
+          f"{len(PR['waypoints'])} waypoints; {bstats['roofs_inferred']} roofs and {bstats['heights_inferred']} heights inferred, "
+          f"{bstats['heights_measured']} heights and {trees_measured} trees measured")
 
 
 if __name__ == "__main__":

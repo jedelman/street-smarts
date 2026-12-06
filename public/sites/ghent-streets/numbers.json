@@ -51,6 +51,8 @@
  "unit_sqft_total": 646240,
  "buildings": 1707,
  "roofs_inferred": 1272,
+ "heights_measured": 1251,
+ "trees_measured": 1988,
  "trees": 5693,
  "corners": 83,
  "streets": {
