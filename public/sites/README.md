@@ -6,7 +6,7 @@ each site is a bundle: a page, a `site.json`, and the modules that render its ow
 | Site | Page | Pipeline | Money |
 |---|---|---|---|
 | Eastside Commons (Military Circle) | `/` (`public/index.html`) | patterns: the Rust pipeline invents the plan; `tools/vibe-render` renders it | greenfield: who pays to build it (`eastside-commons/economics.js`) |
-| Ghent Streets (the Ghent Neighborhood League's area) | `/ghent/` | adaptive reuse: `tools/ghent` surveys the City's GIS (`survey.py`), measures roofs and trees from the USGS LiDAR (`lidar.py`), proposes which ground floors open and what they hold (`propose.py`), and builds the model (`build.py`) | reuse: what opening ground floors brings the city (`ghent-streets/money.js`, quoting Policy Brief No. 2) |
+| Ghent Streets (the Ghent Neighborhood League's area) | `/ghent/` | adaptive reuse: `tools/ghent` surveys the City's GIS (`survey.py`), measures roofs and trees from the USGS LiDAR (`lidar.py`) and the ground's paving from that LiDAR and USDA's summer photograph (`surfaces.py`), proposes which ground floors open and what they hold (`propose.py`), and builds the model (`build.py`) | reuse: what opening ground floors brings the city (`ghent-streets/money.js`, quoting Policy Brief No. 2) |
 
 ## The contract
 

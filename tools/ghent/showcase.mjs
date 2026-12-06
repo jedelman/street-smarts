@@ -181,7 +181,7 @@ function chooseShots() {
       why: [`Chosen as the courtyard passage with the most shops opening onto it: ${c.shops}${tied > 1 ? `; of the ${tied} with that many, the shortest (${Math.round(pathLen(c))} m), so its shops are near enough its heart to show in one frame` : ""}.`,
         "The rule (ours): a passage 4 m wide whose centre line keeps about 2 m from every building, through a block's back yards between two streets, past a building the baseline converts, round the places the proposal keeps and the City's parks, opening into a courtyard where there's room. The city buys only the strips it covers. The door each of those buildings opens onto it is ours too.",
         `About ${Math.round(land(c)).toLocaleString("en-US")} m² from ${Object.keys(c.lots).length} lots, ${spanText(r.parts.land)} at the City's FY26 assessment (not a price); about ${spanText(sum(r.parts))} with its paving, bed and tree.`],
-      look_for: "The new doors and lit windows on the backs of the buildings, the brick underfoot, the tree at the courtyard's heart.", source: `courtyard:${k}`,
+      look_for: "The new doors and lit windows on the backs of the buildings, the Belgian block underfoot, the tree at the courtyard's heart.", source: `courtyard:${k}`,
       stand: r2(stand), look: r2([cx, 2.4, -cy]), pitch: 12, zoom: 1.5 });
   }
 
