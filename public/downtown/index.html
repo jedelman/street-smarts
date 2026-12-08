@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>street-smarts — Downtown, Unsprawled, as a sparrow</title>
+<meta name="description" content="Downtown Norfolk, Ghent and the blocks round them, as the Unsprawled model would build them: 342,000 people in perimeter blocks four floors high at most, oak and pecan groves on the ground given back, and marsh below the 2100 line. Fly through it as a house sparrow.">
+<link rel="stylesheet" href="/sparrow/walk.css">
+<meta name="street-smarts-site" content="/sites/downtown-2100/site.json">
+</head>
+<body>
+
+<canvas id="c" aria-label="A 3D model of downtown Norfolk, Virginia, as the Unsprawled model would build it, that you can walk and fly through as a sparrow"></canvas>
+
+<div class="hud top-left">
+  <a href="https://jason-edelman.org/upcycle-suburbs/unsprawl-hr/" title="The study this model builds: Unsprawled">Unsprawled &#8599;</a>
+  <span class="models" role="group" aria-label="Site">
+    <a href="/">Eastside Commons</a>
+    <a href="/ghent/">Ghent</a>
+    <a href="/downtown/" aria-current="page">Downtown 2100</a>
+  </span>
+</div>
+<div id="iteration-note" hidden></div>
+
+<div class="hud top-right">
+  <button type="button" data-open="map" data-group="explore" aria-pressed="false" title="The map: tap it to fly there">Map</button>
+  <button type="button" id="met" data-open="patterns" hidden aria-pressed="false">Patterns <span id="met-count">0 / 0</span></button>
+  <button type="button" id="inside" hidden>Inside</button>
+  <button type="button" id="flows" hidden aria-pressed="false">Flows</button>
+  <button type="button" id="tour" aria-pressed="false">Show me around</button>
+  <button type="button" id="menu-btn" class="menu-btn" aria-expanded="false" aria-controls="hud-menu">Panels</button>
+  <button type="button" id="mute" aria-pressed="false" title="Sound (M)" aria-label="Sound">&#9834;</button>
+  <button type="button" id="help-btn" data-open="help" aria-pressed="false" aria-label="How to play">?</button>
+  <div id="flows-legend" hidden></div>
+  <div id="hud-menu" class="hud-menu" hidden data-groups='[["explore", "Look around"]]'></div>
+</div>
+
+<div id="intro" hidden role="dialog" aria-modal="true" aria-labelledby="intro-h">
+  <div class="box">
+    <h2 id="intro-h">You're a house sparrow</h2>
+    <p>This is downtown Norfolk, Ghent and the blocks round them, on the City's own streets and lots, as the Unsprawled model would build them by 2100. About 62,000 people live in this stretch today. Here, 342,000 do, and no new building is taller than four floors: the city fills its blocks instead of the sky. Each block becomes a ring of homes round a courtyard, with a lower ring of mews houses on a lane inside the big ones and shops along the main streets. The ground the model gives back is oak and pecan groves, and below the 2100 waterline it's marsh.</p>
+    <ul>
+      <li><b>Touch a block</b> and it tells you how many people live on it here and today, how high it is, and where its people came from.</li>
+      <li><b>Show me around</b> visits the Hague, Ghent, St. Paul's, downtown and the groves.</li>
+    </ul>
+    <p class="controls" id="intro-controls">WASD to hop, hold Space to fly, drag to look, <b>E</b> to touch.</p>
+    <div class="row">
+      <button type="button" class="go" id="intro-tour">Show me around</button>
+      <button type="button" id="intro-fly">Just fly</button>
+    </div>
+    <p class="fine">The lots, streets, water and the buildings that stay are the City of Norfolk's open data; the parks are OpenStreetMap's. Where people live is the Unsprawled model's. Data inferred where not provided: every new building's form, by our rules (the help, <b>?</b>, gives them), the wall colours, the windows and doors, the groves' rows and the trees in them, and the marsh.</p>
+  </div>
+</div>
+<div id="hint"></div>
+<div id="log" aria-live="polite"></div>
+<div id="bubble" hidden><span id="bubble-text"></span></div>
+
+<button type="button" id="prompt" hidden><kbd>E</kbd><span id="prompt-text"></span></button>
+<div id="pad" aria-hidden="true">
+  <button type="button" id="btn-up" aria-label="Fly up">&#9650;</button>
+  <button type="button" id="btn-down" aria-label="Fly down">&#9660;</button>
+</div>
+
+<aside id="flyout" class="flyout" hidden aria-labelledby="flyout-title">
+  <header><h2 id="flyout-title"></h2><button type="button" id="flyout-close" aria-label="Close">&times;</button></header>
+  <div class="flyout-body">
+    <section data-panel="map" data-title="Downtown, 2100" hidden>
+      <div class="map-wrap"><canvas id="map-canvas" aria-label="Downtown from above; tap to fly there"></canvas></div>
+      <ul class="map-legend" id="map-legend"></ul>
+      <p class="small">Downtown from straight above, as the walk draws it. You're the gold dot; tap anywhere to fly there.</p>
+    </section>
+    <section data-panel="tours" data-title="Tours" hidden><div id="tours-body"></div></section>
+    <section data-panel="iterations" data-title="Before and after" hidden><div id="its-body"></div></section>
+    <section data-panel="patterns" data-title="Patterns" hidden><ul id="met-list"></ul></section>
+    <section data-panel="help" data-title="You're a house sparrow" hidden>
+      <p><b>Desktop:</b> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to hop, <kbd>Shift</kbd> to hurry. <kbd>Space</kbd> hops; hold it to fly, and keep holding to climb. <kbd>C</kbd> to come down. <kbd>E</kbd> touches what's in reach; <kbd>T</kbd> starts the tour.</p>
+      <p><b>Phone:</b> tap to go there, drag to look, pinch to zoom. Hold &#9650; to fly, &#9660; to come down.</p>
+      <p><b>What's here.</b> A box about 5.4 km across and 6.9 km from south to north, round downtown Norfolk. The Unsprawled model (Upcycle the Suburbs) moves Hampton Roads' people onto its busiest dry ground at Barcelona's densities, square by square, 100 m on a side; 342,000 of them land in this box. Jason Edelman's brief for the buildings: &ldquo;If we increase FAR we can get density without too much height. I'm aiming for 4 stories max.&rdquo;</p>
+      <p><b>How each block is built (ours).</b> A block is a group of the City's parcels with no street between them. A block the model fills becomes a ring of homes 15 m deep round a courtyard; where the courtyard is big enough, a lane 9 m wide runs round inside the ring and a second ring of mews houses 10 m deep, a floor lower, stands inside the lane, round a green of at least 250 m&sup2;. Every ground floor is raised a metre over the street: our allowance for the water the model expects by 2100. Within 26 m of an arterial or collector street, the ground floor is shops and work. Each person gets 40 m&sup2; of floor, and 85% of a building is rooms; a block gets the fewest floors, from two to four, that hold its people. Where four floors can't hold them, the rest move to the nearest blocks with room: 130,000 people, 38% of the box, a median of 2.2 km from where the model put them, and all of them fit. The new buildings cover 63% of their lots, at a floor-area ratio of 2.3. Buildings over 15 m stay as they stand, and the new building goes round them, 4 m clear. A block that's mostly a park, or a fifth or more a campus or public building, stays as it is, and so does every block the model doesn't fill. At 50 m&sup2; a person instead, 75,000 people wouldn't fit under four floors. The windows and doors are ours too: a bay every 3.6 m along each street wall, a door every few bays, and display glass along the arterials; the courtyard and mews walls are left plain.</p>
+      <p><b>The ground given back.</b> Blocks the model returns become groves, oak and pecan in rows (Jason: &ldquo;Dryland should be oak and pecan agroforestry&rdquo;); the rows, 13 m apart with a tree every 11 m, and the trees' sizes are ours. Returned blocks whose ground lies below 2.10 m above the datum (NAVD88), the model's line for 2100, are marsh.</p>
+      <p><b>What's whose.</b> The City of Norfolk's open data (its GIS Bureau): parcels, building footprints and heights (the buildings that stay are drawn at their recorded height, or 7 m where none is recorded), street centrelines and their class, open water (its Water layer) and the civic leagues' boundaries. The parks are OpenStreetMap's (ODbL). The squares, their people and their elevation are the Unsprawled model's. The streets are drawn as what the parcels leave between them; what each street carries isn't drawn yet.</p>
+      <p><button type="button" id="intro-again" class="linklike">See the intro again</button></p>
+      <p>Add <code>?stats</code> to the address to see the frame rate.</p>
+    </section>
+  </div>
+</aside>
+
+<div id="loading"><div class="bird" aria-hidden="true">&#x1F426;</div><p id="loading-msg">Laying the streets&hellip;</p></div>
+<div id="fade"></div>
+<div id="stats" hidden></div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.185.1/build/three.module.min.js",
+    "three/addons/": "https://unpkg.com/three@0.185.1/examples/jsm/",
+    "three-mesh-bvh": "https://unpkg.com/three-mesh-bvh@0.9.18/build/index.module.js"
+  }
+}
+</script>
+<script type="module" src="/sparrow/main.js"></script>
+</body>
+</html>

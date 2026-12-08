@@ -1,0 +1,41 @@
+{
+ "version": 1,
+ "id": "downtown-2100",
+ "title": "Downtown, Unsprawled",
+ "place": "downtown Norfolk, Ghent and the blocks round them, as the Unsprawled model builds them, four floors at most",
+ "pipeline": "massing",
+ "model": "model.glb",
+ "numbers": "numbers.json",
+ "renderers": {},
+ "live": [],
+ "surface": [],
+ "views": false,
+ "tours": [
+  {
+   "id": "downtown",
+   "title": "Show me around",
+   "note": "The Hague, Ghent, St. Paul's, downtown and the groves.",
+   "stops": [
+    {
+     "waypoint": "hague"
+    },
+    {
+     "waypoint": "ghent"
+    },
+    {
+     "waypoint": "stpauls"
+    },
+    {
+     "waypoint": "downtown"
+    },
+    {
+     "waypoint": "grove"
+    }
+   ],
+   "max": 5
+  }
+ ],
+ "spawn": {
+  "waypoint": "hague"
+ }
+}

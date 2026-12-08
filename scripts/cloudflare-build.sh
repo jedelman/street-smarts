@@ -60,5 +60,8 @@ PUBLISH_DIR=public/vibe-render bash scripts/vibe-render.sh
 echo "==> building Ghent Streets' model from its survey and proposal (no network)"
 tools/vibe-render/.venv/bin/python3 tools/ghent/build.py --check
 
+echo "==> building Downtown, Unsprawled's model from its survey and the Unsprawled squares (no network)"
+tools/vibe-render/.venv/bin/python3 tools/downtown/build.py --check
+
 echo "==> checking the GLBs are packed"
-tools/vibe-render/.venv/bin/python3 tools/vibe-render/check_packed.py public/vibe-render/*.glb public/sites/ghent-streets/model.glb
+tools/vibe-render/.venv/bin/python3 tools/vibe-render/check_packed.py public/vibe-render/*.glb public/sites/ghent-streets/model.glb public/sites/downtown-2100/model.glb
