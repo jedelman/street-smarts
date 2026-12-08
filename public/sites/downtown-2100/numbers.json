@@ -12,49 +12,48 @@
   ],
   "tall_m": 15.0
  },
- "people_in_box": 342054,
- "people_housed": 342050,
- "unplaced": 0,
- "people_moved": 130102,
- "moved_share": 0.38,
- "moved_m_median": 2223,
- "moved_m_p90": 3324,
+ "people_in_box": 183751,
+ "people_housed": 183039,
+ "unplaced": 711,
+ "people_moved": 61112,
+ "moved_share": 0.333,
+ "moved_m_median": 1926,
+ "moved_m_p90": 3275,
  "people_by_floors": {
-  "2": 3285,
-  "3": 953,
-  "4": 337812
+  "2": 0,
+  "3": 0,
+  "4": 183039
  },
  "city_blocks_by_floors": {
-  "2": 31,
-  "3": 5,
-  "4": 614
+  "2": 1,
+  "3": 0,
+  "4": 307
  },
- "city_lot_km2": 7.67,
- "coverage": 0.626,
- "far_on_lots": 2.31,
- "people_per_ha_of_city_lots": 446,
- "blocks_with_mews": 412,
- "blocks_round_towers": 55,
+ "city_lot_km2": 4.18,
+ "coverage": 0.587,
+ "far_on_lots": 2.23,
+ "people_per_ha_of_city_lots": 438,
+ "blocks_with_mews": 207,
+ "blocks_round_towers": 35,
  "blocks_by_status": {
   "city": {
-   "blocks": 650,
-   "km2": 7.67
+   "blocks": 308,
+   "km2": 4.18
   },
   "grove": {
-   "blocks": 202,
-   "km2": 2.8
+   "blocks": 554,
+   "km2": 6.51
   },
   "kept": {
-   "blocks": 205,
-   "km2": 5.41
+   "blocks": 178,
+   "km2": 4.98
   },
   "marsh": {
-   "blocks": 183,
-   "km2": 2.76
+   "blocks": 200,
+   "km2": 2.97
   }
  },
  "kept_city_blocks_why": {
-  "a campus or public building stays": 2,
-  "a park": 11
+  "a campus or public building stays": 2
  }
 }
