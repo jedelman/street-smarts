@@ -4,7 +4,7 @@ mass.py: the Downtown, Unsprawled massing. Who lives on each block, and the buil
 Inputs:
   data/downtown/survey.json    the City's parcels, buildings, streets and water, OSM's parks (tools/downtown/survey.py)
   data/downtown/squares.json   the Unsprawled model's 100 m squares: people after, people today, ground, class after
-                               (jason-edelman.org upcycle-suburbs/data/scripts/unsprawl.py, transform() unchanged)
+                               (jason-edelman.org upcycle-suburbs/data/scripts/unsprawl.py, by tools/downtown/squares.py)
 
 The rules (all ours, from Jason's brief, 2026-12-08: "If we increase FAR we can get density without too much height.
 I'm aiming for 4 stories max."):
@@ -23,7 +23,8 @@ I'm aiming for 4 stories max."):
      and work, not homes.
   6. Floor space: 40 m² a person, of which 85% is rooms (the rest walls, stairs and halls). The building takes as few
      floors as hold its people, at least two and at most four; the mews houses, one floor fewer (at most three).
-  7. People a block can't hold at four floors go to the nearest city blocks with room, nearest first.
+  7. People a block can't hold at four floors go to the nearest city blocks with room, nearest first. Any the box's
+     city blocks can't hold at all are counted as unplaced, not drawn.
 
 Run:  python3 tools/downtown/mass.py      Out: data/downtown/massing.json
 """
