@@ -2,7 +2,7 @@
  "version": 1,
  "id": "downtown-2100",
  "title": "Downtown, Unsprawled",
- "place": "downtown Norfolk, Ghent and the blocks round them, as the Unsprawled model builds them, four floors at most",
+ "place": "downtown Norfolk, Ghent and the blocks round them, as the Unsprawled model builds them, four floors, five on a few blocks downtown",
  "pipeline": "massing",
  "model": "model.glb",
  "numbers": "numbers.json",

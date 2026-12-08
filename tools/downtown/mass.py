@@ -1,5 +1,6 @@
 """
-mass.py: the Downtown, Unsprawled massing. Who lives on each block, and the building that holds them, four floors at most.
+mass.py: the Downtown, Unsprawled massing. Who lives on each block, and the building that holds them, four floors at most,
+and a fifth downtown for the people four floors can't hold.
 
 Inputs:
   data/downtown/survey.json    the City's parcels, buildings, streets and water, OSM's parks (tools/downtown/survey.py)
@@ -23,8 +24,10 @@ I'm aiming for 4 stories max."):
      and work, not homes.
   6. Floor space: 40 m² a person, of which 85% is rooms (the rest walls, stairs and halls). The building takes as few
      floors as hold its people, at least two and at most four; the mews houses, one floor fewer (at most three).
-  7. People a block can't hold at four floors go to the nearest city blocks with room, nearest first. Any the box's
-     city blocks can't hold at all are counted as unplaced, not drawn.
+  7. People a block can't hold at four floors go to the nearest city blocks with room, nearest first.
+  8. Any the box can't hold at four floors take a fifth floor: on the downtown civic league's blocks first, those
+     with the most room for it first, so as few blocks as hold them go up; then the same elsewhere (Jason,
+     2026-12-08: "Five floors is okay, especially downtown!"). Any left after that are counted as unplaced, not drawn.
 
 Run:  python3 tools/downtown/mass.py      Out: data/downtown/massing.json
 """
@@ -50,6 +53,8 @@ DEPTH = 15.0
 FLOOR_H = 3.2
 PLINTH = 1.0
 MAX_FLOORS, MIN_FLOORS = 4, 2
+FIFTH = 5              # Jason, 2026-12-08: "Five floors is okay, especially downtown!"
+FIFTH_FIRST = "Downtown Norfolk Civic League"
 TALL_M = 15.0
 LANE = 9.0             # the mews lane, wall to wall (ours)
 MEWS_DEPTH = 10.0      # a mews house, front to back (ours)
@@ -187,6 +192,7 @@ def plan(S=None, Q=None):
     cid = np.array([r["id"] for r in city])
     moved_m = []  # (people, metres)
     unplaced = 0.0
+    over4 = []  # (block, people) four floors can't hold anywhere
     cc = cxy[cid]
     for r in sorted((r for r in out if r["sent"] > 0.5), key=lambda r: -r["sent"]):
         left = r["sent"]
@@ -206,10 +212,33 @@ def plan(S=None, Q=None):
             if left <= 0.5:
                 break
         if left > 0.5:
+            over4.append((r, left))
+    # Who four floors can't hold anywhere in the box takes a fifth floor: downtown's blocks first, and among them the
+    # ones with the most room for it, so as few blocks as hold them go up.
+    downtown = np.array([out[i]["league"] != FIFTH_FIRST for i in cid])
+    extra5 = np.array([cap(out[i], FIFTH) - cap(out[i], MAX_FLOORS) for i in cid])
+    for r, left in over4:
+        d = np.hypot(cc[:, 0] - cxy[r["id"], 0], cc[:, 1] - cxy[r["id"], 1])
+        for jj in np.lexsort((-extra5, downtown)):
+            t = out[cid[jj]]
+            if t["id"] == r["id"]:
+                continue
+            room = cap(t, FIFTH) - t["people"]
+            if room <= 0.5:
+                continue
+            take = min(room, left)
+            t["people"] += take
+            t["got"] += take
+            t["fifth"] = t.get("fifth", 0.0) + take
+            left -= take
+            moved_m.append((take, float(d[jj])))
+            if left <= 0.5:
+                break
+        if left > 0.5:
             unplaced += left
     for r in city:
         f = MIN_FLOORS
-        while f < MAX_FLOORS and cap(r, f) < r["people"]:
+        while f < FIFTH and cap(r, f) < r["people"]:
             f += 1
         r["floors"] = f
         r["gfa"] = r["ring_area"] * f + r["mews_area"] * max(0, f - 1)
@@ -227,8 +256,8 @@ def summary(out, extra):
             return 0
         a = sorted(mv, key=lambda t: t[1]); c = np.cumsum([p for p, _ in a]) / moved
         return round(a[int(np.searchsorted(c, q))][1])
-    by_floors = {f: round(sum(r["people"] for r in city if r["floors"] == f)) for f in range(MIN_FLOORS, MAX_FLOORS + 1)}
-    blocks_floors = {f: sum(1 for r in city if r["floors"] == f) for f in range(MIN_FLOORS, MAX_FLOORS + 1)}
+    by_floors = {f: round(sum(r["people"] for r in city if r["floors"] == f)) for f in range(MIN_FLOORS, FIFTH + 1)}
+    blocks_floors = {f: sum(1 for r in city if r["floors"] == f) for f in range(MIN_FLOORS, FIFTH + 1)}
     lot = sum(r["area"] for r in city)
     foot = sum(r["ring_area"] + (r["mews_area"] if r["floors"] > 1 else 0) for r in city)
     gfa = sum(r["gfa"] for r in city)
@@ -239,7 +268,8 @@ def summary(out, extra):
         status[r["status"]][1] += r["area"] / 1e6
     return {
         "rules": {"m2_per_person": M2_PER_PERSON, "rooms_share": ROOMS, "ring_depth_m": DEPTH, "floor_h_m": FLOOR_H,
-                  "plinth_m": PLINTH, "floors": [MIN_FLOORS, MAX_FLOORS], "tall_m": TALL_M},
+                  "plinth_m": PLINTH, "floors": [MIN_FLOORS, MAX_FLOORS], "fifth_floor": FIFTH_FIRST + " first", "tall_m": TALL_M},
+        "people_on_fifth_floors": round(sum(r.get("fifth", 0.0) for r in city)),
         "people_in_box": round(total_people), "people_housed": round(ppl), "unplaced": round(extra["unplaced"]),
         "people_moved": round(moved), "moved_share": round(moved / max(total_people, 1), 3),
         "moved_m_median": wq(0.5), "moved_m_p90": wq(0.9),

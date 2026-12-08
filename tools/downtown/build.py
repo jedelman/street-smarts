@@ -3,8 +3,8 @@ build.py: Downtown, Unsprawled's model and site files, from the survey (facts) a
 
 Writes, in the contract every street-smarts site shares (public/sites/README.md):
   public/sites/downtown-2100/model.glb     the ground (streets, lots, courtyards, lanes, groves, marsh), the water, every
-                                           new building (a perimeter block and its mews, four floors at most over a
-                                           raised ground floor), the buildings that stay as the City maps them, the
+                                           new building (a perimeter block and its mews, four floors, five on a few
+                                           downtown, over a raised ground floor), the buildings that stay as the City maps them, the
                                            groves' oaks and pecans, facts for every block, the tour's waypoints, and
                                            the windows and doors on every new building's street side (the engine's
                                            frontage detail, drawn near the sparrow)
@@ -210,6 +210,9 @@ def main(check=False):
                 lines.append("Along the arterial its ground floor is shops and work, not homes.")
             if r["got"] > 0.5:
                 lines.append(f"About {round(r['got'], -1):,.0f} of its people came from blocks that would otherwise have gone over four floors.")
+            if r.get("fifth", 0) > 0.5:
+                lines.append(f"Its fifth floor holds about {round(r['fifth'], -1):,.0f} people four floors couldn't fit "
+                             "anywhere in the box (Jason: \"Five floors is okay, especially downtown!\").")
             if r["sent"] > 0.5:
                 lines.append(f"About {round(r['sent'], -1):,.0f} people the model put here live on other blocks: four floors couldn't hold them.")
             if not r["towers"].is_empty:
@@ -351,7 +354,7 @@ def main(check=False):
     numbers = {"version": 1, **summ}
     site = {
         "version": 1, "id": "downtown-2100", "title": "Downtown, Unsprawled",
-        "place": "downtown Norfolk, Ghent and the blocks round them, as the Unsprawled model builds them, four floors at most",
+        "place": "downtown Norfolk, Ghent and the blocks round them, as the Unsprawled model builds them, four floors, five on a few blocks downtown",
         "pipeline": "massing", "model": "model.glb", "numbers": "numbers.json",
         "renderers": {}, "live": [], "surface": [], "views": False,
         "tours": [{"id": "downtown", "title": "Show me around", "note": "The Hague, Ghent, St. Paul's, downtown and the groves.",
