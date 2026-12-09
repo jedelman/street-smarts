@@ -53,9 +53,11 @@ function packedParts(gltf, table) {
     if (!o.isMesh || o.isInstancedMesh) return;
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", o.geometry.attributes.position);
-    g.setAttribute("normal", o.geometry.attributes.normal);
+    if (o.geometry.attributes.normal) g.setAttribute("normal", o.geometry.attributes.normal);
     g.setIndex(o.geometry.index);
     g.applyMatrix4(o.matrixWorld);
+    // A model packed without normals (pack_glb normals=False): every face has its own vertices, so they come out flat.
+    if (!g.attributes.normal) g.computeVertexNormals();
     pieces.push({ geometry: g, ranges: o.userData.ranges || [], material: o.material });
   });
   return { elements, pieces };
@@ -147,10 +149,10 @@ function assemble({ elements, pieces }) {
     const r = piece.ranges;
     // Element of every vertex (each solid has its own vertices), for the collider.
     const vertEl = new Float32Array(pos.count).fill(-1);
-    const kinds = new Set(), groups = new Set();
+    const kinds = new Set(), groups = new Set(), eras = new Set();
     for (let k = 0; k < r.length; k += 3) {
       const e = r[k], box = boxes[e];
-      if (elements[e]) { kinds.add(elements[e].kind); groups.add(elements[e].group); }
+      if (elements[e]) { kinds.add(elements[e].kind); groups.add(elements[e].group); eras.add(elements[e].era); }
       for (let t = r[k + 1] * 3, end = (r[k + 1] + r[k + 2]) * 3; t < end; t++) {
         const vi = idx ? idx.getX(t) : t;
         vertEl[vi] = e;
@@ -190,7 +192,10 @@ function assemble({ elements, pieces }) {
     }
     if (glow) { m.emissive.copy(color); m.emissiveIntensity = halo ? 0.6 : 0.25; }
     const mesh = new THREE.Mesh(g, m);
-    mesh.userData = { ranges: r, kinds, groups, glow, halo };
+    // A mesh belongs to one year where the model holds two (a pipeline keeps each year's materials apart).
+    const era = eras.size === 1 ? [...eras][0] : null;
+    if (eras.size > 1 && [...eras].some((x) => x)) console.warn("a mesh mixes years:", [...eras]);
+    mesh.userData = { ranges: r, kinds, groups, glow, halo, era };
     mesh.matrixAutoUpdate = false;
     meshes.push(mesh);
 
@@ -199,23 +204,25 @@ function assemble({ elements, pieces }) {
     cg.setAttribute("position", pos);
     cg.setAttribute("element", new THREE.BufferAttribute(vertEl, 1));
     cg.setIndex(idx);
-    colliderGeos.push(cg);
+    colliderGeos.push({ cg, era });
   }
 
-  const colliderGeometry = mergeGeometries(colliderGeos, false);
-  const bvh = new MeshBVH(colliderGeometry, { targetLeafSize: 8 });
-  const elementAttr = colliderGeometry.attributes.element;
+  // One collider, or one a year where the model holds two: each year's own solids and what both share.
+  const eraIds = [...new Set(colliderGeos.map((c) => c.era).filter(Boolean))];
+  const collider = (era) => new MeshBVH(mergeGeometries(colliderGeos.filter((c) => !c.era || c.era === era).map((c) => c.cg), false), { targetLeafSize: 8 });
+  const bvhs = eraIds.length ? Object.fromEntries(eraIds.map((e) => [e, collider(e)])) : null;
+  const bvh = bvhs ? bvhs[eraIds[0]] : collider(null);
 
   for (const [i, el] of elements.entries()) {
     el.box = boxes[i];
     el.center = boxes[i].isEmpty() ? null : boxes[i].getCenter(new THREE.Vector3());
   }
   return {
-    meshes, elements, bounds, bvh,
-    /** The element a raycastFirst hit landed on, or null. */
+    meshes, elements, bounds, bvh, bvhs,
+    /** The element a raycastFirst hit on the current collider (`this.bvh`) landed on, or null. */
     elementOfHit(hit) {
       if (!hit || !hit.face) return null;
-      const e = elementAttr.getX(hit.face.a);
+      const e = this.bvh.geometry.attributes.element.getX(hit.face.a);
       return e >= 0 ? elements[e] : null;
     },
   };

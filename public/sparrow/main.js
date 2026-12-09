@@ -53,6 +53,11 @@ const CHORUS_URL = params.get("chorus") || fromSite(SITE.chorus);
 const SHOWCASE_URL = /^\/archive\/.+\/model\.glb$/.test(GLB_URL) ? GLB_URL.replace(/[^/]+\.glb$/, "showcase.json")
   : GLB_URL === fromSite(SITE.model) ? fromSite(SITE.showcase) : null;
 const TOURS = Array.isArray(SITE.tours) ? SITE.tours : [];
+// Two years in one model (site.json `eras`): the walk shows one at a time, and a key or a button swaps them.
+const ERAS = SITE.eras && Array.isArray(SITE.eras.list) && SITE.eras.list.length > 1 ? SITE.eras : null;
+let era = ERAS ? (ERAS.start || ERAS.list[0].id) : null;
+/** Whether a layer the site ties to one year (`eras.trees`, `eras.detail`) is hidden in the year shown. */
+const eraHides = (layer) => !!(ERAS && ERAS[layer] && ERAS[layer] !== era);
 const STATS = params.has("stats");
 // Hero mode: embedded in the landing page. It runs the tour as attract mode and
 // takes no input until the page hands it over ("Hop in"); see index.html's #hero.
@@ -218,6 +223,7 @@ let present = [];
     if (solid(m.material) && ([...groups].some((g) => STANDING.has(g)) || (kinds.size && [...kinds].every((k) => /^platform_(canopy|post)$/.test(k))))) seeThrough(m.material);
   }
   for (const m of [...(trees ? trees.meshes : []), ...(frontages ? frontages.meshes : []), ...(lamps ? lamps.meshes : [])]) if (solid(m.material)) seeThrough(m.material);
+  applyEra(false);
   // P34's light rail: a tram on the line (the line is data; the timetable is ours).
   if (site.transit.length) tram = buildTram(scene, site.transit[0]);
   pigeons = buildPigeons(scene, pigeonSpots());
@@ -234,7 +240,7 @@ let present = [];
   director.crane();
   setupUI();
   $("loading").classList.add("hidden");
-  if (params.has("debug")) window.__walk = { bird, camera, site, benches, people, trees, frontages, get lamps() { return lamps; }, get walkMask() { return walkMask; }, surface, warp: warpTo, get sculptures() { return sculptures; }, get wetland() { return wetland; }, get tram() { return tram; }, get riding() { return riding; }, placeBird, get chorus() { return chorus; }, get talk() { return talk; }, eavesdrop, touch, tapAt, toggleFlows, get flows() { return flowLines && { model: flowModel, lines: flowLines }; },
+  if (params.has("debug")) window.__walk = { bird, camera, site, benches, people, trees, frontages, get lamps() { return lamps; }, get walkMask() { return walkMask; }, surface, warp: warpTo, get sculptures() { return sculptures; }, get wetland() { return wetland; }, get tram() { return tram; }, get riding() { return riding; }, placeBird, get chorus() { return chorus; }, get talk() { return talk; }, eavesdrop, touch, tapAt, toggleFlows, get flows() { return flowLines && { model: flowModel, lines: flowLines }; }, get era() { return era; }, toggleEra,
     state() { return { air: bird.air, onGround: bird.onGround, y: +bird.pos.y.toFixed(2), route: goal && goal.route, up: intent.up, down: intent.down, move: +intent.move.length().toFixed(2), holdDownFor: +holdDownFor.toFixed(2) }; },
     goTo(p) { goal = { point: new THREE.Vector3(p.x, p.y, p.z), el: null, stopDist: 0.6, land: true, arrived: () => { window.__arrived = (window.__arrived || 0) + 1; } }; }, director, get goal() { return goal; }, get tour() { return tour; }, get focus() { return focus; }, governor };
   renderer.setAnimationLoop(frame);
@@ -364,7 +370,7 @@ function firstHit(far, withTrees = true) {
   if (b && (!best || b.distance < best.distance)) { b.prop = true; b.el = null; best = b; }
   const sc = sculptures ? sculptures.bvh.raycastFirst(_ray, THREE.DoubleSide, 0, far) : null;
   if (sc && (!best || sc.distance < best.distance)) { sc.el = sculptures.elementOfHit(sc); best = sc; }
-  const tr = trees && withTrees ? trees.bvh.raycastFirst(_ray, THREE.DoubleSide, 0, far) : null;
+  const tr = trees && withTrees && !eraHides("trees") ? trees.bvh.raycastFirst(_ray, THREE.DoubleSide, 0, far) : null;
   if (tr && (!best || tr.distance < best.distance)) { tr.el = trees.elementOfHit(tr); best = tr; }
   return best;
 }
@@ -404,7 +410,7 @@ function collide(dt) {
   const bvhs = [site.bvh];
   if (benchSet) bvhs.push(benchSet.bvh);
   if (sculptures) bvhs.push(sculptures.bvh);
-  if (trees) bvhs.push(trees.bvh);
+  if (trees && !eraHides("trees")) bvhs.push(trees.bvh);
   for (let pass = 0; pass < 2; pass++) for (const bvh of bvhs) {
     cbox.makeEmpty();
     cbox.expandByPoint(seg.start).expandByPoint(seg.end);
@@ -807,7 +813,7 @@ function reachScan() {
   _fwd.set(Math.sin(bird.heading), 0, Math.cos(bird.heading));
   for (let x = cx - 1; x <= cx + 1; x++) for (let z = cz - 1; z <= cz + 1; z++) {
     for (const el of grid.get(`${x},${z}`) || []) {
-      if (seen.has(el)) continue;
+      if (seen.has(el) || (era && el.era && el.era !== era)) continue;
       seen.add(el);
       const b = el.box, [reach, vReach] = reachOf(el);
       const dx = Math.max(b.min.x - bird.pos.x, 0, bird.pos.x - b.max.x);
@@ -1687,6 +1693,8 @@ function frame() {
   tourTick();
   if (trees) trees.update(t, camera);
   if (frontages) frontages.update(camera);
+  if (trees && eraHides("trees")) for (const m of trees.meshes) m.visible = false;
+  if (frontages && eraHides("detail")) for (const m of frontages.meshes) m.visible = false;
   if (lamps) lamps.update(camera);
   if (flowLines) flowLines.update(t, dt);
   waterTime.value = t;
@@ -1757,7 +1765,33 @@ function pollPad() {
   pollPad.y = b(3);
 }
 
+/** Show the year `era`: its own solids and what both years share, its collider, and a fresh map. */
+function applyEra(announce) {
+  if (!ERAS) return;
+  for (const m of site.meshes) m.visible = !m.userData.era || m.userData.era === era;
+  if (site.bvhs && site.bvhs[era]) site.bvh = site.bvhs[era];
+  plan = null; // the map is baked from what's drawn: bake it again when it opens
+  const cur = ERAS.list.find((x) => x.id === era) || ERAS.list[0];
+  const btn = $("era");
+  if (btn) {
+    const next = ERAS.list[(ERAS.list.indexOf(cur) + 1) % ERAS.list.length];
+    btn.hidden = false;
+    btn.textContent = cur.label;
+    btn.title = `Showing ${cur.label}. Swap to ${next.label} (${(ERAS.key || "KeyR").replace(/^Key/, "")})`;
+    btn.setAttribute("aria-pressed", String(cur !== ERAS.list[0]));
+  }
+  if (announce) logLine(cur.note || `${cur.label}.`, "note");
+  if (panels && panels.current === "map") openMap();
+}
+function toggleEra() {
+  if (!ERAS) return;
+  const i = ERAS.list.findIndex((x) => x.id === era);
+  era = ERAS.list[(i + 1) % ERAS.list.length].id;
+  applyEra(true);
+}
 function setupUI() {
+  const eb = $("era");
+  if (eb && ERAS) eb.addEventListener("click", () => { toggleEra(); eb.blur(); });
   const firstGesture = () => { sound.unlock(); removeEventListener("pointerdown", firstGesture); removeEventListener("keydown", firstGesture); };
   addEventListener("pointerdown", firstGesture);
   addEventListener("keydown", firstGesture);
@@ -1772,6 +1806,7 @@ function setupUI() {
       if (e.code === "KeyE" || e.code === "Enter") interact();
       if (e.code === "KeyM") toggleMute();
       if (e.code === "KeyO") toggleFlows();
+      if (ERAS && e.code === (ERAS.key || "KeyR")) toggleEra();
       if (e.code === "KeyT") tourButton();
       if (e.code === "KeyF") { if (bird.air) holdDownFor = 3; else takeOff(); }
       if (e.code === "KeyV") director.zoomBy(director.eyes > 0.5 ? 3 : 0.2);

@@ -10,6 +10,24 @@
  "live": [],
  "surface": [],
  "views": false,
+ "eras": {
+  "key": "KeyR",
+  "start": "2100",
+  "trees": "2100",
+  "detail": "2100",
+  "list": [
+   {
+    "id": "2100",
+    "label": "2100",
+    "note": "2100: the buildings that stand, in the colour of their use today, and what's added to them, in brick. R for today."
+   },
+   {
+    "id": "2026",
+    "label": "Today",
+    "note": "Today, as the City maps it: every building in the colour of its use. R for 2100."
+   }
+  ]
+ },
  "tours": [
   {
    "id": "downtown",

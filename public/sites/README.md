@@ -7,7 +7,7 @@ each site is a bundle: a page, a `site.json`, and the modules that render its ow
 |---|---|---|---|
 | Eastside Commons (Military Circle) | `/` (`public/index.html`) | patterns: the Rust pipeline invents the plan; `tools/vibe-render` renders it | greenfield: who pays to build it (`eastside-commons/economics.js`) |
 | Ghent Streets (the Ghent Neighborhood League's area) | `/ghent/` | adaptive reuse: `tools/ghent` surveys the City's GIS (`survey.py`), measures roofs and trees from the USGS LiDAR (`lidar.py`) and the ground's paving from that LiDAR and USDA's summer photograph (`surfaces.py`), proposes which ground floors open and what they hold (`propose.py`), and builds the model (`build.py`) | reuse: what opening ground floors brings the city (`ghent-streets/money.js`, quoting Policy Brief No. 2) |
-| Downtown, Unsprawled (downtown Norfolk, Ghent and the blocks round them, by 2100) | `/downtown/` | massing: `tools/downtown` surveys the City's GIS and OpenStreetMap's parks (`survey.py`), takes where Upcycle the Suburbs' Unsprawled model puts people (`squares.py` writes `data/downtown/squares.json` from the model's own code), builds every block it fills as a perimeter block four floors high, five on a few blocks downtown (`mass.py`), and builds the model (`build.py`) | none yet |
+| Downtown, Unsprawled (downtown Norfolk, Ghent and the blocks round them, by 2100) | `/downtown/` | massing: `tools/downtown` surveys the City's GIS and OpenStreetMap's parks (`survey.py`), takes where Upcycle the Suburbs' Unsprawled model puts people (`squares.py` writes `data/downtown/squares.json` from the model's own code), takes the assessor's floor areas (`survey.py`), fills every block by adaptive reuse, the least-changing room first, up to four floors (`mass.py`), and builds the model in two eras, 2100 and today (`build.py`) | none yet |
 
 ## The contract
 
@@ -25,6 +25,10 @@ each site is a bundle: a page, a `site.json`, and the modules that render its ow
 - `water` (Ghent): `{ version, level, rings }`, open water's outlines as glTF `[x, z, ...]` rings, so the walk's
   ground disc stays at the land's level and leaves the water open below it. Elements of kind `water` take the
   walk's water material; `bank` is the edge down to it; `bridge` decks cross it;
+- an element's era (Downtown): an eighth field in its row, `"2100"` or `"2026"`, and no field where it stands in
+  both. Every mesh holds one era (a pipeline keeps them apart by material); a tree may carry `era` too. The model
+  may be packed without normals (`pack_glb.pack(..., normals=False)`): the walk computes them, flat, from each
+  face's own vertices;
 - `yards` (Ghent): one row per house front, `[front wall, door along, yard depth, lot from, lot to, form, first
   floor, floors, built, converted, gpin, two-tone]`. The walk's yard grammar (`public/sparrow/yards.js`) grows each one's
   porch, steps, walk, beds, edge and tree from it, with weights from `tools/ghent/yard-photos.md`.
@@ -46,6 +50,10 @@ each site is a bundle: a page, a `site.json`, and the modules that render its ow
   People route along it (`/sparrow/walkmask.js`: A* in a window round the trip, pulled straight) and each shop door
   gets a front walk to it; without one they walk straight. Ghent's is the sidewalks and corner crossings, from the
   parcels (`tools/ghent/build.py` `walk_mask`);
+- `eras` (optional): `{ key, start, trees, detail, list: [{ id, label, note }] }`. The walk shows `start`'s
+  elements and hides the others; `key` (and the page's `#era` button, if it has one) swaps to the next era and
+  logs its `note`. Trees and the frontage detail show only in the eras named by `trees` and `detail`. Each era gets
+  its own collider, so the sparrow lands on what's there;
 - `surface`: panels that may offer themselves in context, most telling first. Each module may export
   `peek(ctx)`: the live context plus `touched` (the element just touched, `reason: "touch"`) or `reason: "near"`
   (checked as you go), returning `{ key, text, open? }` or null. The first to answer leads a small card and the rest

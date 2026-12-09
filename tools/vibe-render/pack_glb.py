@@ -126,7 +126,7 @@ def element_of(name, elements_by_name):
     return {"group": "other", "kind": name or ""}
 
 
-def pack(gltf, bin_chunk, elements_by_name=None, opaque_alpha=OPAQUE_ALPHA):
+def pack(gltf, bin_chunk, elements_by_name=None, opaque_alpha=OPAQUE_ALPHA, normals=True):
     """Return (gltf, bin) with one mesh per material. See the module doc."""
     nodes = gltf.get("nodes", [])
     scene = gltf["scenes"][gltf.get("scene", 0)]
@@ -158,7 +158,10 @@ def pack(gltf, bin_chunk, elements_by_name=None, opaque_alpha=OPAQUE_ALPHA):
         node = nodes[node_index]
         rec = element_of(node.get("name"), elements_by_name)
         e = len(elements)
-        elements.append([intern(rec.get(k)) for k in ("group", "kind", "source", "typology")] + [rec.get("floors"), intern(rec.get("uses")), rec.get("area")])
+        row = [intern(rec.get(k)) for k in ("group", "kind", "source", "typology")] + [rec.get("floors"), intern(rec.get("uses")), rec.get("area")]
+        if rec.get("era"):  # the year it belongs to, where a model holds two (the walk shows one at a time)
+            row.append(intern(rec["era"]))
+        elements.append(row)
         rot = world[:3, :3]
         normal_m = np.linalg.inv(rot).T
         for prim in gltf["meshes"][node["mesh"]]["primitives"]:
@@ -249,11 +252,11 @@ def pack(gltf, bin_chunk, elements_by_name=None, opaque_alpha=OPAQUE_ALPHA):
         nrm = np.concatenate(slot["nrm"])
         idx = np.concatenate(slot["idx"])
         idx = idx.astype(np.uint16) if slot["nverts"] <= 65535 else idx
+        attributes = {"POSITION": add_accessor(pos, 5126, "VEC3", 34962, minmax=True)}
+        if normals:  # without them (normals=False), a viewer works them out; every face has its own vertices
+            attributes["NORMAL"] = add_accessor(nrm, 5126, "VEC3", 34962)
         prim = {
-            "attributes": {
-                "POSITION": add_accessor(pos, 5126, "VEC3", 34962, minmax=True),
-                "NORMAL": add_accessor(nrm, 5126, "VEC3", 34962),
-            },
+            "attributes": attributes,
             "indices": add_accessor(idx, 5123 if idx.dtype == np.uint16 else 5125, "SCALAR", 34963),
             "mode": 4,
         }
@@ -411,7 +414,8 @@ def add_trees(gltf, bin_chunk, trees, colors=None):
         return strings.index(s)
     base = len(table["elements"])
     for t in trees:
-        table["elements"].append([intern("trees"), intern(t["form"]), intern(t["id"]), intern(t.get("typology")), t.get("floors"), -1, None])
+        table["elements"].append([intern("trees"), intern(t["form"]), intern(t["id"]), intern(t.get("typology")), t.get("floors"), -1, None]
+                                 + ([intern(t["era"])] if t.get("era") else []))
 
     def add_accessor(arr, ctype, atype, target=None, minmax=False):
         blob.extend(b"\0" * (-len(blob) % 4))
