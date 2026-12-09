@@ -11,6 +11,9 @@ reads (tools/ghent/survey.py has their addresses and the reading of each field):
   Water              OpenData/Environmental/FeatureServer/0                    (HYDRO_ID)
   Civic leagues      OpenData/Neighborhoods_Group_OpenData/MapServer/0         (LEAGUE only)
   Parks              OpenStreetMap (ODbL), leisure=park, through an Overpass mirror
+  Assessor           data.norfolk.gov m5ya-5grb (the Real Estate Assessor's parcels): per GPIN, the finished living
+                     area and commercial building area (square feet, written here in m²), the year the building went
+                     up and its property use. Summed over a GPIN's records (a condominium's units share one).
 
 Geometry is requested in latitude/longitude and written in metres from the box's centre, +x east, +y north
 (equirectangular; the box is 5 km across, so the error is a few centimetres).
@@ -38,6 +41,30 @@ SQUARES = os.path.join(ROOT, "data/downtown/squares.json")
 OUT = os.path.join(ROOT, "data/downtown/survey.json")
 WATER = "https://gisshare.norfolk.gov/pubserver/rest/services/OpenData/Environmental/FeatureServer/0"
 OVERPASS = "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
+ASSESSOR = "https://data.norfolk.gov/resource/m5ya-5grb.json"
+SQFT = 0.09290304
+
+
+def assessor(gpins):
+    """{gpin: [living m², commercial m², year built, property use]} for the box's parcels, from the assessor's records."""
+    out, offset = {}, 0
+    while True:
+        page = G.cached_json(ASSESSOR, {"$select": "gpin,property_use,residential_finished_living,commercial_building_area,"
+                                        "improvement_year_built", "$order": ":id", "$limit": 50000, "$offset": offset})
+        for r in page:
+            k = (r.get("gpin") or "").strip()
+            if k not in gpins:
+                continue
+            o = out.setdefault(k, [0.0, 0.0, None, None])
+            o[0] += float(r.get("residential_finished_living") or 0) * SQFT
+            o[1] += float(r.get("commercial_building_area") or 0) * SQFT
+            y = int(float(r["improvement_year_built"])) if r.get("improvement_year_built") else None
+            if y and 1700 < y < 2030:
+                o[2] = min(o[2], y) if o[2] else y
+            o[3] = o[3] or r.get("property_use")
+        if len(page) < 50000:
+            return {k: [round(v[0], 1), round(v[1], 1), v[2], v[3]] for k, v in out.items()}
+        offset += len(page)
 
 
 def arcgis(layer, box, out_fields):
@@ -164,14 +191,17 @@ def main():
         g = g.buffer(0).intersection(frame)
         if g.area > 400:
             parks.append({"name": e.get("tags", {}).get("name"), "rings": poly_rings(g, 0.5, 400)})
+    assess = assessor({p["gpin"] for p in parcels})
     out = {"version": 1, "box": box, "centre": [lon0, lat0], "k": [kx, ky],
            "sources": {"parcels": G.PARCELS, "buildings": G.BUILDINGS, "streets": G.STREETS, "water": WATER,
-                       "leagues": G.LEAGUES, "parks": "OpenStreetMap contributors (ODbL), leisure=park"},
-           "parcels": parcels, "streets": streets, "buildings": buildings, "water": water, "leagues": leagues, "parks": parks}
+                       "leagues": G.LEAGUES, "parks": "OpenStreetMap contributors (ODbL), leisure=park",
+                       "assessor": ASSESSOR},
+           "parcels": parcels, "streets": streets, "buildings": buildings, "water": water, "leagues": leagues, "parks": parks,
+           "assessor": assess}
     with open(OUT, "w") as fh:
         json.dump(out, fh, separators=(",", ":"))
     print(f"parcels {len(parcels)}, streets {len(streets)}, buildings {len(buildings)}, water {len(water)}, "
-          f"leagues {len(leagues)}, parks {len(parks)}; {os.path.getsize(OUT) / 1e6:.1f} MB")
+          f"leagues {len(leagues)}, parks {len(parks)}, assessed parcels {len(assess)}; {os.path.getsize(OUT) / 1e6:.1f} MB")
 
 
 if __name__ == "__main__":

@@ -305,3 +305,4 @@ ul.map-legend .sw.line { border-top: 2px solid var(--c); height: 0; }
 ul.map-legend .sw.line.dash { border-top-style: dashed; }
 ul.map-legend .sw.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); margin: 0 5px; }
 ul.map-legend .sw.label { width: 14px; height: 14px; border-radius: 50%; background: #fbf6ec; border: 1.5px solid var(--c); margin: 0 2px; }
+ul.map-legend .sw.fill { background: var(--c); border-radius: 2px; }

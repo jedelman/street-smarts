@@ -2,17 +2,22 @@
 build.py: Downtown, Unsprawled's model and site files, from the survey (facts) and the massing (choices).
 
 Writes, in the contract every street-smarts site shares (public/sites/README.md):
-  public/sites/downtown-2100/model.glb     the ground (streets, lots, courtyards, lanes, groves, marsh), the water, every
-                                           new building (a perimeter block and its mews, four floors, five on a few
-                                           downtown, over a raised ground floor), the buildings that stay as the City maps them, the
-                                           groves' oaks and pecans, facts for every block, the tour's waypoints, and
-                                           the windows and doors on every new building's street side (the engine's
-                                           frontage detail, drawn near the sparrow)
+  public/sites/downtown-2100/model.glb     in two eras, swapped by R (site.json "eras"; element row index 7):
+                                           both: the ground, the water, and every building that stands in 2100, as
+                                           the City maps it, in the colour of its use today (the assessor's);
+                                           2026 only: the buildings that go (garages and sheds the new homes need,
+                                           and everything on the ground given back), and today's lots there;
+                                           2100 only: the new buildings and added floors (brick), the groves' oaks
+                                           and pecans, marsh, and the windows and doors on every new street side
+                                           (the engine's frontage detail, drawn near the sparrow);
+                                           facts for every block and the tour's waypoints. Packed without normals
+                                           (pack_glb normals=False): the loader computes them, flat, from each
+                                           face's own vertices, which roughly halves the file
   public/sites/downtown-2100/site.json     the bundle
   public/sites/downtown-2100/numbers.json  the massing's counts (tools/downtown/mass.py)
 
-Data inferred where not provided (ours): every new building's form (mass.py's rules); wall colours (Tidewater brick,
-a draw per block); the windows and doors (a bay every BAY metres on the street side, a door every few bays); the
+Data inferred where not provided (ours): who takes which room, every new building and added floor (mass.py's rules);
+the use colours; wall colours (Tidewater brick, a draw per block); the windows and doors (a bay every BAY metres on the street side, a door every few bays); the
 groves' rows, spacing and the trees' sizes; the marsh's colour; the bank's depth.
 
 Run:  tools/vibe-render/.venv/bin/python3 tools/downtown/build.py [--check]
@@ -25,6 +30,7 @@ import os
 import sys
 
 import numpy as np
+from shapely import STRtree
 from shapely.geometry import Point, Polygon, box as sbox
 from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
@@ -53,7 +59,14 @@ G.COLORS.update({
     "dt_brick1": "#8f4c37", "dt_brick2": "#a0603f", "dt_brick3": "#7a3b2c", "dt_buff": "#c2a27a", "dt_cream": "#d9ccb0",
     "dt_mews1": "#b07a5a", "dt_mews2": "#c9a982", "dt_mews3": "#9c6a4e",
 })
-BRICKS = ["dt_brick1", "dt_brick1", "dt_brick2", "dt_brick3", "dt_buff", "dt_cream"]
+# What each building is used for today (mass.py's USES), the same in both years; a lost building's material is its own
+# (`_now`), so it's drawn only in 2026. Ours.
+USE_COLORS = {"house": "#ddd0b3", "flats": "#cfb087", "work": "#93a8b5", "industry": "#8d877a", "civic": "#bba9c8",
+              "shed": "#a39d92", "roof": "#7e786f"}
+for _u, _c in USE_COLORS.items():
+    G.COLORS[f"use_{_u}"] = G.COLORS[f"use_{_u}_now"] = _c
+G.COLORS["dt_lot_now"] = G.COLORS["dt_lot"]
+BRICKS = ["dt_brick1", "dt_brick1", "dt_brick2", "dt_brick3"]  # new building is brick red, so it reads apart from what stands
 MEWS = ["dt_mews1", "dt_mews2", "dt_mews3"]
 BAY = 3.6           # a window bay on a street wall, metres (ours)
 WIN_W, WIN_H, SILL = 1.3, 1.8, 0.85
@@ -130,12 +143,25 @@ def main(check=False):
 
     btrees = []
     dwalls, dopen = [], []
+    B = extra["buildings"]
 
-    def street_side(r, src):
-        """The windows and doors on a city block's street walls (each exterior edge of its ring), floor by floor."""
-        f = r["floors"]
-        shop = r["shop"].buffer(0.6) if not r["shop"].is_empty else None
-        for q in polys(r["ring"]):
+    def foot(g):
+        """A footprint, light: a near-rectangle as its rectangle, anything else simplified a little."""
+        if g.area < 900:
+            rr = g.minimum_rotated_rectangle
+            if rr.area > 0 and g.area / rr.area > 0.75:
+                return rr
+        return g.simplify(0.6)
+
+    def height(j):
+        b = B["rec"][j]
+        return b["h"] or (3.0 if b["type"] in ("garage", "other") else 7.0)
+
+    def street_side(pieces, blk, f, shop, src):
+        """The windows and doors on new building's street walls (an edge whose outside lies off the block), floor by
+        floor; walls that face into the block are left plain."""
+        shop = shop.buffer(0.6) if shop is not None and not shop.is_empty else None
+        for q in pieces:
             q = q.simplify(0.15)
             if q.is_empty or q.area < 2 or q.geom_type != "Polygon":
                 continue
@@ -145,9 +171,11 @@ def main(check=False):
                 if L < 2.6:
                     continue
                 ux, uy = (x2 - x1) / L, (y2 - y1) / L
-                nx, ny = uy, -ux  # right of the ring: the street side
-                mid_in = Point((x1 + x2) / 2 - nx * 1.0, (y1 + y2) / 2 - ny * 1.0)
-                is_shop = shop is not None and shop.contains(mid_in)
+                nx, ny = uy, -ux  # right of the ring: outside
+                mx, my = (x1 + x2) / 2, (y1 + y2) / 2
+                if blk.contains(Point(mx + nx * 1.5, my + ny * 1.5)):
+                    continue
+                is_shop = shop is not None and shop.contains(Point(mx - nx * 1.0, my - ny * 1.0))
                 wi = len(dwalls)
                 dwalls.append({"ax": x1, "ay": y1, "dx": ux, "dy": uy, "nx": nx, "ny": ny, "length": L,
                                "public": True, "on_hole": False, "building": src})
@@ -167,76 +195,128 @@ def main(check=False):
                         else:
                             dopen.append({"wall": wi, "kind": "window", "floor": fl, "along": at, "z": base + SILL, "width": WIN_W, "height": WIN_H})
 
-    bpolys = [(bb, M.P(bb["rings"])) for bb in S["buildings"]]
-    from shapely import STRtree
-    btree = STRtree([q for _, q in bpolys])
+    def new_building(prims, pieces, f, brick):
+        """Pieces of new building, (polygon, 'ring'|'mews', shop m²): a raised ground floor, shops along an arterial,
+        f floors (the mews one fewer), a flat roof."""
+        top = M.PLINTH + f * M.FLOOR_H
+        for q, kind, _ in pieces:
+            ff = f if kind == "ring" else f - 1
+            if ff < 1:
+                continue
+            shop = q.intersection(extra["shop_zone"]) if kind == "ring" else Polygon()
+            homes = q.difference(shop) if not shop.is_empty else q
+            wall = brick if kind == "ring" else MEWS[int(G.h01(q.centroid.x, "mews") * 3) % 3]
+            roof = prims.setdefault("dt_roof" if kind == "ring" else "dt_mews_roof", G.Geo())
+            # One prism a piece where it can be (the model is big): the shops' ground floor apart, in its own colour.
+            if shop.is_empty or shop.area < 1:
+                prism(prims.setdefault(wall, G.Geo()), q, 0.0, top if kind == "ring" else M.PLINTH + ff * M.FLOOR_H, roof)
+                continue
+            prism(prims.setdefault("dt_shop", G.Geo()), shop, 0.0, M.PLINTH + M.FLOOR_H, roof if ff == 1 else None)
+            if not homes.is_empty:
+                prism(prims.setdefault(wall, G.Geo()), homes, 0.0, M.PLINTH + M.FLOOR_H, roof if ff == 1 else None)
+            if ff > 1:
+                prism(prims.setdefault(wall, G.Geo()), q, M.PLINTH + M.FLOOR_H, M.PLINTH + ff * M.FLOOR_H, roof)
+
+    def counted(uses):
+        names = {"house": ("a house", "houses"), "flats": ("a building of flats", "buildings of flats"),
+                 "work": ("a shop or office building", "shop and office buildings"),
+                 "industry": ("an industrial building or warehouse", "industrial buildings and warehouses"),
+                 "civic": ("a church, school or public building", "churches, schools and public buildings"),
+                 "shed": ("a garage or shed", "garages and sheds")}
+        bits = [(names[u][0] if n == 1 else f"{n} {names[u][1]}") for u, n in sorted(uses.items(), key=lambda kv: -kv[1])]
+        return ", ".join(bits[:-1]) + (" and " if len(bits) > 1 else "") + bits[-1] if bits else "no buildings"
+
     for r in out:
         blk = blocks[r["id"]]
         st = r["status"]
         src = f"block:{r['id']}"
         where = f" in {r['league']}" if r["league"] else ""
-        ground = G.Geo()
+        # The buildings that stand: those that stay (both years) and those lost (today only), in their use's colour.
+        stay, lost = {}, {}
+        for j in r["buildings"]:
+            fate, u, g, h = B["fate"][j], B["use"][j], foot(B["poly"][j]), height(j)
+            if fate in ("stays", "raised", "kept"):
+                prism(stay.setdefault(f"use_{u}", G.Geo()), g, 0.0, h, stay.setdefault("use_roof", G.Geo()))
+            else:
+                prism(lost.setdefault(f"use_{u}_now", G.Geo()), g, 0.0, h, lost.setdefault("use_roof_now", G.Geo()))
+        if stay:
+            U.node(f"{src}:stands", {"group": "buildings", "kind": "building", "source": src, "typology": "stands"}, stay)
+        if lost:
+            U.node(f"{src}:lost", {"group": "buildings", "kind": "building", "source": src, "typology": "lost", "era": "2026"}, lost)
+        today = f"Today: {counted(r['uses_today'])}; about {round(r['today'], -1):,.0f} people live on its ground (the model's squares, shared by area)."
         if st == "city":
-            prims = {}
-            flat(ground, blk, G.Y["lot"])
-            green = G.Geo(); flat(green, r["green"], G.Y["lot"] + 0.03)
-            U.node(f"{src}:ground", {"group": "ground", "kind": "courtyard", "source": src}, {"dt_lane": ground, "dt_green": green})
-            f = r["floors"]
-            top = M.PLINTH + f * M.FLOOR_H
+            ground = G.Geo(); flat(ground, blk, G.Y["lot"])
+            prims, f = {}, r["floors_new"]
             brick = BRICKS[int(G.h01(r["id"], "brick") * len(BRICKS)) % len(BRICKS)]
-            walls_b, walls_p, walls_s, roof = G.Geo(), G.Geo(), G.Geo(), G.Geo()
-            ring, shop = r["ring"], r["shop"]
-            homes = ring.difference(shop) if not shop.is_empty else ring
-            prism(walls_p, ring, 0.0, M.PLINTH)
-            prism(walls_s, shop, M.PLINTH, M.PLINTH + M.FLOOR_H)
-            prism(walls_b, homes, M.PLINTH, M.PLINTH + M.FLOOR_H)
-            prism(walls_b, ring, M.PLINTH + M.FLOOR_H, top, roof)
-            prims = {"dt_plinth": walls_p, "dt_shop": walls_s, brick: walls_b, "dt_roof": roof}
-            if not r["mews"].is_empty and f > 1:
-                mw, mr = G.Geo(), G.Geo()
-                prism(mw, r["mews"], 0.0, M.PLINTH, None)
-                prism(mw, r["mews"], M.PLINTH, M.PLINTH + (f - 1) * M.FLOOR_H, mr)
-                prims[MEWS[int(G.h01(r["id"], "mews") * 3) % 3]] = mw
-                prims["dt_mews_roof"] = mr
-            uses = ("p" if r["shop_area"] > 1 else "l") + "l" * (f - 1)
-            U.node(src, {"group": "buildings", "kind": "building", "source": src, "typology": "perimeter block",
-                         "floors": f, "uses": uses, "area": round(r["gfa"])}, prims)
-            lines = [f"About {round(r['people'], -1):,.0f} people live on this block in the Unsprawled model; about "
-                     f"{round(r['today'], -1):,.0f} live on its ground today (the model's squares, shared by area).",
-                     f"{f} floors over a ground floor raised 1 m, round a courtyard" +
-                     (", with a second, lower ring of mews houses on a lane inside it." if not r["mews"].is_empty else "."),
-                     f"Floor area {round(r['gfa']):,} m² on a lot of {round(r['area']):,} m² (FAR {r['gfa'] / r['area']:.1f})."]
-            if r["shop_area"] > 1:
-                lines.append("Along the arterial its ground floor is shops and work, not homes.")
+            if r["rebuilt"]:
+                rb = r["rb"]
+                U.node(f"{src}:ground:2026", {"group": "ground", "kind": "lot", "source": src, "era": "2026"}, {"dt_lot_now": ground})
+                g2, green = G.Geo(), G.Geo()
+                flat(g2, blk, G.Y["lot"]); flat(green, rb["green"], G.Y["lot"] + 0.03)
+                U.node(f"{src}:ground", {"group": "ground", "kind": "courtyard", "source": src, "era": "2100"}, {"dt_lane": g2, "dt_green": green})
+                new_building(prims, [(q, "ring", 0) for q in polys(rb["ring"])] + [(q, "mews", 0) for q in polys(rb["mews"])], f, brick)
+                street_side(polys(rb["ring"]), blk, f, rb["shop"], src)
+            else:
+                U.node(f"{src}:ground", {"group": "ground", "kind": "lot", "source": src}, {"dt_lot": ground})
+                if r["new"]:
+                    new_building(prims, r["new"], f, brick)
+                    street_side([q for q, k, _ in r["new"] if k == "ring"], blk, f,
+                                unary_union([q.intersection(extra["shop_zone"]) for q, k, _ in r["new"] if k == "ring"]), src)
+                for j in r["buildings"]:
+                    k = int(B["raise"][j])
+                    if k:
+                        h = height(j)
+                        prism(prims.setdefault(brick, G.Geo()), foot(B["poly"][j]), h, h + k * M.FLOOR_H, prims.setdefault("dt_roof", G.Geo()))
+            if prims:
+                uses = ("p" if any(s > 1 for _, _, s in r["new"]) else "l") + "l" * max(0, f - 1) if f else None
+                U.node(src, {"group": "buildings", "kind": "building", "source": src, "era": "2100", "floors": r["floors"],
+                             "typology": "perimeter block" if r["rebuilt"] else "adaptive reuse", "uses": uses,
+                             "area": round(r["new_gfa"] + r["roof_gfa"])}, prims)
+            u = r["used"]
+            lines = [today, f"Here, about {round(r['people'], -1):,.0f} live on it."]
+            if r["rebuilt"]:
+                lines.append(f"Its buildings can't hold enough, even with every floor added, so it's rebuilt as a ring of homes round "
+                             f"a courtyard, {f} floors over a ground floor raised 1 m (its towers and public buildings stay).")
+            else:
+                lines.append("Every building on it stays" + (f", but for {r['cleared']} garages or sheds whose ground the new homes need" if r["cleared"] else "")
+                             + ", in the colour of its use today.")
+                if u["rooms"] > 0.5:
+                    lines.append(f"Their rooms hold about {round(u['rooms'], -1):,.0f} of its people, at 40 m² of rooms each: big houses divided "
+                                 "into flats, offices and shops above the ground floor turned into homes.")
+                n_new = sum(u[t] for t in M.NEW) + u.get("fifth", 0)
+                if n_new > 0.5:
+                    on = []
+                    if any(k == "ring" for _, k, _ in r["new"]):
+                        on.append("on its open lots along the street")
+                    if any(k == "mews" for _, k, _ in r["new"]):
+                        on.append("at the backs of its lots, on a lane")
+                    lines.append(f"New building, in brick, {' and '.join(on)}: {f} floors over a ground floor raised 1 m, for about "
+                                 f"{round(n_new, -1):,.0f} people.")
+                n_roof = sum(u[t] for t in M.ROOF)
+                if r["raised"]:
+                    lines.append(f"{r['raised']} of its buildings gain a floor or more, the largest roofs first, up to four floors: about "
+                                 f"{round(n_roof, -1):,.0f} people.")
+                if r["origin"] == "grove":
+                    lines.append("The model gives this block back to grove. Its buildings hold more than most, so it stays city, and an emptier "
+                                 "block goes back instead: least change both ways.")
             if r["got"] > 0.5:
-                lines.append(f"About {round(r['got'], -1):,.0f} of its people came from blocks that would otherwise have gone over four floors.")
-            if r.get("fifth", 0) > 0.5:
-                lines.append(f"Its fifth floor holds about {round(r['fifth'], -1):,.0f} people four floors couldn't fit "
-                             "anywhere in the box (Jason: \"Five floors is okay, especially downtown!\").")
+                lines.append(f"About {round(r['got'], -1):,.0f} of its people come from other blocks, most within a ten-minute walk.")
             if r["sent"] > 0.5:
-                lines.append(f"About {round(r['sent'], -1):,.0f} people the model put here live on other blocks: four floors couldn't hold them.")
-            if not r["towers"].is_empty:
-                lines.append("Its tall buildings stay as they stand, and the new building goes round them.")
-            facts[src] = {"name": f"a block{where}", "arrival": f"A {f}-floor block{where}.", "answer": lines}
-            street_side(r, src)
-            towers = [q for j in btree.query(blk) for bb, q in [bpolys[j]] if (bb["h"] or 0) > M.TALL_M and blk.contains(q.representative_point())]
-            if towers:
-                kw, kr = G.Geo(), G.Geo()
-                for q, bb in ((q, bb) for j in btree.query(blk) for bb, q in [bpolys[j]] if (bb["h"] or 0) > M.TALL_M and blk.contains(q.representative_point())):
-                    prism(kw, q, 0.0, bb["h"], kr)
-                U.node(f"{src}:towers", {"group": "kept", "kind": "building", "source": f"{src}:towers", "typology": "stays"},
-                       {"dt_kept_wall": kw, "dt_kept_roof": kr})
-                facts[f"{src}:towers"] = {"name": "a tower that stays", "answer": ["A building over 15 m, as the City maps it "
-                                          "(its footprint and recorded height). The Unsprawled city keeps its towers and adds none."]}
+                lines.append(f"About {round(r['sent'], -1):,.0f} people the model put here live on other blocks.")
+            facts[src] = {"name": f"a block{where}", "arrival": f"A block{where}, up to {r['floors']} floors.", "answer": lines}
         elif st in ("grove", "marsh"):
+            g26 = G.Geo(); flat(g26, blk, G.Y["lot"])
+            U.node(f"{src}:ground:2026", {"group": "ground", "kind": "lot", "source": src, "era": "2026"}, {"dt_lot_now": g26})
+            ground = G.Geo()
             flat(ground, blk, G.Y["lot"] - (0.25 if st == "marsh" else 0))
-            U.node(f"{src}:ground", {"group": "ground", "kind": st, "source": src}, {"dt_grove" if st == "grove" else "dt_marsh": ground})
+            U.node(f"{src}:ground", {"group": "ground", "kind": st, "source": src, "era": "2100"},
+                   {"dt_grove" if st == "grove" else "dt_marsh": ground})
             if st == "grove":
-                facts[src] = {"name": "a grove", "arrival": "Into the groves.", "answer": [
-                    "Given back: the Unsprawled model returns this ground when its people move closer in. Oak and pecan, "
-                    "planted in rows (Jason: \"Dryland should be oak and pecan agroforestry\"); the rows, 13 m apart with a tree "
-                    "every 11 m, are ours.", f"About {round(r['today'], -1):,.0f} people live on this ground today."]}
-                # Rows 12 m apart, a tree every 10 m along them, a little jitter (ours).
+                why = ("Of the blocks the model gives back, this is one whose buildings hold the least floor space for its ground, "
+                       "so it goes back first.") if r["origin"] == "grove" else ""
+                facts[src] = {"name": "a grove", "arrival": "Into the groves.", "answer": [x for x in [
+                    "Given back to grove: oak and pecan, planted in rows (Jason: \"Dryland should be oak and pecan agroforestry\"); "
+                    "the rows, 13 m apart with a tree every 11 m, are ours.", why, today] if x]}
                 minx, miny, maxx, maxy = blk.bounds
                 inner = blk.buffer(-3)
                 for yy in np.arange(miny + 6, maxy, 13.0):
@@ -245,39 +325,28 @@ def main(check=False):
                         if not inner.contains(Point(xx + jx, yy + jy)):
                             continue
                         form = "pecan" if G.h01(xx, yy, "sp") < 0.4 else "oak"
-                        u = G.h01(xx, yy, "h")
-                        h = (15 + 6 * u) if form == "pecan" else (13 + 6 * u)
+                        uu = G.h01(xx, yy, "h")
+                        h = (15 + 6 * uu) if form == "pecan" else (13 + 6 * uu)
                         cr = 5.0 + 1.5 * G.h01(xx, yy, "r")
                         btrees.append({"x": round(xx + jx, 2), "y": round(yy + jy, 2), "form": form, "id": f"tree:{len(btrees)}",
-                                       "height_m": round(h, 1), "crown_radius_m": round(cr, 2),
+                                       "height_m": round(h, 1), "crown_radius_m": round(cr, 2), "era": "2100",
                                        "typology": "a pecan" if form == "pecan" else "an oak", "floors": None})
             else:
                 facts[src] = {"name": "marsh", "arrival": "Onto the marsh.", "answer": [
-                    "Given back, and below the model's 2100 line (2.10 m above the datum): the tide's ground, left to the "
-                    "marsh.", f"About {round(r['today'], -1):,.0f} people live on this ground today."]}
+                    "Given back, and below the model's 2100 line (2.10 m above the datum): the tide's ground, left to the marsh.", today]}
         else:
             park = r.get("why") == "a park"
-            flat(ground, blk, G.Y["lot"])
+            ground = G.Geo(); flat(ground, blk, G.Y["lot"])
             U.node(f"{src}:ground", {"group": "ground", "kind": "park" if park else "lot", "source": src},
-                   {"dt_park" if park else "dt_kept": ground})
-            kw, kr = G.Geo(), G.Geo()
-            n = 0
-            for j in btree.query(blk):
-                bb, q = bpolys[j]
-                if blk.contains(q.representative_point()):
-                    h = bb["h"] or (3.0 if bb["type"] == "garage" else 7.0)
-                    prism(kw, q, 0.0, h, kr)
-                    n += 1
-            if n:
-                U.node(f"{src}:kept", {"group": "kept", "kind": "building", "source": src, "typology": "stays"},
-                       {"dt_kept_wall": kw, "dt_kept_roof": kr})
+                   {"dt_park" if park else "dt_lot": ground})
             why = r.get("why")
             facts[src] = {"name": "a park" if park else f"a block that stays{where}", "answer": [
                 ("A park, as OpenStreetMap maps it; the people the model put here live on the blocks round it." if park else
                  f"Left as it stands{': ' + why if why else ''}. Its buildings are the City's footprints at their recorded heights "
-                 "(7 m where none is recorded).")]}
+                 "(7 m where none is recorded), in the colour of their use today."), today]}
 
-    gltf, binc = U.packed()
+    U.gltf["buffers"][0]["byteLength"] = len(U.blob)
+    gltf, binc = pack_glb.pack(U.gltf, bytes(U.blob), U.records, normals=False)  # the walk works normals out
     gltf, binc = pack_glb.add_trees(gltf, binc, btrees, colors=TREE_COLORS)
     gltf, binc = pack_glb.add_detail(gltf, binc, {"walls": dwalls, "openings": dopen, "shops": []})
     table = gltf["nodes"][0]["extras"]["streetSmarts"]
@@ -334,7 +403,7 @@ def main(check=False):
         return max(rows, key=lambda r: r["people"]) if rows else None
     stops = []
     picks = [("hague", "By the Hague", busiest(r for r in city if not hague.is_empty and blocks[r["id"]].distance(hague) < 120)),
-             ("ghent", "Ghent", busiest(r for r in city if r["league"] == "Ghent Neighborhood League" and not r["mews"].is_empty)),
+             ("ghent", "Ghent", busiest(r for r in city if r["league"] == "Ghent Neighborhood League")),
              ("stpauls", "St. Paul's", busiest(r for r in city if r["league"] in ("Tidewater Gardens", "Young Terrace", "Calvert Square"))),
              ("downtown", "Downtown", busiest(r for r in city if r["league"] == "Downtown Norfolk Civic League")),
              ("grove", "The groves", max((r for r in out if r["status"] == "grove"), key=lambda r: blocks[r["id"]].area, default=None))]
@@ -357,6 +426,9 @@ def main(check=False):
         "place": "downtown Norfolk, Ghent and the blocks round them, as the Unsprawled model builds them, four floors, five on a few blocks downtown",
         "pipeline": "massing", "model": "model.glb", "numbers": "numbers.json",
         "renderers": {}, "live": [], "surface": [], "views": False,
+        "eras": {"key": "KeyR", "start": "2100", "trees": "2100", "detail": "2100", "list": [
+            {"id": "2100", "label": "2100", "note": "2100: the buildings that stand, in the colour of their use today, and what's added to them, in brick. R for today."},
+            {"id": "2026", "label": "Today", "note": "Today, as the City maps it: every building in the colour of its use. R for 2100."}]},
         "tours": [{"id": "downtown", "title": "Show me around", "note": "The Hague, Ghent, St. Paul's, downtown and the groves.",
                    "stops": stops, "max": len(stops)}],
         "spawn": {"waypoint": stops[0]["waypoint"]} if stops else None,
