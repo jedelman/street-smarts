@@ -11,7 +11,10 @@
 //                                                         an archived build's showcase: its tour's six stops
 //
 // The criteria (one shot each, never two of the same lot):
-//   walking   the longest single line of walking street (the first change to the baseline), looked along
+//   walking   the longest single line of walking street (the first change to the baseline, or the car-free change
+//             where the build has one), looked along
+//   bus       the car-free change's longest single line of bus street, looked along
+//   newhomes  the car-free change's lot with the most new homes, looked across its largest courtyard
 //   courtyard the courtyard passage with the most shops opening onto it (ties: the shortest, so its shops are near
 //             enough its heart to show in one frame), looked into
 //   porches   the block face with the most porches (at least six house fronts), from the yard grammar (yards.js)
@@ -75,6 +78,8 @@ function chooseShots() {
   // Is the camera's boom clear? No tree trunk and no building within it (behind the sparrow, toward the camera).
   const trunks = S.trees.map((t) => [t[0], -t[1]]);
   const footprints = S.buildings.filter((b) => b.poly.length >= 3).map((b) => b.poly.map(([x, y]) => [x, -y]));
+  const CF = JSON.parse(readFileSync(`${SITE}changes.json`)).carfree ? JSON.parse(readFileSync(`${ROOT}data/ghent/carfree.json`)) : null;
+  if (CF) for (const l of CF.lots) for (const poly of l.buildings) footprints.push(poly.map(([x, y]) => [x, -y]));
   const inside = (ring, x, z) => { let c = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [xi, zi] = ring[i], [xj, zj] = ring[j]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c; } return c; };
   const clear = (stand, look) => {
     const dx = look[0] - stand[0], dz = look[2] - stand[1], d = Math.hypot(dx, dz), hx = dx / d, hz = dz / d;
@@ -147,8 +152,9 @@ function chooseShots() {
     const name = best.piece.name;
     shots.push({ id: "walking", title: `A walking street: ${name}`,
       caption: `${Math.round(best.len)} m of ${name} without cars: a 20 ft paved path kept clear for fire engines, a soft surface and a row of new trees along each curb.`,
-      why: [`Chosen as the longest single stretch of walking street in the first change to the baseline: ${Math.round(best.len)} m of ${name}, with ${best.piece.trees} new trees.`,
-        `The rule (ours, from the City's street data): a residential street with about one driveway per 100 m or fewer goes car-free, keeping a paved path 20 ft (6.1 m) wide down the middle clear for fire engines, deliveries and those driveways (Jason's choice: the fire code's width for an access road). The City's own trees and streetlights stand where its data puts them, some in that path.`,
+      why: [`Chosen as the longest single stretch of walking street in the ${CF ? "car-free change" : "first change"} to the baseline: ${Math.round(best.len)} m of ${name}, with ${best.piece.trees} new trees.`,
+        CF ? `The rule (Upcycle the Suburbs' model): every street but interstates, private roads and median crossovers goes car-free. One a bus runs along keeps the bus's lanes; every other street, like this one, keeps a paved path 20 ft (6.1 m) wide down the middle clear for fire engines, deliveries and moving day (Jason's choice: the fire code's width for an access road). The City's own trees and streetlights stand where its data puts them, some in that path.`
+          : `The rule (ours, from the City's street data): a residential street with about one driveway per 100 m or fewer goes car-free, keeping a paved path 20 ft (6.1 m) wide down the middle clear for fire engines, deliveries and those driveways (Jason's choice: the fire code's width for an access road). The City's own trees and streetlights stand where its data puts them, some in that path.`,
         `Remaking this stretch would cost about ${spanText(sum(streetCost(best.piece, PRICES)))} at the prices in Money, which says what they leave out.`],
       look_for: "The paved path down the middle, clear for fire engines; the trees in their beds along the curbs.", source: best.src,
       stand: r2(stand), look: r2(look), pitch: 30, zoom: 2.2 });
@@ -183,6 +189,71 @@ function chooseShots() {
         `About ${Math.round(land(c)).toLocaleString("en-US")} m² from ${Object.keys(c.lots).length} lots, ${spanText(r.parts.land)} at the City's FY26 assessment (not a price); about ${spanText(sum(r.parts))} with its paving, bed and tree.`],
       look_for: "The new doors and lit windows on the backs of the buildings, the Belgian block underfoot, the tree at the courtyard's heart.", source: `courtyard:${k}`,
       stand: r2(stand), look: r2([cx, 2.4, -cy]), pitch: 12, zoom: 1.5 });
+  }
+
+  // the car-free change: a bus street, and the lot with the most new homes
+  if (CF) {
+    const lineLen = (line) => line.slice(1).reduce((a, q, j) => a + Math.hypot(q[0] - line[j][0], q[1] - line[j][1]), 0);
+    const toLine = (pt, line) => Math.min(...line.slice(1).map((q, j) => {
+      const a = line[j], dx = q[0] - a[0], dy = q[1] - a[1], L2 = dx * dx + dy * dy || 1;
+      const t = Math.max(0, Math.min(1, ((pt[0] - a[0]) * dx + (pt[1] - a[1]) * dy) / L2));
+      return Math.hypot(a[0] + dx * t - pt[0], a[1] + dy * t - pt[1]);
+    }));
+    let best = null;
+    for (const [src, piece] of Object.entries(CH.streets.pieces)) {
+      if (piece.treatment !== "bus") continue;
+      const i = +src.split(":").pop(), line = S.streets[i].line, len = lineLen(line);
+      if (!best || len > best.len) best = { src, piece, i, line, len };
+    }
+    const lanes = CF.streets[String(best.i)].bus_lanes, half = (lanes * CF.params.bus_lane_m) / 2;
+    const mid = pointAt(best.line, best.len / 2).p;
+    const routes = Object.entries(CF.routes).filter(([, ls]) => ls.some((l) => toLine(mid, l) < 12)).map(([r]) => r)
+      .sort((a, b) => +a - +b);
+    const stops = CF.stops.filter((st) => toLine([st.x, st.y], best.line) < 30);
+    const today = stops.reduce((a, st) => a + st.today_an_hour, 0), after = stops.reduce((a, st) => a + st.car_free_an_hour, 0);
+    // Stand on the walked surface beside the bus's lanes, 16 m in from one end, and look along the line 50 m on.
+    const s0 = pointAt(best.line, 16), s1 = pointAt(best.line, Math.min(best.len - 2, 66)), off = half + 1.6;
+    const stand = [s0.p[0] - s0.u[1] * off, -(s0.p[1] + s0.u[0] * off)], look = [s1.p[0], 2.4, -s1.p[1]];
+    const name = best.piece.name, rl = routes.length === 1 ? `route ${routes[0]}` : `routes ${routes.slice(0, -1).join(", ")} and ${routes.at(-1)}`;
+    shots.push({ id: "bus", title: `A bus street: ${name}`,
+      caption: `${Math.round(best.len)} m of ${name} without cars: the bus's ${lanes === 1 ? "lane" : "two lanes"} down the middle${best.piece.trees ? `, and ${best.piece.trees} new trees along the curbs` : ""}, walked either side.`,
+      why: [`Chosen as the longest single stretch of bus street in the car-free change to the baseline: ${Math.round(best.len)} m of ${name}${routes.length ? `, where HRT's ${rl} run${routes.length === 1 ? "s" : ""}` : ""}.`,
+        `The rule (Upcycle the Suburbs' model): a street a bus runs along (60% of its length within 6 m of a route's line) keeps 12 ft lanes for the bus, two on a two-way street and one on a one-way street or a divided road's carriageway; the rest of it is walked. The model runs routes 2, 4, 11, 23 and 44 every 10 minutes and the other routes as today.`,
+        ...(stops.length ? [`At midday on a weekday, the ${stops.length} stop${stops.length === 1 ? "" : "s"} along it see${stops.length === 1 ? "s" : ""} about ${Math.round(today)} buses an hour today (HRT's timetable, both directions) and ${Math.round(after)} car-free.`] : []),
+        `Remaking this stretch would cost about ${spanText(sum(streetCost(best.piece, PRICES)))} at the prices in Money, which says what they leave out; the buses aren't in it.`],
+      look_for: "The bus's lanes down the middle, the walkers beside them, the shelters at the stops.", source: best.src,
+      stand: r2(stand), look: r2(look), pitch: 30, zoom: 2.2 });
+  }
+  if (CF) {
+    const lot = CF.lots.reduce((a, l) => (l.homes > a.homes ? l : a)), k = CF.lots.indexOf(lot);
+    const area = (r) => Math.abs(r.reduce((a, [x, y], j) => { const [x2, y2] = r[(j + 1) % r.length]; return a + x * y2 - x2 * y; }, 0)) / 2;
+    const inRing = (r, x, y) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c; } return c; };
+    const inCourt = (c, x, y) => inRing(c[0], x, y) && !c.slice(1).some((h) => inRing(h, x, y));
+    const court = lot.courts.reduce((a, c) => (area(c[0]) > area(a[0]) ? c : a));
+    const tree = lot.trees.find(([x, y]) => inCourt(court, x, y));
+    const heart = tree || court[0].reduce((a, [x, y]) => [a[0] + x / court[0].length, a[1] + y / court[0].length], [0, 0]);
+    const look = [heart[0], 4, -heart[1]];
+    // Stand in the courtyard about 9 m from its heart, where the camera behind has a clear view of the walls round it.
+    let stand = null;
+    for (const r of [9, 7, 11, 5]) {
+      for (let d = 0; d < 16 && !stand; d++) {
+        const a = (d / 16) * 2 * Math.PI, x = heart[0] + Math.cos(a) * r, y = heart[1] + Math.sin(a) * r;
+        if (inCourt(court, x, y) && clear([x, -y], look)) stand = [x, -y];
+      }
+      if (stand) break;
+    }
+    stand = stand || [heart[0] + 5, -heart[1]];
+    const gpins = Object.keys(lot.parcels), main = gpins.reduce((a, g) => (lot.parcels[g] > lot.parcels[a] ? g : a));
+    gpins.forEach((g) => used.add(g));
+    const homes = Math.round(lot.homes), acres = lot.lot_m2 / 4046.86;
+    const courts = lot.courts.filter((c) => area(c[0]) - c.slice(1).reduce((t, h) => t + area(h), 0) >= 60).length; // carfree.py's TREE_ROOM
+    shots.push({ id: "newhomes", title: `Five floors round a courtyard, on the paved lot at ${nice(parcel[main].address)}`,
+      caption: `About ${homes} homes, five floors high round ${courts <= 1 ? "a courtyard" : `${courts} courtyards`} held in common, on ${acres.toFixed(1)} acres that are paved today.`,
+      why: [`Chosen as the lot the car-free change builds the most homes on: about ${homes} homes for about ${Math.round(lot.people)} people, on ${Math.round(lot.lot_m2).toLocaleString("en-US")} m² of paved lot across ${gpins.length} parcel${gpins.length === 1 ? "" : "s"}.`,
+        `The rule (Upcycle the Suburbs' infill model): a paved lot of a tenth of an acre or more, above the 2100 line, becomes a building five floors high on half the lot, round a courtyard held in common, at 40 m² of usable floor a person and 2.5 people a home. Drawing it round courtyards, each opened to the nearest street by a gate 4 m wide, with a tree at its heart, is ours.`,
+        "In the Upcycle model a land trust builds it and its rents pay for it; Money doesn't price it."],
+      look_for: "The walls rising five floors on every side, the gate to the street, the tree at the courtyard's heart.", source: `carfree:lot:${k}`,
+      stand: r2(stand), look: r2(look), pitch: 45, zoom: 1.8 });
   }
 
   // porches
@@ -369,7 +440,7 @@ const tour = args.includes("--tour");
 const outDir = opt("--out") || SITE;
 // Each shot says whose it is: this build's own changes (the streets and the courtyards), or a place the baseline's
 // gallery already showed, shown again here because it still stands as it was.
-const OWN = new Set(["walking", "courtyard"]);
+const OWN = new Set(["walking", "courtyard", "bus", "newhomes"]);
 const shots = (tour ? tourShots() : chooseShots()).map((s) => ({ ...s, image: `showcase/${s.id}.jpg`,
   ...(tour ? {} : { build: OWN.has(s.id) ? "This build" : "As in the baseline" }) }));
 const own = shots.filter((s) => s.build === "This build").length;

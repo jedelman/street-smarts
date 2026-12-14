@@ -11,18 +11,18 @@
  "places": [
   {
    "id": "street",
-   "title": "A walking street: Fairfax Avenue",
-   "why": "Chosen as the stretch of walking street with the most buildings along it: walls of 13 buildings within the 64 m square round the middle of this line of Fairfax Avenue.",
-   "source": "street:FAIRFAX AVENUE:17",
+   "title": "A walking street: Redgate Avenue",
+   "why": "Chosen as the stretch of walking street with the most buildings along it: walls of 15 buildings within the 64 m square round the middle of this line of Redgate Avenue.",
+   "source": "street:REDGATE AVENUE:199",
    "shot": {
     "stand": [
-     448.01,
-     606.37
+     139.02,
+     11.47
     ],
     "look": [
-     418.01,
+     108.95,
      2.4,
-     590.37
+     -4.38
     ],
     "pitch": 30,
     "zoom": 2.2
@@ -33,32 +33,32 @@
    "orbit": "87deg 55deg auto",
    "before": {
     "file": "closeup/street-before.glb",
-    "bytes": 106452,
+    "bytes": 113176,
     "measures": {
-     "asphalt_m2": 879,
+     "asphalt_m2": 654,
      "soft_m2": 0,
      "pavers_m2": 0,
      "planting_m2": 0,
      "court_m2": 0,
-     "lawn_m2": 1421,
-     "trees": 7,
+     "lawn_m2": 1486,
+     "trees": 9,
      "shop_fronts": 0,
-     "footprint_m2": 1461
+     "footprint_m2": 1366
     }
    },
    "after": {
     "file": "closeup/street-after.glb",
-    "bytes": 138560,
+    "bytes": 161704,
     "measures": {
-     "asphalt_m2": 9,
-     "soft_m2": 374,
-     "pavers_m2": 442,
-     "planting_m2": 54,
+     "asphalt_m2": 3,
+     "soft_m2": 167,
+     "pavers_m2": 443,
+     "planting_m2": 44,
      "court_m2": 0,
-     "lawn_m2": 1421,
-     "trees": 13,
+     "lawn_m2": 1486,
+     "trees": 16,
      "shop_fronts": 0,
-     "footprint_m2": 1461
+     "footprint_m2": 1366
     }
    }
   },
@@ -69,16 +69,16 @@
    "source": "courtyard:10",
    "shot": {
     "stand": [
-     244.63,
-     338.29
+     246.24,
+     340.82
     ],
     "look": [
      249.98,
      2.4,
      346.74
     ],
-    "pitch": 25,
-    "zoom": 1.6
+    "pitch": 12,
+    "zoom": 1.5
    },
    "box": {
     "size_m": 103
@@ -101,20 +101,20 @@
    },
    "after": {
     "file": "closeup/courtyard-after.glb",
-    "bytes": 288304,
+    "bytes": 346980,
     "measures": {
-     "asphalt_m2": 1393,
-     "soft_m2": 244,
-     "pavers_m2": 529,
-     "planting_m2": 298,
+     "asphalt_m2": 1139,
+     "soft_m2": 708,
+     "pavers_m2": 468,
+     "planting_m2": 148,
      "court_m2": 543,
      "lawn_m2": 2772,
-     "trees": 36,
+     "trees": 44,
      "shop_fronts": 15,
      "footprint_m2": 2965
     }
    }
   }
  ],
- "changes_sha256": "8083af3ee788528606f8d443cbf6be1f74bd92a464f72ea39020dd6be020776f"
+ "changes_sha256": "797803dfb2eaf4139657d288a0802eca47dad308f7e005a434cb5f5cade76cfc"
 }

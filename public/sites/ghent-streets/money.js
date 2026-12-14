@@ -182,11 +182,18 @@ function streetsCards({ changes, prices }, card) {
   // A range stays on one line: no break after its dash, or inside "sq ft".
   const whole = (x) => x.replace(/&ndash;/g, "&ndash;&#8288;").replace(/sq (ft|yd)/g, "sq&nbsp;$1");
   const unit = (p) => whole(`${price(p.low)}${p.high !== p.low ? `&ndash;${price(p.high)}` : ""} a ${p.unit.replace(/ a year$/, "")}${/ a year$/.test(p.unit) ? " a year" : ""}`);
-  const c = card("The streets and courtyards", "The first two changes to the baseline, paid for by the city", [
+  const cf = changes.carfree;
+  // Each kind of remade street this build has, in the words of its rule.
+  const kinds = [["walking", (x) => `${x} km of walking streets`], ["partial", (x) => `${x} km of partial walking streets`],
+    ["oneway", (x) => `${x} km turned one-way, their parking (where they have any) also given to planting`],
+    ["parking", (x) => `${x} km already one-way giving their curb lane to planting`],
+    ["bus", (x) => `${x} km of bus streets, walked but for the bus's lanes`]].filter(([k]) => (st.km[k] || 0) > 0).map(([k, f]) => f(km(k)));
+  const streetsSaid = kinds.length > 1 ? `${kinds.slice(0, -1).join("; ")} and ${kinds[kinds.length - 1]}` : kinds.join("");
+  const c = card("The streets and courtyards", cf ? "The streets made car-free, and the courtyard passages, paid for by the city" : "The first two changes to the baseline, paid for by the city", [
     ["Today", "Repaving and patching these streets as they wear. Not priced here, so the figures below are gross: they don't take off what the city would stop spending on asphalt.",
       `${kmAll.toFixed(1)} km of streets, most of their width for cars and parking.`],
     ["After the change", `<b>${span(sum(T.streets))}</b> to remake the streets, once. <b>${span(sum(T.courts))}</b> for ${plural(changes.courtyards.length, "courtyard passage")}, ${span(T.courts.land)} of it their land at the City's assessment. Then about <b>${span(T.upkeep)} a year</b> to keep up the pavers and planting.`,
-      `${km("walking")} km of walking streets and ${km("partial")} km of partial walking streets; ${km("oneway")} km turned one-way, their parking (where they have any) also given to planting, and ${km("parking")} km already one-way giving their curb lane to planting. ${plural(q.trees + q.court_trees, "new tree")} and about ${acres(q.planting_m2 + q.court_planting_m2)} acres of planting. ${plural(changes.courtyards.length, "courtyard passage")} through the blocks, with ${plural(shops, "second shopfront")} opening onto them (businesses already counted at their street doors).`],
+      `${streetsSaid}. ${plural(q.trees + q.court_trees, "new tree")} and about ${acres(q.planting_m2 + q.court_planting_m2)} acres of planting. ${plural(changes.courtyards.length, "courtyard passage")} through the blocks, with ${plural(shops, "second shopfront")} opening onto them (businesses already counted at their street doors).${cf ? ` Not priced here: the ${plural(cf.buildings, "new courtyard building")} on today's parking (about ${Math.round(cf.homes).toLocaleString("en-US")} homes, built by a land trust and paid for by their rents, in the Upcycle the Suburbs model), the ${plural(cf.stops, "bus shelter")}, the buses themselves, or taking up the parking lots and driveways that go to yard (about ${acres(cf.to_yard_m2)} acres).` : ""}`],
   ]);
   const row = (label, qty, price, total) => `<tr><th scope="row">${label}</th><td>${qty}</td><td>${price}</td><td>${whole(total)}</td></tr>`;
   const sources = (k, p) => `<li><b>${esc(p.what)}:</b> ${esc(p.how)} ${p.sources.map((s) => `&ldquo;${esc(s.quote)}&rdquo; (<a href="${s.url}" target="_blank" rel="noopener">${esc(s.cite)}</a>${s.date ? `, ${esc(s.date)}` : ""})`).join("; ")}.${
