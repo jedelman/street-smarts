@@ -232,13 +232,37 @@ function chooseShots() {
     const court = lot.courts.reduce((a, c) => (area(c[0]) > area(a[0]) ? c : a));
     const tree = lot.trees.find(([x, y]) => inCourt(court, x, y));
     const heart = tree || court[0].reduce((a, [x, y]) => [a[0] + x / court[0].length, a[1] + y / court[0].length], [0, 0]);
-    const look = [heart[0], 7, -heart[1]];
-    // Stand in the yard about 9 m from its heart, where the camera behind has a clear view of the walls round it.
+    // Look at the lot's largest new building from its yard, 15 to 44 m off, toward the yard's heart, where nothing (a
+    // trunk, another building) stands between the camera and the building or just behind the camera.
+    const big = lot.buildings.reduce((a, r) => (area(r) > area(a) ? r : a));
+    const bc = big.reduce((a, [x, y]) => [a[0] + x / big.length, a[1] + y / big.length], [0, 0]);
+    const look = [bc[0], 8, -bc[1]];
+    const others = lot.buildings.filter((r) => r !== big);
+    const open = (x, y) => {
+      for (let t = 0.05; t < 1; t += 0.05) {
+        const px = x + (bc[0] - x) * t, py = y + (bc[1] - y) * t;
+        if (inRing(big, px, py)) return true;
+        if (trunks.some(([tx, tz]) => Math.hypot(tx - px, tz + py) < 2.5) || others.some((r) => inRing(r, px, py))) return false;
+      }
+      return true;
+    };
+    // Face its long side, three quarters on, from far enough back (0.8 of its length, 30 m at least) to see all of it.
+    let len = 0, ax = 0;
+    for (let j = 0; j < big.length; j++) {
+      const [x1, y1] = big[j], [x2, y2] = big[(j + 1) % big.length], L = Math.hypot(x2 - x1, y2 - y1);
+      if (L > len) { len = L; ax = Math.atan2(y2 - y1, x2 - x1); }
+    }
+    const toHeart = Math.atan2(heart[1] - bc[1], heart[0] - bc[0]);
+    const normals = [ax + Math.PI / 2, ax - Math.PI / 2]
+      .sort((p, q) => Math.abs(Math.atan2(Math.sin(p - toHeart), Math.cos(p - toHeart))) - Math.abs(Math.atan2(Math.sin(q - toHeart), Math.cos(q - toHeart))));
     let stand = null;
-    for (const r of [9, 7, 11, 5]) {
-      for (let d = 0; d < 16 && !stand; d++) {
-        const a = (d / 16) * 2 * Math.PI, x = heart[0] + Math.cos(a) * r, y = heart[1] + Math.sin(a) * r;
-        if (inCourt(court, x, y) && clear([x, -y], look)) stand = [x, -y];
+    for (const n of normals) {
+      for (const r of [0.8, 0.65, 1, 0.5, 1.2].map((f) => Math.max(30, f * len))) {
+        for (const da of [0.45, -0.45, 0.25, -0.25, 0.65, -0.65, 0]) {
+          const x = bc[0] + Math.cos(n + da) * r, y = bc[1] + Math.sin(n + da) * r;
+          if (!stand && clear([x, -y], look) && open(x, y)) stand = [x, -y];
+        }
+        if (stand) break;
       }
       if (stand) break;
     }
@@ -254,7 +278,7 @@ function chooseShots() {
         `The rule (Upcycle the Suburbs' infill model): a paved lot of a tenth of an acre or more, above the 2100 line, becomes a building five floors high on half the lot, round a courtyard held in common, at 40 m² of usable floor a person and 2.5 people a home. How the buildings stand on the lot is ours: square to the street, a courtyard block where a clean rectangle of the lot is wide enough and a bar along the street where it isn't, 12 m apart, with a tree at the heart of the yard.`,
         "In the Upcycle model a land trust builds it and its rents pay for it; Money doesn't price it."],
       look_for: "The walls rising five floors, square to the street; the yard between them, held in common; the tree at its heart.", source: `carfree:lot:${k}`,
-      stand: r2(stand), look: r2(look), pitch: -60, zoom: 2.8 });
+      stand: r2(stand), look: r2(look), pitch: -55, zoom: 2.2 });
   }
 
   // porches

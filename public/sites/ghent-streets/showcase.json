@@ -91,16 +91,16 @@
    "look_for": "The walls rising five floors, square to the street; the yard between them, held in common; the tree at its heart.",
    "source": "carfree:lot:25",
    "stand": [
-    -255.86,
-    271.01
+    -370.24,
+    301.33
    ],
    "look": [
-    -264.86,
-    7,
-    271.01
+    -419.04,
+    8,
+    301.53
    ],
-   "pitch": -60,
-   "zoom": 2.8,
+   "pitch": -55,
+   "zoom": 2.2,
    "image": "showcase/newhomes.jpg",
    "build": "This build"
   },
