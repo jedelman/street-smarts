@@ -232,7 +232,7 @@ function chooseShots() {
     const court = lot.courts.reduce((a, c) => (area(c[0]) > area(a[0]) ? c : a));
     const tree = lot.trees.find(([x, y]) => inCourt(court, x, y));
     const heart = tree || court[0].reduce((a, [x, y]) => [a[0] + x / court[0].length, a[1] + y / court[0].length], [0, 0]);
-    const look = [heart[0], 4, -heart[1]];
+    const look = [heart[0], 7, -heart[1]];
     // Stand in the courtyard about 9 m from its heart, where the camera behind has a clear view of the walls round it.
     let stand = null;
     for (const r of [9, 7, 11, 5]) {
@@ -253,7 +253,7 @@ function chooseShots() {
         `The rule (Upcycle the Suburbs' infill model): a paved lot of a tenth of an acre or more, above the 2100 line, becomes a building five floors high on half the lot, round a courtyard held in common, at 40 m² of usable floor a person and 2.5 people a home. Drawing it round courtyards, each opened to the nearest street by a gate 4 m wide, with a tree at its heart, is ours.`,
         "In the Upcycle model a land trust builds it and its rents pay for it; Money doesn't price it."],
       look_for: "The walls rising five floors on every side, the gate to the street, the tree at the courtyard's heart.", source: `carfree:lot:${k}`,
-      stand: r2(stand), look: r2(look), pitch: 45, zoom: 1.8 });
+      stand: r2(stand), look: r2(look), pitch: -60, zoom: 2.8 });
   }
 
   // porches

@@ -96,11 +96,11 @@
    ],
    "look": [
     -313.43,
-    4,
+    7,
     273.48
    ],
-   "pitch": 45,
-   "zoom": 1.8,
+   "pitch": -60,
+   "zoom": 2.8,
    "image": "showcase/newhomes.jpg",
    "build": "This build"
   },
