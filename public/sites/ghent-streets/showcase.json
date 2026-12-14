@@ -1,28 +1,28 @@
 {
  "version": 1,
  "site": "ghent-streets",
- "intro": "What this build changed, in 2 places, and 6 the baseline's gallery already showed, each chosen by a rule from the build's own data. Tap one to go there.",
+ "intro": "What this build changed, in 4 places, and 6 the baseline's gallery already showed, each chosen by a rule from the build's own data. Tap one to go there.",
  "method": "Chosen by tools/ghent/showcase.mjs: one shot per criterion, never two of the same lot.",
  "shots": [
   {
    "id": "walking",
-   "title": "A walking street: Spotswood Avenue",
-   "caption": "243 m of Spotswood Avenue without cars: a 20 ft paved path kept clear for fire engines, a soft surface and a row of new trees along each curb.",
+   "title": "A walking street: Harrington Avenue",
+   "caption": "265 m of Harrington Avenue without cars: a 20 ft paved path kept clear for fire engines, a soft surface and a row of new trees along each curb.",
    "why": [
-    "Chosen as the longest single stretch of walking street in the first change to the baseline: 243 m of Spotswood Avenue, with 33 new trees.",
-    "The rule (ours, from the City's street data): a residential street with about one driveway per 100 m or fewer goes car-free, keeping a paved path 20 ft (6.1 m) wide down the middle clear for fire engines, deliveries and those driveways (Jason's choice: the fire code's width for an access road). The City's own trees and streetlights stand where its data puts them, some in that path.",
-    "Remaking this stretch would cost about $360k–$695k at the prices in Money, which says what they leave out."
+    "Chosen as the longest single stretch of walking street in the car-free change to the baseline: 265 m of Harrington Avenue, with 20 new trees.",
+    "The rule (Upcycle the Suburbs' model): every street but interstates, private roads and median crossovers goes car-free. One a bus runs along keeps the bus's lanes; every other street, like this one, keeps a paved path 20 ft (6.1 m) wide down the middle clear for fire engines, deliveries and moving day (Jason's choice: the fire code's width for an access road). The City's own trees and streetlights stand where its data puts them, some in that path.",
+    "Remaking this stretch would cost about $381k–$728k at the prices in Money, which says what they leave out."
    ],
    "look_for": "The paved path down the middle, clear for fire engines; the trees in their beds along the curbs.",
-   "source": "street:SPOTSWOOD AVENUE:601",
+   "source": "street:HARRINGTON AVENUE:650",
    "stand": [
-    348.29,
-    -589.97
+    54.07,
+    -948.25
    ],
    "look": [
-    304.73,
+    6.29,
     2.4,
-    -614.53
+    -962.66
    ],
    "pitch": 30,
    "zoom": 2.2,
@@ -52,6 +52,56 @@
    "pitch": 12,
    "zoom": 1.5,
    "image": "showcase/courtyard.jpg",
+   "build": "This build"
+  },
+  {
+   "id": "bus",
+   "title": "A bus street: Hampton Boulevard",
+   "caption": "309 m of Hampton Boulevard without cars: the bus's lane down the middle, and 48 new trees along the curbs, walked either side.",
+   "why": [
+    "Chosen as the longest single stretch of bus street in the car-free change to the baseline: 309 m of Hampton Boulevard, where HRT's route 2 runs.",
+    "The rule (Upcycle the Suburbs' model): a street a bus runs along (60% of its length within 6 m of a route's line) keeps 12 ft lanes for the bus, two on a two-way street and one on a one-way street or a divided road's carriageway; the rest of it is walked. The model runs routes 2, 4, 11, 23 and 44 every 10 minutes and the other routes as today.",
+    "Remaking this stretch would cost about $285k–$602k at the prices in Money, which says what they leave out; the buses aren't in it."
+   ],
+   "look_for": "The bus's lanes down the middle, the walkers beside them, the shelters at the stops.",
+   "source": "street:HAMPTON BOULEVARD:332",
+   "stand": [
+    -607.84,
+    119.16
+   ],
+   "look": [
+    -585.89,
+    2.4,
+    74.11
+   ],
+   "pitch": 30,
+   "zoom": 2.2,
+   "image": "showcase/bus.jpg",
+   "build": "This build"
+  },
+  {
+   "id": "newhomes",
+   "title": "Five floors on the paved lot at 390 Gresham Drive",
+   "caption": "About 163 homes in 5 buildings five floors high, round 3 yards held in common, on 3.6 acres that are paved today.",
+   "why": [
+    "Chosen as the lot the car-free change builds the most homes on: about 163 homes for about 407 people, on 14,456 m² of paved lot across 5 parcels.",
+    "The rule (Upcycle the Suburbs' infill model): a paved lot of a tenth of an acre or more, above the 2100 line, becomes a building five floors high on half the lot, round a courtyard held in common, at 40 m² of usable floor a person and 2.5 people a home. How the buildings stand on the lot is ours: square to the street, a courtyard block where a clean rectangle of the lot is wide enough and a bar along the street where it isn't, 12 m apart, with a tree at the heart of the yard.",
+    "In the Upcycle model a land trust builds it and its rents pay for it; Money doesn't price it."
+   ],
+   "look_for": "The walls rising five floors, square to the street; the yard between them, held in common; the tree at its heart.",
+   "source": "carfree:lot:25",
+   "stand": [
+    -370.24,
+    301.33
+   ],
+   "look": [
+    -419.04,
+    8,
+    301.53
+   ],
+   "pitch": -55,
+   "zoom": 2.2,
+   "image": "showcase/newhomes.jpg",
    "build": "This build"
   },
   {
@@ -105,22 +155,22 @@
   },
   {
    "id": "stacked",
-   "title": "703 W Princess Anne Road: porches stacked",
+   "title": "940 Gates Avenue: porches stacked",
    "caption": "An apartment building's porch, one storey on another.",
    "why": [
-    "Chosen as the apartment building with the widest stacked porch (19.8 m across, 4 storeys).",
+    "Chosen as the apartment building with the widest stacked porch (23.0 m across, 3 storeys).",
     "In the assessor's photos, half the apartment buildings' porches are stacked two or more storeys (13 of 26), several three or four tiers; their railings are mostly iron, their roofs mostly flat."
    ],
    "look_for": "The second porch over the first, its railing, the columns running up through both.",
-   "source": "parcel:1428712833",
+   "source": "parcel:1428642042",
    "stand": [
-    187.14,
-    -254.52
+    -86.56,
+    -924.45
    ],
    "look": [
-    179.75,
+    -98.62,
     4.4,
-    -261.93
+    -925.68
    ],
    "pitch": -60,
    "image": "showcase/stacked.jpg",

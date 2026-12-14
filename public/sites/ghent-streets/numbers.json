@@ -49,30 +49,32 @@
   "yoga": 1
  },
  "unit_sqft_total": 646240,
- "buildings": 1707,
+ "buildings": 1792,
  "roofs_inferred": 1272,
  "heights_measured": 1251,
  "trees_measured": 1988,
- "trees": 5693,
+ "trees": 6620,
  "corners": 83,
  "streets": {
   "km": {
-   "walking": 3.91,
-   "partial": 9.7,
-   "oneway": 5.53,
-   "parking": 0.71
+   "walking": 16.83,
+   "partial": 0.0,
+   "oneway": 0.0,
+   "parking": 0.0,
+   "bus": 8.76
   },
   "lines": {
-   "walking": 43,
-   "partial": 75,
-   "oneway": 66,
-   "parking": 9
+   "walking": 172,
+   "partial": 0,
+   "oneway": 0,
+   "parking": 0,
+   "bus": 90
   },
-  "depaved_m2": 63503,
-  "repaved_m2": 92056,
-  "planted_m2": 30880,
-  "new_trees": 1582,
-  "union_m2": 155558
+  "depaved_m2": 92979,
+  "repaved_m2": 112286,
+  "planted_m2": 18548,
+  "new_trees": 2443,
+  "union_m2": 205265
  },
  "courtyards": {
   "count": 19,
@@ -82,5 +84,23 @@
   "lots": 177,
   "shops_onto_them": 41
  },
- "built": "2026-11-27"
+ "built": "2026-11-27",
+ "carfree": {
+  "lots": 61,
+  "parcels": 111,
+  "lot_m2": 85212,
+  "buildings": 85,
+  "floors": 5,
+  "footprint_m2": 35438,
+  "people": 3765,
+  "model_people": 4527,
+  "homes": 1506,
+  "courtyards_m2": 37574,
+  "courtyard_trees": 66,
+  "to_yard_m2": 174386,
+  "stops": 28,
+  "buses_an_hour_today": 47.8,
+  "buses_an_hour_car_free": 242.0,
+  "bus_lanes_km": 11.62
+ }
 }
