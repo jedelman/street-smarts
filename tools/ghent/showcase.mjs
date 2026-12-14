@@ -14,7 +14,7 @@
 //   walking   the longest single line of walking street (the first change to the baseline, or the car-free change
 //             where the build has one), looked along
 //   bus       the car-free change's longest single line of bus street, looked along
-//   newhomes  the car-free change's lot with the most new homes, looked across its largest courtyard
+//   newhomes  the car-free change's lot with the most new homes, looked across its largest yard
 //   courtyard the courtyard passage with the most shops opening onto it (ties: the shortest, so its shops are near
 //             enough its heart to show in one frame), looked into
 //   porches   the block face with the most porches (at least six house fronts), from the yard grammar (yards.js)
@@ -233,7 +233,7 @@ function chooseShots() {
     const tree = lot.trees.find(([x, y]) => inCourt(court, x, y));
     const heart = tree || court[0].reduce((a, [x, y]) => [a[0] + x / court[0].length, a[1] + y / court[0].length], [0, 0]);
     const look = [heart[0], 7, -heart[1]];
-    // Stand in the courtyard about 9 m from its heart, where the camera behind has a clear view of the walls round it.
+    // Stand in the yard about 9 m from its heart, where the camera behind has a clear view of the walls round it.
     let stand = null;
     for (const r of [9, 7, 11, 5]) {
       for (let d = 0; d < 16 && !stand; d++) {
@@ -247,12 +247,13 @@ function chooseShots() {
     gpins.forEach((g) => used.add(g));
     const homes = Math.round(lot.homes), acres = lot.lot_m2 / 4046.86;
     const courts = lot.courts.filter((c) => area(c[0]) - c.slice(1).reduce((t, h) => t + area(h), 0) >= 60).length; // carfree.py's TREE_ROOM
-    shots.push({ id: "newhomes", title: `Five floors round a courtyard, on the paved lot at ${nice(parcel[main].address)}`,
-      caption: `About ${homes} homes, five floors high round ${courts <= 1 ? "a courtyard" : `${courts} courtyards`} held in common, on ${acres.toFixed(1)} acres that are paved today.`,
+    const nb = lot.buildings.length;
+    shots.push({ id: "newhomes", title: `Five floors on the paved lot at ${nice(parcel[main].address)}`,
+      caption: `About ${homes} homes in ${nb === 1 ? "a building" : `${nb} buildings`} five floors high, round ${courts <= 1 ? "a yard" : `${courts} yards`} held in common, on ${acres.toFixed(1)} acres that are paved today.`,
       why: [`Chosen as the lot the car-free change builds the most homes on: about ${homes} homes for about ${Math.round(lot.people)} people, on ${Math.round(lot.lot_m2).toLocaleString("en-US")} m² of paved lot across ${gpins.length} parcel${gpins.length === 1 ? "" : "s"}.`,
-        `The rule (Upcycle the Suburbs' infill model): a paved lot of a tenth of an acre or more, above the 2100 line, becomes a building five floors high on half the lot, round a courtyard held in common, at 40 m² of usable floor a person and 2.5 people a home. Drawing it round courtyards, each opened to the nearest street by a gate 4 m wide, with a tree at its heart, is ours.`,
+        `The rule (Upcycle the Suburbs' infill model): a paved lot of a tenth of an acre or more, above the 2100 line, becomes a building five floors high on half the lot, round a courtyard held in common, at 40 m² of usable floor a person and 2.5 people a home. How the buildings stand on the lot is ours: square to the street, a courtyard block where a clean rectangle of the lot is wide enough and a bar along the street where it isn't, 12 m apart, with a tree at the heart of the yard.`,
         "In the Upcycle model a land trust builds it and its rents pay for it; Money doesn't price it."],
-      look_for: "The walls rising five floors on every side, the gate to the street, the tree at the courtyard's heart.", source: `carfree:lot:${k}`,
+      look_for: "The walls rising five floors, square to the street; the yard between them, held in common; the tree at its heart.", source: `carfree:lot:${k}`,
       stand: r2(stand), look: r2(look), pitch: -60, zoom: 2.8 });
   }
 

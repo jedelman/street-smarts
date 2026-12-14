@@ -101,7 +101,7 @@ COLORS = {
     "wall_brick_dark": "#7a3b2c", "wall_buff": "#c2a27a", "wall_painted": "#ece6d8", "wall_grey": "#b9b8b1",
     "shingle_brown": "#6e5340", "shingle_olive": "#6f6b4a", "shingle_cream": "#d9ccb0", "shingle_grey": "#8c8b84",
     "stucco_tan": "#c9b38e",
-    # The third change (car-free): the new courtyard buildings, their courtyards held in common, the bus lanes' asphalt
+    # The third change (car-free): the new buildings, their yards held in common, the bus lanes' asphalt
     # (the streets' own tone), and the bus shelters. Ours.
     "wall_new": "#c7a98a", "commons": "#7fa055", "shelter": "#39505c", "shelter_glass": "#9fb4bb",
 }
@@ -791,7 +791,7 @@ def main(check=False):
     plan = PR["parcels"]
     U = Unpacked()
     facts = {}
-    # The third change to the baseline (carfree.py): car-free, as the Upcycle the Suburbs model draws it. Its new courtyard
+    # The third change to the baseline (carfree.py): car-free, as the Upcycle the Suburbs model draws it. Its new
     # buildings join the survey's after them, so every building index the proposal holds still points where it did.
     CF = json.load(open(CARFREE)) if os.path.exists(CARFREE) else None
     n_standing = len(S["buildings"])
@@ -1095,8 +1095,8 @@ def main(check=False):
         U.node(f"lot_{gpin}", {"group": "lots", "kind": "lot_converted" if r.get("status") == "converted" else "lot",
                                "source": f"parcel:{gpin}"}, {"lawn_converted" if r.get("status") == "converted" else "lawn": geo, **prims})
 
-    # Car-free: each new building's courtyard, held in common, a lawn with a tree at its heart where there's room; people
-    # walk in through its gate, but not through the tree's bed.
+    # Car-free: the yard the new buildings leave on each lot, held in common, a lawn with a tree at its heart where there's
+    # room; people walk across it, but not through the tree's bed.
     cf_beds, cf_courts, cf_trees, cf_court_m2 = [], [], 0, 0.0
     for k, lot in enumerate(CF["lots"] if CF else []):
         # (where one of the second change's passages runs through it, the passage is the passage, and no tree's bed
@@ -1206,7 +1206,7 @@ def main(check=False):
         p = parcels.get(b["parcel"]) if b["parcel"] else None
         r = plan.get(b["parcel"], {}) if b["parcel"] else {}
         main_b = r.get("building") == bi
-        new = b.get("new", False)  # the third change's courtyard buildings: flat-roofed, five floors, their own walls
+        new = b.get("new", False)  # the third change's new buildings: flat-roofed, five floors, their own walls
         house = p and (p["use"] or "").startswith(HOUSE_USES) and b["type"] == "residential" and not new
         stories = p["stories"] if (p and main_b and p["stories"]) else None
         form = ("flat",) if new else roof_form(b, p if main_b else None, poly)
@@ -1445,7 +1445,7 @@ def main(check=False):
             facts[f"tree:new:{k}"] = {"name": "a new courtyard tree", "answer": [
                 "A tree this change would plant at the heart of a courtyard the city buys. Where it stands, and its size (about "
                 "ten years' growth), are ours; the species isn't chosen." if i == -1 else
-                "A tree the car-free change plants at the heart of a new building's courtyard, held in common. Where it stands, "
+                "A tree the car-free change plants at the heart of the yard round its new buildings, held in common. Where it stands, "
                 "and its size (about ten years' growth), are ours; the species isn't chosen."]}
         else:
             r = 2.2 + 0.6 * h01(x, y, "r")
@@ -1552,12 +1552,17 @@ def main(check=False):
     if CF:
         ppl, hm = CF["params"]["m2_a_person"], CF["params"]["people_a_home"]
         for k, lot in enumerate(CF["lots"]):
-            facts[f"carfree:lot:{k}"] = {"name": "a new courtyard building", "arrival": "Beside a new courtyard building.", "answer": [
-                f"A new building where a parking lot is today: {lot['floors']} floors on about half the lot, round a courtyard held "
-                f"in common. About {lot['homes']:,.0f} homes for {lot['people']:,.0f} people, at the Upcycle model's {ppl:.0f} m² "
-                f"({ppl * 10.7639:.0f} sq ft) of floor a person and {hm:g} people a home.",
+            nb = len(lot["buildings"])
+            facts[f"carfree:lot:{k}"] = {"name": "a new building", "arrival": "Beside a new building.", "answer": [
+                f"New building{'s' if nb > 1 else ''} where a parking lot is today: {nb if nb > 1 else 'one'}, {lot['floors']} floors "
+                f"high on {lot['footprint_m2'] / lot['lot_m2']:.0%} of the lot, the rest a yard held in common. About "
+                f"{lot['homes']:,.0f} homes for {lot['people']:,.0f} people, at the Upcycle model's {ppl:.0f} m² "
+                f"({ppl * 10.7639:.0f} sq ft) of floor a person and {hm:g} people a home; the model's rule puts "
+                f"{lot['model_people']:,.0f} people here.",
                 "Which lots get one is the model's rule: " + CF["rules"]["lots"],
-                CHANGE3 + " Where the building stands on the lot, its gate and its walls are ours."]}
+                CHANGE3 + " How the buildings stand on the lot is ours: square to the street, a courtyard block where a clean "
+                "rectangle of the lot is wide enough and a bar along the street where it isn't, 12 m apart, none under 120 m² "
+                "or narrower than 8 m."]}
         street_lines = [LineString(st["line"]) for st in S["streets"]]
         stree_all = shapely.STRtree(street_lines)
         for st in CF["stops"]:
@@ -1649,7 +1654,7 @@ def main(check=False):
          "rings": [ring_xz(q) for q in polys(hcg2)]},
         {"id": "league", "label": "The Ghent Neighborhood League's area", "color": "#ffffff", "width": 1.6, "dash": [5, 4],
          "rings": [ring_xz(q) for q in polys(league)]},
-        *([{"id": "carfree_homes", "label": f"New courtyard buildings on today's parking ({sum(1 for b in S['buildings'][n_standing:] if len(b['poly']) >= 3)})",
+        *([{"id": "carfree_homes", "label": f"New buildings on today's parking ({sum(1 for b in S['buildings'][n_standing:] if len(b['poly']) >= 3)})",
             "color": "#e0582c", "width": 1.6, "rings": [ring_xz(Polygon(b["poly"])) for b in S["buildings"][n_standing:] if len(b["poly"]) >= 3]},
            {"id": "stops", "label": f"Bus stops ({len(stop_xy)})", "color": "#2f7fd6", "radius": 2.2, "points": [list(xz) for xz in stop_xy]}]
           if CF else []),

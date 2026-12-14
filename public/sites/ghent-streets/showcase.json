@@ -81,23 +81,23 @@
   },
   {
    "id": "newhomes",
-   "title": "Five floors round a courtyard, on the paved lot at 390 Gresham Drive",
-   "caption": "About 307 homes, five floors high round 12 courtyards held in common, on 3.6 acres that are paved today.",
+   "title": "Five floors on the paved lot at 390 Gresham Drive",
+   "caption": "About 163 homes in 5 buildings five floors high, round 3 yards held in common, on 3.6 acres that are paved today.",
    "why": [
-    "Chosen as the lot the car-free change builds the most homes on: about 307 homes for about 768 people, on 14,456 m² of paved lot across 5 parcels.",
-    "The rule (Upcycle the Suburbs' infill model): a paved lot of a tenth of an acre or more, above the 2100 line, becomes a building five floors high on half the lot, round a courtyard held in common, at 40 m² of usable floor a person and 2.5 people a home. Drawing it round courtyards, each opened to the nearest street by a gate 4 m wide, with a tree at its heart, is ours.",
+    "Chosen as the lot the car-free change builds the most homes on: about 163 homes for about 407 people, on 14,456 m² of paved lot across 5 parcels.",
+    "The rule (Upcycle the Suburbs' infill model): a paved lot of a tenth of an acre or more, above the 2100 line, becomes a building five floors high on half the lot, round a courtyard held in common, at 40 m² of usable floor a person and 2.5 people a home. How the buildings stand on the lot is ours: square to the street, a courtyard block where a clean rectangle of the lot is wide enough and a bar along the street where it isn't, 12 m apart, with a tree at the heart of the yard.",
     "In the Upcycle model a land trust builds it and its rents pay for it; Money doesn't price it."
    ],
-   "look_for": "The walls rising five floors on every side, the gate to the street, the tree at the courtyard's heart.",
-   "source": "carfree:lot:32",
+   "look_for": "The walls rising five floors, square to the street; the yard between them, held in common; the tree at its heart.",
+   "source": "carfree:lot:25",
    "stand": [
-    -304.43,
-    273.48
+    -255.86,
+    271.01
    ],
    "look": [
-    -313.43,
+    -264.86,
     7,
-    273.48
+    271.01
    ],
    "pitch": -60,
    "zoom": 2.8,

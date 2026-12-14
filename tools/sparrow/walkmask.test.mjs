@@ -55,10 +55,14 @@ test("Ghent's mask: the sidewalks connect, and the lots aren't on it", () => {
   };
   const onCourt = (x, y) => changes.courtyards.some((c) => c.path.some((q, i) => i > 0 && segDist(x, y, c.path[i - 1], q) < 2.5)
     || (c.centre && Math.hypot(x - c.centre[0], y - c.centre[1]) < 12));
+  // The car-free change (the third) turns a parking lot into new buildings and a yard held in common that anyone walks
+  // across, so its lots aren't checked either.
+  const CF = JSON.parse(readFileSync(new URL("../../data/ghent/carfree.json", import.meta.url), "utf8"));
+  const commons = new Set(CF.lots.flatMap((l) => Object.keys(l.parcels)));
   // The middle of every other lot of some size is off the mask.
   let checked = 0;
   for (const p of S.parcels) {
-    if (!p.lot_sqft || p.lot_sqft < 8000) continue;
+    if (!p.lot_sqft || p.lot_sqft < 8000 || commons.has(p.gpin)) continue;
     const xs = p.poly.map((q) => q[0]), ys = p.poly.map((q) => q[1]);
     const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
     if (onCourt(cx, cy)) continue;

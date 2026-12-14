@@ -15,9 +15,12 @@ east and north of the League's centre):
            they are, and so does this; a line streets.py makes a median crossover ("corner") stays one.
   lots     each lot the infill model counts whose centre lies in the League's area: the parcels under it, its people (the
            model's: infill_norfolk.PEOPLE_M2 a square metre of lot), and its ground here (the lot less the drawn streets
-           and sidewalks, and 1 m round every building). On it, a courtyard building five floors high on half the ground,
-           round a courtyard held in common (ghent_aerial.py's rule), opened to the nearest street by a gate 4 m wide
-           (ours), with a tree at the courtyard's heart where there's room (ours).
+           and sidewalks, and 1 m round every building). On it, buildings five floors high on about half the lot (no
+           more than 70% of its ground), with the rest a yard held in common (ghent_aerial.py's rule). How they stand is
+           ours: on a grid square to the street the lot fronts, in the largest clean rectangles of its ground, each a
+           courtyard block (buildings 10 to 14 m deep round a courtyard at least 12 m across, opened to the street by a
+           gate 4 m wide) where the rectangle is wide enough, else a bar along its street side; no building under 120 m²
+           or narrower than 8 m, and 12 m between two on a lot. A tree at the heart of each yard where there's room.
   parking  the City's parking lots and driveways in the League's area: where nothing is built, yard.
   buses    each stop within 30 m of the League, with its departures an hour at midday (10 am to 3 pm, a weekday) today
            and with routes 2, 4, 11, 23 and 44 every 10 minutes; each route's line.
@@ -33,8 +36,9 @@ import sys
 
 import numpy as np
 import shapely
+import shapely.affinity
 from shapely.geometry import LineString, Point, Polygon
-from shapely.ops import nearest_points, unary_union
+from shapely.ops import unary_union
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), "../.."))
 SURVEY = os.path.join(ROOT, "data/ghent/survey.json")
@@ -48,8 +52,13 @@ MATCH_M, MATCH_SHARE = 3.0, 0.6   # a survey line is the City centerline it lies
 CLEAR_OF_BUILDINGS = 1.0          # a new building keeps this far off every building standing (ours)
 GATE_M = 4.0                      # the gate from the street into the courtyard (ours)
 BED_R, TREE_ROOM = 2.2, 60.0      # the courtyard tree's bed, and the least courtyard that gets one (m², ours)
-MIN_BUILDING_M2 = 15.0            # a sliver of the ring smaller than this is left as courtyard
+MIN_BUILDING_M2 = 120.0           # a building with a smaller footprint is left as yard (ours)
 FLOORS = 5
+CELL = 1.0                        # the lot is laid out on a grid this fine, square to its street (m)
+DEPTHS = (10, 12, 14, 16)             # a building's depth front to back, chosen to reach the target footprint (m, ours)
+COURT_MIN = 12.0                  # the least courtyard across, inside a courtyard block (m, ours)
+NARROWEST = 8.0                   # no building narrower than this (m, ours)
+APART = 12.0                      # two new buildings on a lot stand at least this far apart (m, ours)
 
 
 def frame(meta):
@@ -135,14 +144,9 @@ def main(export=EXPORT):
         # The model's floor area on the ground we have: its footprint is half the lot it counted, so where the drawn
         # ground is smaller (the sidewalk, the metre round each building) the ring takes a larger share of it, up to 70%.
         target = min(0.5 * lot["m2"], 0.7 * ground.area)
-        lo_d, hi_d = 0.0, math.sqrt(ground.area)
-        for _ in range(30):
-            d = (lo_d + hi_d) / 2
-            if layout(ground, d, street_ground)[2] < target:
-                lo_d = d
-            else:
-                hi_d = d
-        parts, courts, foot = layout(ground, hi_d, street_ground)
+        grid = lot_grid(ground, street_ground, S["streets"])
+        tries = [layout(grid, d, target) for d in DEPTHS]
+        parts, courts, foot = min(tries, key=lambda t: abs(t[2] - target))
         if not parts:
             continue
         trees = []
@@ -220,33 +224,101 @@ def main(export=EXPORT):
           f"{len(stops)} stops; routes {sorted(routes, key=lambda r: (len(r), r))}")
 
 
-def layout(ground, d, street_ground):
-    """A ring d deep round the ground's edge, the courtyard inside, cut open by a gate 4 m wide from each courtyard to
-    the nearest street (and, where a cut leaves a ring whole, from each hole that's left): the buildings (simple
-    polygons, anticlockwise), the courtyards, and the buildings' footprint."""
-    inner = ground.buffer(-d)
-    bldg = ground.difference(inner)
-    far = math.sqrt(ground.area) * 2 + 10
+def lot_grid(ground, street_ground, streets):
+    """The lot on a 1 m grid square to the street it fronts (the length-weighted direction of the street lines within
+    30 m of it; its least rotated rectangle if none): which of its cells are ground."""
+    near = [LineString(st["line"]) for st in streets if LineString(st["line"]).distance(ground) < 30]
+    cs = sn = 0.0
+    for ln in near:
+        xy = list(ln.coords)
+        for (ax, ay), (bx, by) in zip(xy, xy[1:]):
+            L = math.hypot(bx - ax, by - ay)
+            t = math.atan2(by - ay, bx - ax) * 4          # a street's direction, the same every quarter turn
+            cs += L * math.cos(t); sn += L * math.sin(t)
+    if cs or sn:
+        ang = math.degrees(math.atan2(sn, cs) / 4)
+    else:
+        xy = list(ground.minimum_rotated_rectangle.exterior.coords)
+        e = max(((xy[i], xy[i + 1]) for i in range(4)), key=lambda ab: math.dist(*ab))
+        ang = math.degrees(math.atan2(e[1][1] - e[0][1], e[1][0] - e[0][0]))
+    c0 = ground.centroid
+    g = shapely.affinity.rotate(ground, -ang, origin=c0)
+    x0, y0, x1, y1 = g.bounds
+    nx, ny = int(math.ceil((x1 - x0) / CELL)), int(math.ceil((y1 - y0) / CELL))
+    cx = x0 + (np.arange(nx) + 0.5) * CELL
+    cy = y0 + (np.arange(ny) + 0.5) * CELL
+    gx, gy = np.meshgrid(cx, cy)
+    free = shapely.contains_xy(g, gx, gy)
+    return {"ground": ground, "street_ground": street_ground, "ang": ang, "c0": c0, "x0": x0, "y0": y0, "free": free}
 
-    def gate(p, away=False):
-        _, near = nearest_points(p, street_ground)
-        dx, dy = near.x - p.x, near.y - p.y
-        n = math.hypot(dx, dy) or 1.0
-        ux, uy = (dx / n, dy / n) if not away else (-dx / n, -dy / n)
-        return LineString([(p.x, p.y), (p.x + ux * far, p.y + uy * far)]).buffer(GATE_M / 2, cap_style="flat")
-    for c in polys(inner):
-        if c.area >= 1.0:
-            bldg = bldg.difference(gate(c.representative_point()))
-    for away in (False, True, True):
-        holes = [h for h in (Polygon(r).buffer(0) for q in polys(bldg) for r in q.interiors) if h.area >= 4.0]  # smaller: filled
-        if not holes:
+
+def max_rect(A):
+    """The largest rectangle of True cells in A, as (first row, last row, first column, last column), or None."""
+    h = np.zeros(A.shape[1], int)
+    best, at = 0, None
+    for j in range(A.shape[0]):
+        h = np.where(A[j], h + 1, 0)
+        stack = []
+        for i in range(len(h) + 1):
+            cur = h[i] if i < len(h) else 0
+            start = i
+            while stack and stack[-1][1] >= cur:
+                si, sh = stack.pop()
+                if sh * (i - si) > best:
+                    best, at = sh * (i - si), (j - sh + 1, j, si, i - 1)
+                start = si
+            stack.append((start, cur))
+    return at
+
+
+def layout(grid, d, target):
+    """Buildings in the largest clean rectangle of ground left, one at a time, until the footprint reaches the target or
+    no rectangle NARROWEST across is left: in a rectangle wide enough for a courtyard COURT_MIN across inside buildings
+    d deep, a courtyard block, opened by a gate GATE_M wide in the middle of the side nearest a street; in a narrower
+    one, a bar d deep along its long side nearest a street (the whole rectangle, where it's no wider than d +
+    NARROWEST). Each building takes its ground and APART round it from what's left. Every wall straight, every corner
+    square. Returns the buildings (simple polygons, anticlockwise), the courtyards (the ground the buildings leave), and
+    the footprint."""
+    ground, street_ground, ang, c0 = grid["ground"], grid["street_ground"], grid["ang"], grid["c0"]
+    X0, Y0, free = grid["x0"], grid["y0"], grid["free"].copy()
+    world = lambda q: shapely.affinity.rotate(q, ang, origin=c0)      # noqa: E731
+    n_min, m = int(round(NARROWEST / CELL)), int(round(APART / CELL))
+    parts, foot = [], 0.0
+    while foot < target:
+        at = max_rect(free)
+        if at is None or min(at[1] - at[0] + 1, at[3] - at[2] + 1) < n_min:
             break
-        for h in holes:
-            bldg = bldg.difference(gate(h.representative_point(), away))
-    parts = [orient_ccw(Polygon(q.exterior).simplify(0.15)) for q in polys(bldg) if q.area >= MIN_BUILDING_M2]
-    parts = [q for q in parts if q.is_valid and not q.is_empty]
+        j0, j1, i0, i1 = at
+        x0, y0, x1, y1 = X0 + i0 * CELL, Y0 + j0 * CELL, X0 + (i1 + 1) * CELL, Y0 + (j1 + 1) * CELL
+        r = shapely.box(x0, y0, x1, y1)
+        w, h = x1 - x0, y1 - y0
+        sides = {"s": shapely.box(x0, y0, x1, y0 + d), "n": shapely.box(x0, y1 - d, x1, y1),
+                 "w": shapely.box(x0, y0, x0 + d, y1), "e": shapely.box(x1 - d, y0, x1, y1)}
+        street_side = min(sides, key=lambda k: world(sides[k]).centroid.distance(street_ground))
+        if min(w, h) >= 2 * d + COURT_MIN:
+            b = r.difference(shapely.box(x0 + d, y0 + d, x1 - d, y1 - d))
+            mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+            gate = {"s": shapely.box(mx - GATE_M / 2, y0 - 1, mx + GATE_M / 2, y0 + d + 1),
+                    "n": shapely.box(mx - GATE_M / 2, y1 - d - 1, mx + GATE_M / 2, y1 + 1),
+                    "w": shapely.box(x0 - 1, my - GATE_M / 2, x0 + d + 1, my + GATE_M / 2),
+                    "e": shapely.box(x1 - d - 1, my - GATE_M / 2, x1 + 1, my + GATE_M / 2)}[street_side]
+            b = b.difference(gate)
+        elif min(w, h) <= d + NARROWEST:
+            b = r
+        else:
+            long_sides = ("s", "n") if w >= h else ("w", "e")
+            b = sides[min(long_sides, key=lambda k: world(sides[k]).centroid.distance(street_ground))]
+        bx0, by0, bx1, by1 = b.bounds                    # the building's cells and APART round them are taken
+        free[max(0, int(round((by0 - Y0) / CELL)) - m): int(round((by1 - Y0) / CELL)) + m,
+             max(0, int(round((bx0 - X0) / CELL)) - m): int(round((bx1 - X0) / CELL)) + m] = False
+        for q in polys(world(b)):
+            if q.area >= MIN_BUILDING_M2:
+                q = orient_ccw(Polygon([(round(x, 3), round(y, 3)) for x, y in q.exterior.coords]))
+                if q.is_valid:
+                    parts.append(q)
+                    foot += q.area
     courts = [c for c in polys(ground.difference(unary_union(parts)) if parts else ground) if c.area >= 1.0]
-    return parts, courts, sum(q.area for q in parts)
+    return parts, courts, foot
 
 
 def orient_ccw(q):

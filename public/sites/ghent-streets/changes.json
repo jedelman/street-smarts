@@ -2405,7 +2405,7 @@
    "paved_m2": 536.7,
    "planting_m2": 15.0,
    "trees": 1,
-   "shops": 0,
+   "shops": 1,
    "path": [
     [
      -24.84,
@@ -3892,17 +3892,17 @@
   }
  ],
  "carfree": {
-  "lots": 77,
-  "parcels": 137,
-  "lot_m2": 96024,
-  "buildings": 110,
+  "lots": 61,
+  "parcels": 111,
+  "lot_m2": 85212,
+  "buildings": 85,
   "floors": 5,
-  "footprint_m2": 45842,
-  "people": 4870,
-  "model_people": 5101,
-  "homes": 1948,
-  "courtyards_m2": 35278,
-  "courtyard_trees": 86,
+  "footprint_m2": 35438,
+  "people": 3765,
+  "model_people": 4527,
+  "homes": 1506,
+  "courtyards_m2": 37574,
+  "courtyard_trees": 66,
   "to_yard_m2": 174386,
   "stops": 28,
   "buses_an_hour_today": 47.8,
@@ -3914,7 +3914,7 @@
    "parking": "The City's parking lots (all of them, the counted lots' pieces included): what isn't built on goes to yard.",
    "lots": "A lot the infill model counts (paved, on a parcel it doesn't leave out, at least 0.1 acre, above the 2100 line: infill_norfolk.py) becomes a courtyard building: five floors on half the lot around a courtyard held in common. Smaller lots and lots the model leaves out are unpaved to yard.",
    "buses": "Routes 2, 4, 11, 23 and 44 every 10 minutes (ghent_buses.py); other routes as today.",
-   "here": "streets each survey street line within 7 m of the League that the model remakes, matched to the City centerline the model drew it from (the most of the line within 3 m of one, at least 60%): \"bus\" where the model runs a bus along it (one 12 ft lane on a one-way street or a divided road's carriageway, two on a two-way street), else \"walking\". The model leaves interstates, private roads and median crossovers (the City's CLASS 1, 6 and 7) as they are, and so does this; a line streets.py makes a median crossover (\"corner\") stays one. lots each lot the infill model counts whose centre lies in the League's area: the parcels under it, its people (the model's: infill_norfolk.PEOPLE_M2 a square metre of lot), and its ground here (the lot less the drawn streets and sidewalks, and 1 m round every building). On it, a courtyard building five floors high on half the ground, round a courtyard held in common (ghent_aerial.py's rule), opened to the nearest street by a gate 4 m wide (ours), with a tree at the courtyard's heart where there's room (ours). parking the City's parking lots and driveways in the League's area: where nothing is built, yard. buses each stop within 30 m of the League, with its departures an hour at midday (10 am to 3 pm, a weekday) today and with routes 2, 4, 11, 23 and 44 every 10 minutes; each route's line."
+   "here": "streets each survey street line within 7 m of the League that the model remakes, matched to the City centerline the model drew it from (the most of the line within 3 m of one, at least 60%): \"bus\" where the model runs a bus along it (one 12 ft lane on a one-way street or a divided road's carriageway, two on a two-way street), else \"walking\". The model leaves interstates, private roads and median crossovers (the City's CLASS 1, 6 and 7) as they are, and so does this; a line streets.py makes a median crossover (\"corner\") stays one. lots each lot the infill model counts whose centre lies in the League's area: the parcels under it, its people (the model's: infill_norfolk.PEOPLE_M2 a square metre of lot), and its ground here (the lot less the drawn streets and sidewalks, and 1 m round every building). On it, buildings five floors high on about half the lot (no more than 70% of its ground), with the rest a yard held in common (ghent_aerial.py's rule). How they stand is ours: on a grid square to the street the lot fronts, in the largest clean rectangles of its ground, each a courtyard block (buildings 10 to 14 m deep round a courtyard at least 12 m across, opened to the street by a gate 4 m wide) where the rectangle is wide enough, else a bar along its street side; no building under 120 m² or narrower than 8 m, and 12 m between two on a lot. A tree at the heart of each yard where there's room. parking the City's parking lots and driveways in the League's area: where nothing is built, yard. buses each stop within 30 m of the League, with its departures an hour at midday (10 am to 3 pm, a weekday) today and with routes 2, 4, 11, 23 and 44 every 10 minutes; each route's line."
   },
   "params": {
    "floors": 5,

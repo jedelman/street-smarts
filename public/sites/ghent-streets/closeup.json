@@ -12,7 +12,7 @@
   {
    "id": "street",
    "title": "A walking street: Redgate Avenue",
-   "why": "Chosen as the stretch of walking street with the most buildings along it: walls of 15 buildings within the 64 m square round the middle of this line of Redgate Avenue.",
+   "why": "Chosen as the stretch of walking street with the most buildings along it: walls of 14 buildings within the 64 m square round the middle of this line of Redgate Avenue.",
    "source": "street:REDGATE AVENUE:199",
    "shot": {
     "stand": [
@@ -48,7 +48,7 @@
    },
    "after": {
     "file": "closeup/street-after.glb",
-    "bytes": 161704,
+    "bytes": 160540,
     "measures": {
      "asphalt_m2": 3,
      "soft_m2": 167,
@@ -116,5 +116,5 @@
    }
   }
  ],
- "changes_sha256": "797803dfb2eaf4139657d288a0802eca47dad308f7e005a434cb5f5cade76cfc"
+ "changes_sha256": "b62dda886f4cacd706051cb02450b11fbee8c213dcd1ae438b1429ac6cac9b0a"
 }
