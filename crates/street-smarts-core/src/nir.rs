@@ -6,7 +6,7 @@
 use crate::geometry::Polygon;
 use crate::provenance::ProvenanceTag;
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 
 /// The top-level neighborhood document.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -101,7 +101,8 @@ pub struct NeighborhoodMeta {
     pub fetched_at: String,
     pub license: String,
     #[serde(default)]
-    pub layer_provenance: HashMap<String, ProvenanceTag>,
+    /// Sorted, so a plan serializes the same way every time (a HashMap wrote its keys in a new order each run).
+    pub layer_provenance: BTreeMap<String, ProvenanceTag>,
     /// Human-readable note about what this neighborhood represents
     /// (e.g. "Eastside Commons, current parcel fabric, May 2026").
     pub label: String,
