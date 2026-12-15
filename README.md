@@ -85,7 +85,8 @@ npx wrangler deploy
 
 ## License
 
-AGPL-3.0-or-later. Anti-enclosure license: if a city or a developer uses this, they have to give back.
+MIT (see `LICENSE`). Jason chose it on 2026-12-15, so Dream of the Earth (also MIT) can build with these patterns;
+until then the README and `Cargo.toml` said AGPL-3.0-or-later while `LICENSE` said MIT.
 
 ## What this is not
 

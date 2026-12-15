@@ -114,7 +114,7 @@ use crate::planar::{average_centroid, convex_hull, kruskal_mst, lnglat_to_local,
 use crate::prng::Prng;
 use crate::subdivision::{apply_subdivision, PatternOperator, Subdivision, SubdivisionTrace};
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 use street_smarts_core::components::StreetClassification;
 use street_smarts_core::geometry::LngLat;
 use street_smarts_core::nir::{Boundary, BoundaryKind, Neighborhood, Parcel, Street};
@@ -315,8 +315,9 @@ impl PathNetwork {
             return Err("path_network requires parcel_id='*' (operates on the block graph)".into());
         }
 
-        // Group pads by BLOCK_n.
-        let mut blocks: HashMap<String, Vec<&Parcel>> = HashMap::new();
+        // Group pads by BLOCK_n. A BTreeMap, not a HashMap: the centroid sum and the hull below walk this map, and a
+        // HashMap's order changes from one run to the next, which changed the streets (`tests/determinism.rs`).
+        let mut blocks: BTreeMap<String, Vec<&Parcel>> = BTreeMap::new();
         for p in &nbhd.parcels {
             if let Some(spec) = &p.spec {
                 if spec.starts_with("BLOCK_") {
