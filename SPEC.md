@@ -572,7 +572,7 @@ It will not stop the next REIT. But every coalition meeting where someone says *
 
 1. **Library name confirmation.** `wholeness` (Alexander's own term). Veto if you have a better one.
 2. **JS framework substrate.** Vanilla JS + WebGL (matches existing EC stack) vs. React vs. Svelte. My default: vanilla, smallest bundle, matches what's there.
-3. **License.** AGPL-3.0 (anti-enclosure). Confirm or replace.
+3. **License.** MIT (Jason, 2026-12-15: "yes to MIT").
 4. **Telemetry/consent design** — proper threat-modeling pass needed in v0.2. v0.1 ships local-only.
 5. **Real-positive site #3** (non-European). Possible candidates: Fez medina, a precolonial Yoruba urban example, an Iranian bazaar district, Lhasa's old city, Edo Tokyo. Need a real source with adequate documentation.
 6. **EC_FieldSolver code review** — I need to read the actual implementation before v0.1 starts, not just the spec. Can you point me at the canonical file path?

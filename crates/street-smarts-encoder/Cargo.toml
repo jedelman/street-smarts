@@ -2,7 +2,7 @@
 name = "street-smarts-encoder"
 version = "0.1.0"
 edition = "2021"
-license = "AGPL-3.0-or-later"
+license = "MIT"
 description = "Shared ViT encoder + DINO pretraining for street-smarts pattern probes"
 
 [workspace]
