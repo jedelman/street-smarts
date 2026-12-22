@@ -11,7 +11,7 @@ What this library does instead:
 - **Provokes.** Runs neighborhood data through Alexander's corpora (15 properties of wholeness, 253 patterns, ordered sequences) encoded as opinions in math.
 - **Disagrees.** Multiple opinions look at the same place from different angles. Their disagreements are the primary output.
 - **Imagines.** (v0.2+) Lets people apply pattern operators to dead places and see what comes out.
-- **Learns the place.** Alexander's patterns are the start. Three more, G1 to G3, were measured in Ghent, five miles from the site: [docs/local-patterns.md](docs/local-patterns.md).
+- **Learns the place.** Alexander's patterns are the start. Four more, G1 to G4, were measured in Ghent, five miles from the site: [docs/local-patterns.md](docs/local-patterns.md).
 - **Records.** (v0.2+) Tracks who looked at what, who said what, what got decided afterward. The decision ledger is the data.
 
 This is a tool for **activists and neighborhood groups**, not planners, not developers. It runs in a browser — no cloud account, no API keys, no Big Tech dependencies in the user path.

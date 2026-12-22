@@ -4,8 +4,9 @@ A pattern language belongs to a place. Alexander's patterns are where this one s
 and Eastside Commons is in Norfolk, Virginia, so some of its patterns should come from
 Norfolk.
 
-These three come from **Ghent**, five miles from the site. They're lettered (G1, G2, G3)
-so nobody mistakes them for Alexander's.
+These four come from **Ghent**, five miles from the site. They're lettered (G1 to G4)
+so nobody mistakes them for Alexander's. Two more things on this page aren't from Ghent:
+the walking streets and squares, which learn from El Born in Barcelona.
 
 Every local pattern here says four things: what was measured, what it tells the plan to
 do, which parts are our choice and not the evidence's, and where it argues with Alexander.
@@ -31,6 +32,9 @@ Only totals are published here, never one address's reading.
 | Next-door walls | half the pairs share a material; 6% are close enough in color to pass for the same wall |
 | Roof mostly flat (homes read) | one story: 1 of 61; two: 97 of 622; three: 87 of 105; four: 16 of 16 |
 | Porches on homes with three or more stories | 56 of 123, and 38 of those are stacked two or more high |
+| Long park panels (9, the assessor's "Norfolk Parks" class) | median 30 m wide, 65 to 155 m long; on 8 of the 9, houses line 56 to 90% of the length |
+| House front to house front across a park | median 73.5 m |
+| Tree crowns over the parks | median 36% of the ground, about 11 trees per 100 m of park |
 
 ## G1. A front of its own
 
@@ -82,49 +86,122 @@ changed to soften it.
 **What it buys** is P118 Roof Garden: "Place the roof gardens at various stories, and
 always make it possible to walk directly out onto the roof garden from some lived-in part
 of the building." A flat roof one story below the house next door is level with that
-house's upper floor. So every such roof is now a garden: 41 of them, in 14 of the 39
-blocks. The doors onto them aren't drawn, and whose garden each one is isn't decided.
+house's upper floor, so every such roof is a garden. Four blocks in five have one. The
+doors onto them aren't drawn, and whose garden each one is isn't decided.
 
 To have the sloped roofs back, take G3 out of `pipeline.rs`. Most of the gardens go with it.
 
+## G4. A long park with houses on both sides
+
+**The problem.** Eastside's green sat in blobs in the middle of blocks. No house faced it
+and no street passed it.
+
+**Therefore:** lay the park out long and thin, as Ghent does, with a street down each side
+and houses facing it from both. Reserve it before any block is cut. A panel 30 by 80 m has
+160 m of house front on its long sides; a square of the same area has 98 m on two.
+
+There are 13 panels in three runs: 3.3 hectares, 8% of the site. The first run is on the
+line the light rail comes in on. P64 puts a pond, marsh and bald cypress down eight of them.
+
+**Ours, not Ghent's.** Which way the runs go, and how many. Ghent's follow filled creeks and
+streetcar boulevards.
+
+**Against Alexander.** P60 Accessible Green wants greens "at least 150 feet across, and at
+least 60,000 square feet in area". Ghent's are about 100 feet across, so P60 scores 0, down
+from 0.50. A bigger green would score. It would also take the ground of a whole block.
+
+## Walking streets and a chain of squares
+
+**The problem.** The blocks had gaps between them, usually about 20 m wide, that the plan
+never named. The streets it did draw ran through the houses.
+
+**Therefore:** fill the site with blocks, each one a ring of houses round a court, and make
+every gap a street. The blocks are about 70 m across, and inside the site the houses stand
+10 m apart across a street. About half the street length is for walking only, paved in stone
+from wall to wall. The rest has a 20-foot roadway in grass pavers, for the few wheels that
+need one. Along the walking streets runs a chain of 24 small squares, so a walk goes street,
+square, street.
+
+The size and spacing of the squares were checked against El Born, measured on
+OpenStreetMap (© OpenStreetMap contributors, ODbL, read 2026-12-22):
+
+| | El Born, 18 squares | Here, 24 squares |
+|---|---|---|
+| Area (median) | 641 m² | 438 m² |
+| Short side (median) | 24 m | 18.3 m |
+| Long side (median) | 41.5 m | 35.5 m |
+| Nearest other square (median) | 73 m | 74 m |
+
+They're narrower than El Born's because P61 says a square should be "never more than 70
+feet across" its short way. We used his 60.
+
+**Against Alexander.** P121 Path Shape wants a street to bulge in the middle, "a place to
+stay, not just a place to pass through." About one street in five opens into a square. The
+rest run straight, and P121 scores 0.21.
+
+**Not checked.** Fire access. The streets leave 20 feet clear, the width the International
+Fire Code asks for. Nobody has asked Norfolk's fire marshal.
+
+## Porches where they fit
+
+A house gets a porch if it can be six feet deep (P167: "less than six feet deep are hardly
+ever used"), if 20 feet stay clear in front of it, and if it looks south or onto a park or a
+square. On a walking street the ground floor stays clear for the shops. So 380 of 619
+houses have one, 61%, against Ghent's 46%, and 156 have one at the ground.
+
+P119 Arcades and P166 Gallery Surround want them on every building, and drop from 0.49 to 0.25.
+
 ## What it does to the plan
 
-Both columns are scored by the same detectors, today's.
+Both columns are scored by the same detectors, today's. "Before" is the plan as it stood
+without any local pattern.
 
-| | Before | With G1 to G3 |
+| | Before | Now |
 |---|---|---|
-| Buildings | 39 | 277, in the same 39 blocks |
-| Floor area | 441,700 m² | 378,600 m² (−14%) |
-| Homes, about, by the page's sums | 2,400 | 2,200 |
-| Desks, about | 9,400 | 8,100 |
-| Shop fronts | 740 | 532 |
-| Sales the shops need from outside the site, a year | $80M | $40M |
+| Blocks | 39 | 50 |
+| Buildings | 39 | 619 |
+| Floor area | 441,700 m² | 787,000 m² (+78%) |
+| Homes, about, by the page's sums | 2,400 | 4,100 |
+| People, about | 5,500 | 9,300 |
+| Desks, about | 9,400 | 16,700 |
+| Shop fronts | 740 | 1,615 |
+| Shops the homes and desks could keep open, about | 410 | 710 |
+| Sales the rest need from outside the site, a year | $80M | $210M |
+| Cost to build | $1.8B | $3.3B |
+| Ponds, streams and marsh | 3.1 ha | 0.6 ha |
 | Typical stories | 6 | 6 inside, 4 at the edge |
-| P107 Wings of Light | 0.15 | 0.58 |
+| P61 Small Public Squares | 0.36 | 1.00 |
+| P118 Roof Garden | 0.05 | 0.82 |
+| P95 Building Complex | 0.64 | 0.90 |
+| P59 Quiet Backs | 0.67 | 1.00 |
+| P52 Network of Paths and Cars | 0.32 | 0.70 |
+| P107 Wings of Light | 0.15 | 0.53 |
 | P102 Family of Entrances | 0.60 | 1.00 |
-| P112 Entrance Transition | 0.44 | 0.97 |
-| P118 Roof Garden | 0.05 | 0.36 |
+| P112 Entrance Transition | 0.44 | 0.98 |
+| P122 Building Fronts | 0.97 | 0.73 |
+| P165 Opening to the Street | 0.95 | 0.74 |
+| P41 Work Community | 1.00 | 0.82 |
+| P121 Path Shape | 1.00 | 0.21 |
+| P60 Accessible Green | 0.50 | 0 |
 | P117 Sheltering Roof, P162 North Face | 0.95 | 0 |
-| P122 Building Fronts | 0.97 | 0.55 |
-| P41 Work Community | 1.00 | 0.76 |
 
-**Why the floor area fell.** Two reasons, about half each. Houses cost 33,300 m²: narrow
-ones stand a story lower, and a block's tall exception is now one house. The other
-29,800 m² is a bug fixed. The plan was meant to step down to four stories at its edge and
-never did, because the rings were measured to the site's one far corner and every block
-landed inside them (`reach_frac` in P29).
+**The shops are maxed out on purpose.** Every ground floor that can hold a shop has one.
+The people upstairs and the desks could keep about 710 of the 1,615 open. The other 910 or so
+need about $210M a year from people who come here from somewhere else, nearly four times
+what downtown's Granby sub-district sold in FY2023.
 
-**Why P122 fell.** It asks for walls right up to a street, path or square. Asked of 39
-whole blocks, nearly all had one somewhere. Asked of each house, 55% do. Looking straight
-out from the front door's wall, 200 of the 277 houses face a street or a square, some of
-them set back from it; 46 face the park; and 31 face another block across a gap, usually
-about 20 m, that the plan never gave a name. The gaps were there before. Now they show.
+**The wetland is what the houses cost.** Most of the old plan's ponds stood on the ground
+the new blocks fill. What's left is a pond down each of eight parks, a fifth of the wet
+ground there was. How much rain the site has to hold, and whether this is enough, isn't
+modeled.
+
+**Why P165 fell.** The old score counted overlapping glass twice. No window crosses a door
+or another window now, and 0.74 is what's really open.
 
 ## Detectors that changed
 
 Some detectors took "a building" to mean "a block". They were corrected to the text of
-their pattern, and the old plan was scored again with the corrected ones. Only one of its
-scores moved: P122, from 0.72 to 0.97.
+their pattern, and every plan was scored again with the corrected ones.
 
 - **P122 Building Fronts** looks straight out from each wall for a street or an open
   square. It used to compare centers, which flatters big buildings.
@@ -134,14 +211,20 @@ scores moved: P122, from 0.72 to 0.97.
   system."
 - **P38, P41, P107, P110, P115, P159, P192** know a wall shared with a neighbor from an
   outside one, and a court shared by a row from a hole in one building.
+- **P32, P33, P88, P89, P93** look for shops where the shop doors are. They used to put
+  every shop at the middle of its block.
+- **P41 and P120** measure to the edge of a square, not its center.
+- **P61** scores the public squares, by their width the short way, as the pattern says. It
+  used to count the courts inside blocks too, and took the square root of the area for a width.
+- **P121** counts a square opening off the street as the bulge he asks for, anywhere along
+  the middle of it.
+- **P51** doesn't ask for grass on a street no wheels use.
 
 ## Seen in Ghent, not built yet
 
 - **A few steps up.** Ghent's houses stand 0.8 m off the sidewalk (median). It gives the
   front room privacy, and it's a sensible height in a city that floods. It's also a
   barrier: whatever we build needs a way in without steps.
-- **Shops where people cross.** Eastside puts a shop on 170 of its 277 ground floors. In
-  Ghent, 39 of 948 buildings are shops.
-- **The gaps between blocks.** A third of the ground the plan calls "squares" is under
-  buildings, and some gaps between blocks have no name at all. Those should become lanes,
-  or close up.
+- **Trees along the streets.** Ghent's residential streets have about 4 big trees per 100 m,
+  with crowns about 10 m across. A crown that size doesn't fit a 10 m street, so ours stand in
+  the squares, parks and courts, and along the edge.
