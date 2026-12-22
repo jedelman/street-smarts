@@ -1,4 +1,4 @@
-// The chorus, out loud. Eavesdrop on someone and they say what one of the
+// The chorus. Eavesdrop on someone and they say what one of the
 // pipeline's opinions found about this site, the way a person would say it
 // (plain.js: a line per opinion, every number in it the opinion's own), after
 // an opener that only says how the opinion scored it (a love or a gripe, a
@@ -70,22 +70,6 @@ export function tidy(says, max = 170) {
   return /[.!?]$/.test(out) ? out : out + ".";
 }
 
-/** The same line for the ear: units and symbols said in words, ids not read out. */
-export function forSpeech(text) {
-  return text
-    .replace(/\b(?:p\d+_|MILITARY_CIRCLE_)\w+/g, "one of them")
-    .replace(/(\d)\s*m²/g, "$1 square metres")
-    .replace(/(\d)\s*m\b/g, "$1 metres")
-    .replace(/(\d)\s*ft\b/g, "$1 feet")
-    .replace(/(\d)\s*yd\b/g, "$1 yards")
-    .replace(/(\d)×/g, "$1 times")
-    .replace(/\s*→\s*/g, " to ")
-    .replace(/\s*(?:>=|≥)\s*/g, " at least ")
-    .replace(/\s*(?:<=|≤)\s*/g, " at most ")
-    .replace(/~/g, "about ")
-    .replace(/_/g, " ");
-}
-
 /**
  * Which opinion someone voices next: one not heard yet, a few times likelier
  * if it looked at something near them (`near`, a Set of element source ids),
@@ -110,7 +94,7 @@ export function pickOpinion(chorus, { near = new Set(), heard = new Set(), again
 /**
  * A line for opinion `op`. `after` is the mood of the line it answers, if
  * it's a reply in a group. Returns { mood, opener, said, finding, plain, text,
- * speech, cite }: `said` is what the person says (the plain line, or the
+ * cite }: `said` is what the person says (the plain line, or the
  * opinion's own words when it has none), `finding` the opinion's own words.
  */
 export function lineFor(op, { rng = Math.random, after = null, voice = null } = {}) {
@@ -131,7 +115,7 @@ export function lineFor(op, { rng = Math.random, after = null, voice = null } = 
   const runOn = opener && !/[.?!:]$/.test(opener) && !/^(I\b|I'|Alexander|Salingaros|HC-|NFK|Colley|Granby)/.test(said);
   const text = opener ? `${opener} ${runOn ? said[0].toLowerCase() + said.slice(1) : said}` : said;
   const score = op.value == null ? "no view" : op.value.toFixed(2);
-  return { mood, opener, said, finding, plain: !!plainLine, text, speech: forSpeech(text), cite: op.cite || `${shortName(op)} · ${score}` };
+  return { mood, opener, said, finding, plain: !!plainLine, text, cite: op.cite || `${shortName(op)} · ${score}` };
 }
 
 /** The chorus's own question for the humans in it, said by a bystander. */
@@ -141,48 +125,5 @@ export function questionLine(chorus, rng = Math.random) {
   const q = pick(rng, qs);
   const plain = plainQuestion(q.question);
   const said = plain || q.question;
-  return { mood: "question", opener: "", said, finding: q.question, plain: !!plain, text: said, speech: forSpeech(said), cite: q.source || "The chorus's question for humans" };
-}
-
-/**
- * The browser's own voices (the Web Speech API), a different one and a
- * different pitch per person. Silent when muted or when there are none; the
- * caller shows the words either way. say() calls `done` once, when the line
- * has been said (or would have been).
- */
-export function makeVoices() {
-  const synth = globalThis.speechSynthesis;
-  let voices = [];
-  const load = () => {
-    if (!synth) return;
-    const all = synth.getVoices();
-    voices = all.filter((v) => /^en(-|_|$)/i.test(v.lang));
-    if (!voices.length) voices = all;
-  };
-  load();
-  if (synth && synth.addEventListener) synth.addEventListener("voiceschanged", load);
-  let token = 0;
-  return {
-    say(text, seed, { muted = false, volume = 1, done = () => {} } = {}) {
-      const mine = ++token;
-      let finished = false;
-      const finish = () => { if (!finished && mine === token) { finished = true; done(); } };
-      // How long reading it takes: the pause when there's no voice, and a fallback (onend can fail to fire).
-      const est = 900 + text.length * 62;
-      if (!voices.length) load();
-      if (!synth || muted || !voices.length || typeof SpeechSynthesisUtterance === "undefined") { setTimeout(finish, est); return est; }
-      synth.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.voice = voices[seed % voices.length];
-      u.volume = volume;
-      u.pitch = 0.75 + ((seed * 37) % 60) / 100;
-      u.rate = 0.95 + ((seed * 13) % 20) / 100;
-      u.onend = finish;
-      u.onerror = finish;
-      synth.speak(u);
-      setTimeout(finish, est * 1.8 + 2500);
-      return est;
-    },
-    stop() { token++; if (synth) synth.cancel(); },
-  };
+  return { mood: "question", opener: "", said, finding: q.question, plain: !!plain, text: said, cite: q.source || "The chorus's question for humans" };
 }

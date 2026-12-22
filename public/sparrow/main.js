@@ -28,7 +28,8 @@ import { sound } from "./sound.js";
 import { smoothDamp, smoothDampAngle, angleTo, shotWeight, bankFor, fovFor, swingToward, distanceToShow } from "./camerawork.js";
 import { createGovernor, median, scaleRange } from "./governor.js";
 import { touchable, promptOf, answerOf, arrivalOf, patternsOf, labelOf, byPattern, PATTERNS } from "./answers.js";
-import { makeVoices, pickOpinion, lineFor, questionLine, tidy } from "./chorus.js";
+import { pickOpinion, lineFor, questionLine, tidy } from "./chorus.js";
+import { makeVoices } from "./murmur.js";
 import { computeFlows, lineFor as flowLineFor, summaryLine as flowSummary } from "./flows.js";
 import { buildFlowLines } from "./flowlines.js";
 
@@ -110,6 +111,7 @@ function logLine(text, kind = "note") {
   while (box.children.length > MAX_LINES) box.firstChild.remove();
   setTimeout(() => line.classList.add("old"), FADE_MS);
   setTimeout(() => line.remove(), FADE_MS + 1500);
+  return line;
 }
 
 // ---------------------------------------------------------------- state
@@ -133,7 +135,7 @@ let lastLot = null; // the last lot touched (a parcel), card or not: where Money
 const rendered = new Set(); // the site's own panels, rendered the first time each opens
 let flowModel = null, flowLines = null; // the flow overlay, built the first time it's switched on
 let chorus = null, talk = null; // talk: { lines, k, speakers, who } while someone is talking
-const voices = makeVoices(), heard = new Set();
+const voices = makeVoices((syllables, volume) => sound.murmur(syllables, volume)), heard = new Set();
 let goal = null; // { point, el, stopDist, arrived(), stuckT, lastPos }
 let tour = null; // { def, stops: [...], i, waitUntil }
 let TOUR_LABEL = "Show me around"; // the tour button's own words, from the page
@@ -985,6 +987,7 @@ function eavesdrop(i) {
   showPrompt();
   nextLine();
 }
+let saidLine = null; // the line being said, in the log
 function nextLine() {
   if (!talk) return;
   if (++talk.k >= talk.lines.length) { endTalk(); return; }
@@ -994,12 +997,12 @@ function nextLine() {
   talk.who = line.who;
   $("bubble-text").textContent = line.text;
   $("bubble").hidden = false;
-  logLine(`“${line.text}”`, "said");
+  saidLine = logLine(`“${line.text}”`, "said");
   // The source, and (room permitting) the opinion's own words, so the plain version can be checked.
   logLine(line.plain && !COARSE ? `${line.cite}: “${tidy(line.finding, 110)}”` : line.cite, "pattern");
   const away = people.people[line.who].pos.distanceTo(camera.position);
-  const ms = voices.say(line.speech, line.who * 7 + 3, {
-    muted: sound.muted, volume: clamp(1.15 - away / 25, 0.25, 1),
+  const ms = voices.say(line.text, line.who * 7 + 3, {
+    mood: line.mood, muted: sound.muted, volume: clamp(1.1 - away / 60, 0.6, 1),
     done: () => { if (!talk) return; people.speak(line.who, 0.2); setTimeout(nextLine, 380); },
   });
   people.speak(line.who, ms / 1000 + 1, faceTo);
@@ -1022,12 +1025,17 @@ function placeBubble() {
   camera.updateMatrixWorld();
   _head.project(camera);
   const b = $("bubble");
-  if (far || _head.z > 1) { b.style.visibility = "hidden"; return; }
-  b.style.visibility = "visible";
+  const shown = !far && _head.z <= 1;
+  b.style.visibility = shown ? "visible" : "hidden";
+  // The words show once: in the bubble if you can see who's talking, in the log if you can't.
+  if (saidLine) saidLine.classList.toggle("in-bubble", shown);
+  if (!shown) return;
   // Off the edge of the frame (a tall talker over a small bird), it waits at the edge.
   const w = b.offsetWidth, h = b.offsetHeight;
   const x = clamp(((_head.x + 1) / 2) * innerWidth, w / 2 + 12, innerWidth - w / 2 - 12);
-  const y = clamp(((1 - _head.y) / 2) * innerHeight, h + 64, innerHeight - 90);
+  const log = $("log").getBoundingClientRect(); // and clear of the log, where they'd meet
+  const low = x - w / 2 < log.right ? Math.min(innerHeight - 90, log.top - 12) : innerHeight - 90;
+  const y = clamp(((1 - _head.y) / 2) * innerHeight, h + 64, Math.max(h + 64, low));
   b.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
 }
 
@@ -1168,7 +1176,7 @@ function startTour(def = TOURS[0]) {
   if (!stops.length) return;
   tour = { def, stops, i: -1, waitUntil: 0 };
   $("tour").setAttribute("aria-pressed", "true");
-  $("tour").textContent = "Stop the tour";
+  $("tour").textContent = "Stop";
   if (active) logLine("Follow me.", "note");
   nextStop();
 }
@@ -1603,7 +1611,8 @@ function populate() {
   // each door gets a front walk to the nearest sidewalk.
   const doors = [];
   for (const s of frontages ? frontages.shops : []) {
-    const hit = castDownModel(s.door.x, site.bounds.max.y + 20, s.door.z, site.bounds.max.y + 60);
+    // From just over the door, not from the sky: a porch stacked up over a shop would put its customers on its top deck.
+    const hit = castDownModel(s.door.x, world.floorY + 2.4, s.door.z, 8);
     if (!hit) continue;
     if (walkMask) {
       const to = walkMask.nearest(s.door.x, s.door.z, 25);
@@ -1932,7 +1941,7 @@ function setupUI() {
   setupIterations();
   for (const a of document.querySelectorAll("[data-model]")) {
     const isCurrent = a.dataset.model === "cluster" ? GLB_URL.includes("cluster_interior") : GLB_URL.includes("clean_baseline") && !params.get("iteration");
-    a.setAttribute("aria-current", isCurrent ? "page" : "false");
+    a.hidden = isCurrent; // you're there already
   }
   if (STATS) $("stats").hidden = false;
   $("hint").textContent = COARSE ? "Tap to go · drag to look · ▲ to fly" : "WASD to hop · hold Space to fly · drag to look · E to touch · T for a tour";
@@ -2171,7 +2180,7 @@ function toggleFlows() {
 }
 function toggleMute() {
   const m = sound.toggle();
-  if (m && globalThis.speechSynthesis) speechSynthesis.cancel(); // a line in progress stops; the words stay on screen
+  if (m) voices.hush(); // the words stay on screen
   $("mute").setAttribute("aria-pressed", String(m));
   $("mute").textContent = m ? "♪ off" : "♪";
 }

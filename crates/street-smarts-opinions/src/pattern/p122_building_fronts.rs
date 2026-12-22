@@ -103,6 +103,9 @@ impl Opinion for P122BuildingFronts {
         let xy = |p: &LngLat| ((p.lng - origin.lng) * east, (p.lat - origin.lat) * 111_320.0);
         let ring = |r: &[LngLat]| r.iter().map(xy).collect::<Vec<_>>();
         let square_rings: Vec<_> = squares.iter().map(|o| ring(&o.polygon.outer)).collect();
+        // A walking street that opens out is paved to the walls all the way (P121), and
+        // that's more than its one width says.
+        let paved: Vec<_> = n.ground_cover.iter().filter(|g| g.kind == "paving").map(|g| ring(&g.polygon.outer)).collect();
         let built: Vec<_> = n.buildings.iter().map(|b| ring(&b.polygon.outer)).collect();
         // Straight out from a wall, the first open ground that's a street or a square.
         // Ground another building stands on isn't open, whatever the plan calls it.
@@ -127,7 +130,7 @@ impl Opinion for P122BuildingFronts {
                         }
                         let here = LngLat::new(origin.lng + q.0 / east, origin.lat + q.1 / 111_320.0);
                         let on_street = |s: &&Street| point_to_polyline_m(&here, &s.centerline) <= s.row_width_m.unwrap_or(DEFAULT_STREET_WIDTH_M) / 2.0;
-                        if square_rings.iter().any(|r| in_ring(q, r)) || streets_with_geometry.iter().any(on_street) {
+                        if square_rings.iter().chain(&paved).any(|r| in_ring(q, r)) || streets_with_geometry.iter().any(on_street) {
                             best = step;
                         }
                     }

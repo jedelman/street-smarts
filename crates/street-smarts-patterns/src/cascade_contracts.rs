@@ -241,15 +241,26 @@ pub const CASCADE_CONTRACTS: &[CascadeContract] = &[
               lower of the two.",
     },
     CascadeContract {
-        generator: "p61_small_public_squares",
-        generator_pattern: 61,
+        generator: "p121_path_shape",
+        generator_pattern: 121,
         opinion: "p121_path_shape",
         opinion_pattern: 121,
-        check: CascadeCheck::MinValue(0.12),
-        why: "The bulge in a path is now a square opening off a walking street (P61's chain), where \
-              it used to be a bow in the street's own line. Measured on the real fixture: about one \
-              street in five opens into a square; the rest run straight, which is a real \
-              disagreement with Alexander, who asks it of every path. Floor set safely below that.",
+        check: CascadeCheck::MinValue(0.2),
+        why: "A street opens out where its houses step back in the middle (P121), or where a square \
+              opens off it (P61's chain). Measured on the real fixture: 0.28 of every street and lane, \
+              0.21 before P121 ran. The rest are short, or have a park or the site's edge on one side, \
+              which is a real disagreement with Alexander, who asks it of every path. Floor set safely \
+              below that.",
+    },
+    CascadeContract {
+        generator: "g04_a_long_park_with_houses_on_both_sides",
+        generator_pattern: 60,
+        opinion: "p60_accessible_green",
+        opinion_pattern: 60,
+        check: CascadeCheck::MinValue(0.7),
+        why: "G4 swells three of its panels to Alexander's green: 60,000 square feet, 150 feet across. \
+              Measured on the real fixture: 0.86 of the houses are within 750 feet of the middle of one, \
+              and none were when the parks were only long and thin. Floor set safely below that.",
     },
     // -- p61_small_public_squares (P61): apl-pattern-graph.json's own
     // larger-patterns list is [14, 30, 31, 41]; smaller-patterns list is

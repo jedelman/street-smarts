@@ -6,7 +6,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { moodOf, shortName, tidy, forSpeech, pickOpinion, lineFor, questionLine } from "../../public/sparrow/chorus.js";
+import { moodOf, shortName, tidy, pickOpinion, lineFor, questionLine } from "../../public/sparrow/chorus.js";
 import { plainFor, PLAIN_NAMES } from "../../public/sparrow/plain.js";
 
 // Real findings and sources from clean_baseline (seed 42), via chorus_of.
@@ -51,12 +51,6 @@ test("tidying keeps whole clauses and never splits a decimal", () => {
   assert.equal(tidy("39/39 building(s) have at least one door."), "39 of 39 buildings have at least one door.");
   const long = tidy(OPS[4].says);
   assert.ok(long.length <= 260, long.length);
-});
-
-test("for the ear: units in words, ids not read out", () => {
-  assert.equal(forSpeech("within 25m and 30 m² → 6.2× (>= 2)"), "within 25 metres and 30 square metres to 6.2 times ( at least 2)");
-  assert.equal(forSpeech("tallest is p108_merged_25_building at 24.7m"), "tallest is one of them at 24.7 metres");
-  assert.equal(forSpeech("Alexander's ~18m bound, 6ft"), "Alexander's about 18 metres bound, 6 feet");
 });
 
 test("every finding is the opinion's own words, and the opener only carries the mood", () => {

@@ -430,12 +430,15 @@ def lawn_without_water(part, water):
     return [{"outer": back(g.exterior), "holes": [back(h) for h in g.interiors]} for g in pieces]
 
 
-def street_without_squares(corridor, squares):
-    """One street segment's ground (x/y corners), less the public squares it runs
-    through: a square is one floor from wall to wall, not a lane with a strip
-    beside it. Returns (outer, holes) x/y rings."""
-    street = ShapelyPolygon(corridor)
-    met = [q for q in squares if q.intersects(street)]
+def street_ground(line, width, floor, built, squares):
+    """A street's ground: a ribbon `width` wide along `line` (x/y points), or its whole
+    floor from wall to wall where the plan has one (P121's "paving"). Less the
+    buildings, and less the public squares it runs through: a square is one floor from
+    wall to wall, not a lane with a strip beside it. Returns (outer, holes) x/y rings."""
+    street = ShapelyLine(line).buffer(width / 2.0, cap_style="flat", join_style="mitre", mitre_limit=2.0)
+    if floor is not None:
+        street = street.union(floor)
+    met = [q for q in (*built, *squares) if q.intersects(street)]
     left = street.difference(unary_union(met)) if met else street
     return [(list(g.exterior.coords)[:-1], [list(h.coords)[:-1] for h in g.interiors])
             for g in getattr(left, "geoms", [left]) if g.geom_type == "Polygon" and g.area > 0.05]
@@ -674,6 +677,7 @@ def frontage_detail(nbhd, origin_lng, origin_lat):
         footprints.append((with_bbox(ring_xy(b["polygon"]["outer"])), holes))
     squares = [with_bbox(ring_xy(o["polygon"]["outer"])) for o in nbhd.get("open_space", [])
                if o.get("kind") in ("plaza", "common", "pocket", "park") and len(o["polygon"]["outer"]) >= 4]
+    squares += [with_bbox(ring_xy(g["polygon"]["outer"])) for g in nbhd.get("ground_cover", []) if g.get("kind") == "paving"]
     streets = []
     for st in nbhd.get("streets", []):
         pts = [project(p["lng"], p["lat"], origin_lng, origin_lat) for p in st.get("centerline", [])]
@@ -1784,6 +1788,8 @@ def build_scene(nbhd, context_path=None, include_interior_walls=False, punch_rea
     for g in nbhd.get("ground_cover", []):
         ground_prov.mark(g)
         parts = g["polygon"].get("parts") or [{"outer": g["polygon"]["outer"], "holes": g["polygon"].get("holes", [])}]
+        if g.get("kind") == "paving":
+            continue  # drawn as the street it belongs to
         for part in parts:
             kind = g.get("kind") or "meadow"
             thick = GROUND_THICKNESS_M.get(kind, MEADOW_THICKNESS_M)
@@ -1867,42 +1873,35 @@ def build_scene(nbhd, context_path=None, include_interior_walls=False, punch_rea
         trees.append({"id": t["id"], "x": x, "y": y, "height_m": t["height_m"],
                       "crown_radius_m": t["crown_radius_m"], "form": t.get("form") or "grove"})
 
-    # Streets -- thin ribbons along the centerline, buffered by row_width_m.
+    # Streets -- thin slabs along the centerline, row_width_m wide, or wall to wall.
     street_solids = []
     street_prov = Provenance(street_solids)
+    floors = {g["id"]: ShapelyPolygon(ring_to_xy(g["polygon"]["outer"], origin_lng, origin_lat)).buffer(0)
+              for g in nbhd.get("ground_cover", []) if g.get("kind") == "paving"}
+    built = [ShapelyPolygon(ring_to_xy(b["polygon"]["outer"], origin_lng, origin_lat)).buffer(0)
+             for b in nbhd.get("buildings", []) if len(b["polygon"]["outer"]) >= 4]
     for s in nbhd.get("streets", []):
         street_prov.mark(s)
         line = s.get("centerline", [])
         if len(line) < 2:
             continue
-        width = (s.get("row_width_m") or 4.0) / 2.0
         pts = [project(p["lng"], p["lat"], origin_lng, origin_lat) for p in line]
-        for a, b in zip(pts, pts[1:]):
-            dx, dy = b[0] - a[0], b[1] - a[1]
-            length = math.hypot(dx, dy)
-            if length < 1e-6:
-                continue
-            nx, ny = -dy / length * width, dx / length * width
-            corridor = [
-                (a[0] + nx, a[1] + ny),
-                (b[0] + nx, b[1] + ny),
-                (b[0] - nx, b[1] - ny),
-                (a[0] - nx, a[1] - ny),
-            ]
-            kind = s.get("classification") or "street"
-            # P51 Green Streets: grass with paving stones set in for
-            # wheels (path_network sets `surface`). Its own kind, so
-            # its own color, and the walk can name it.
-            if s.get("surface") == "grass_pavers":
-                kind += "_grass"
-            for outer, holes in street_without_squares(corridor, squares):
-                try:
-                    wp = cq.Workplane("XY").polyline(outer).close()
-                    for hole in holes:
-                        wp = wp.polyline(hole).close()
-                    street_solids.append((wp.extrude(STREET_THICKNESS_M), kind))
-                except Exception:
-                    pass
+        if ShapelyLine(pts).length < 1e-6:
+            continue
+        kind = s.get("classification") or "street"
+        # P51 Green Streets: grass with paving stones set in for
+        # wheels (path_network sets `surface`). Its own kind, so
+        # its own color, and the walk can name it.
+        if s.get("surface") == "grass_pavers":
+            kind += "_grass"
+        for outer, holes in street_ground(pts, s.get("row_width_m") or 4.0, floors.get(f"{s['id']}_floor"), built, squares):
+            try:
+                wp = cq.Workplane("XY").polyline(outer).close()
+                for hole in holes:
+                    wp = wp.polyline(hole).close()
+                street_solids.append((wp.extrude(STREET_THICKNESS_M), kind))
+            except Exception:
+                pass
     street_prov.close()
 
     # Activity nodes -- real point markers (P61 Small Public Squares, P124

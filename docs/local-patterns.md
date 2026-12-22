@@ -100,15 +100,22 @@ and no street passed it.
 and houses facing it from both. Reserve it before any block is cut. A panel 30 by 80 m has
 160 m of house front on its long sides; a square of the same area has 98 m on two.
 
-There are 13 panels in three runs: 3.3 hectares, 8% of the site. The first run is on the
+There are ten panels in three runs: 4.3 hectares, 11% of the site. The first run is on the
 line the light rail comes in on. P64 puts a pond, marsh and bald cypress down eight of them.
 
-**Ours, not Ghent's.** Which way the runs go, and how many. Ghent's follow filled creeks and
-streetcar boulevards.
+**Then three of them swell.** Ghent's parks are about 100 feet across, and Alexander's P60
+Accessible Green asks for more: "Build one open public green within three minutes' walk,
+about 750 feet, of every house and workplace", "at least 150 feet across, and at least
+60,000 square feet in area." So three pairs of panels are joined and widen to 50 m in the
+middle, easing out and back so the street beside them bends. 86% of the houses are now
+within 750 feet of the middle of a green, and 96% within 750 feet of its edge. Before this,
+none were, and P60 scored 0. It scores 0.86 now.
 
-**Against Alexander.** P60 Accessible Green wants greens "at least 150 feet across, and at
-least 60,000 square feet in area". Ghent's are about 100 feet across, so P60 scores 0, down
-from 0.50. A bigger green would score. It would also take the ground of a whole block.
+**Why three.** A fourth would reach only three or four houses more in every hundred, and it
+would take the ground of about another block.
+
+**Ours, not Ghent's.** Which way the runs go, how many there are, and which ones swell.
+Ghent's follow filled creeks and streetcar boulevards.
 
 ## Walking streets and a chain of squares
 
@@ -116,29 +123,61 @@ from 0.50. A bigger green would score. It would also take the ground of a whole 
 never named. The streets it did draw ran through the houses.
 
 **Therefore:** fill the site with blocks, each one a ring of houses round a court, and make
-every gap a street. The blocks are about 70 m across, and inside the site the houses stand
+every gap a street. The blocks are about 70 m across, and inside the site the houses start
 10 m apart across a street. About half the street length is for walking only, paved in stone
 from wall to wall. The rest has a 20-foot roadway in grass pavers, for the few wheels that
-need one. Along the walking streets runs a chain of 24 small squares, so a walk goes street,
+need one. Along the walking streets runs a chain of 22 small squares, so a walk goes street,
 square, street. Each square is one floor from wall to wall, level with the street, with no
 curb between them.
 
 The size and spacing of the squares were checked against El Born, measured on
 OpenStreetMap (© OpenStreetMap contributors, ODbL, read 2026-12-22):
 
-| | El Born, 18 squares | Here, 24 squares |
+| | El Born, 18 squares | Here, 22 squares |
 |---|---|---|
-| Area (median) | 641 m² | 438 m² |
-| Short side (median) | 24 m | 18.3 m |
-| Long side (median) | 41.5 m | 35.5 m |
-| Nearest other square (median) | 73 m | 74 m |
+| Area (median) | 641 m² | 394 m² |
+| Short side (median) | 24 m | 18.4 m |
+| Long side (median) | 41.5 m | 32.8 m |
+| Nearest other square (median) | 73 m | 73 m |
 
 They're narrower than El Born's because P61 says a square should be "never more than 70
 feet across" its short way. We used his 60.
 
-**Against Alexander.** P121 Path Shape wants a street to bulge in the middle, "a place to
-stay, not just a place to pass through." About one street in five opens into a square. The
-rest run straight, and P121 scores 0.21.
+## Streets that bend, and open in the middle
+
+**The problem.** Every street ran straight at one width. P121 Path Shape: "Make a bulge in the
+middle of a public path, and make the ends narrower, so that the path forms an enclosure which
+is a place to stay, not just a place to pass through."
+
+**Therefore,** two things, from two places.
+
+*The plan bends, like El Born's.* We measured how far a street strays from a straight line over
+any 150 m of it:
+
+| | Median | Upper quarter |
+|---|---|---|
+| El Born | 3.5 m | 5.6 m or more |
+| The Gothic Quarter | 1.6 m | 3.6 m or more |
+| Gràcia, laid out as a grid | 0.6 m | 1.0 m or more |
+
+So one long wave runs through the whole plan, eight meters to each side every 300 m. By the same
+measure it makes a straight street stray 5.7 m at the median: one of El Born's curvier streets,
+not its typical one. It moves the ground, not the buildings one by one, so neighbors still
+share their wall. It fades out toward the edge of the site, which has
+a shape of its own.
+
+*Walking streets open in the middle, like Alexander's.* The fronts on each side step back a
+house at a time, most in the middle and not at all at the corners. 22 streets are now at least
+a fifth wider in the middle than at their ends, typically 16 m against 11. El Born's streets
+don't do this: they're no wider in the middle than at the ends. The houses keep their depth, so
+the extra width comes out of the courts behind, and a block with no court to spare keeps its
+fronts where they were.
+
+**Against Alexander, still.** He asks this of every path. Here 28% open into something, a wider
+middle or a square, so P121 scores 0.28, up from 0.21. The rest are short, or have a park or
+the edge of the site on one side.
+
+**Ours.** How much a street opens. He gives no figure for it here.
 
 **Not checked.** Fire access. The streets leave 20 feet clear, the width the International
 Fire Code asks for. Nobody has asked Norfolk's fire marshal.
@@ -147,10 +186,11 @@ Fire Code asks for. Nobody has asked Norfolk's fire marshal.
 
 A house gets a porch if it can be six feet deep (P167: "less than six feet deep are hardly
 ever used"), if 20 feet stay clear in front of it, and if it looks south or onto a park or a
-square. On a walking street the ground floor stays clear for the shops. So 380 of 619
-houses have one, 61%, against Ghent's 46%, and 156 have one at the ground.
+square. On a walking street the ground floor stays clear for the shops. So 335 of 607
+houses have one, 55%, against Ghent's 46%, and 136 have one at the ground. It was 61% before
+the streets bent: where a bend narrows one, two facing porches no longer fit.
 
-P119 Arcades and P166 Gallery Surround want them on every building, and drop from 0.49 to 0.25.
+P119 Arcades and P166 Gallery Surround want them on every building, and drop from 0.49 to 0.22.
 
 ## What it does to the plan
 
@@ -160,44 +200,45 @@ without any local pattern.
 | | Before | Now |
 |---|---|---|
 | Blocks | 39 | 50 |
-| Buildings | 39 | 619 |
-| Floor area | 441,700 m² | 787,000 m² (+78%) |
-| Homes, about, by the page's sums | 2,400 | 4,100 |
-| People, about | 5,500 | 9,300 |
-| Desks, about | 9,400 | 16,700 |
-| Shop fronts | 740 | 1,615 |
-| Shops the homes and desks could keep open, about | 410 | 710 |
-| Sales the rest need from outside the site, a year | $80M | $210M |
-| Cost to build | $1.8B | $3.3B |
-| Ponds, streams and marsh | 3.1 ha | 0.6 ha |
+| Buildings | 39 | 607 |
+| Floor area | 441,700 m² | 754,300 m² (+71%) |
+| Homes, about, by the page's sums | 2,400 | 3,900 |
+| People, about | 5,500 | 8,900 |
+| Desks, about | 9,400 | 16,100 |
+| Shop fronts | 740 | 1,601 |
+| Shops the homes and desks could keep open, about | 410 | 680 |
+| Sales the rest need from outside the site, a year | $80M | $220M |
+| Cost to build | $1.8B | $3.1B |
+| Ponds, streams and marsh | 3.1 ha | 0.9 ha |
 | Typical stories | 6 | 6 inside, 4 at the edge |
 | P61 Small Public Squares | 0.36 | 1.00 |
-| P118 Roof Garden | 0.05 | 0.82 |
+| P118 Roof Garden | 0.05 | 0.78 |
 | P95 Building Complex | 0.64 | 0.90 |
 | P59 Quiet Backs | 0.67 | 1.00 |
-| P52 Network of Paths and Cars | 0.32 | 0.70 |
+| P52 Network of Paths and Cars | 0.32 | 0.64 |
 | P107 Wings of Light | 0.15 | 0.53 |
 | P102 Family of Entrances | 0.60 | 1.00 |
-| P112 Entrance Transition | 0.44 | 0.98 |
-| P122 Building Fronts | 0.97 | 0.73 |
-| P165 Opening to the Street | 0.95 | 0.74 |
-| P41 Work Community | 1.00 | 0.82 |
-| P121 Path Shape | 1.00 | 0.21 |
-| P60 Accessible Green | 0.50 | 0 |
+| P112 Entrance Transition | 0.44 | 0.97 |
+| P122 Building Fronts | 0.97 | 0.74 |
+| P165 Opening to the Street | 0.95 | 0.72 |
+| P41 Work Community | 1.00 | 0.73 |
+| P49 Looped Local Roads | 1.00 | 0.80 |
+| P121 Path Shape | 1.00 | 0.28 |
+| P60 Accessible Green | 0.95 | 0.86 |
 | P117 Sheltering Roof, P162 North Face | 0.95 | 0 |
 
 **The shops are maxed out on purpose.** Every ground floor that can hold a shop has one.
-The people upstairs and the desks could keep about 710 of the 1,615 open. The other 910 or so
-need about $210M a year from people who come here from somewhere else, nearly four times
+The people upstairs and the desks could keep about 680 of the 1,601 open. The other 920 or so
+need about $220M a year from people who come here from somewhere else, four times
 what downtown's Granby sub-district sold in FY2023.
 
 **The wetland is what the houses cost.** Most of the old plan's ponds stood on the ground
-the new blocks fill. What's left is a pond down each of eight parks, a fifth of the wet
-ground there was. How much rain the site has to hold, and whether this is enough, isn't
+the new blocks fill. What's left is a pond down each of eight parks, under a third of the
+wet ground there was. How much rain the site has to hold, and whether this is enough, isn't
 modeled.
 
 **Why P165 fell.** The old score counted overlapping glass twice. No window crosses a door
-or another window now, and 0.74 is what's really open.
+or another window now, and 0.72 is what's really open.
 
 ## Detectors that changed
 
@@ -218,7 +259,14 @@ their pattern, and every plan was scored again with the corrected ones.
 - **P61** scores the public squares, by their width the short way, as the pattern says. It
   used to count the courts inside blocks too, and took the square root of the area for a width.
 - **P121** counts a square opening off the street as the bulge he asks for, anywhere along
-  the middle of it.
+  the middle of it, and so does a street whose walls stand a fifth farther apart in the middle
+  than at the ends. It used to look only at the street's own line.
+- **P60** scores what the pattern asks: the share of buildings within 750 feet of a real green.
+  It used to give half the marks for the share of all open spaces that are big greens, so every
+  private court counted against it, and it measured width with a north-south box. A green now
+  has to be 150 feet across on the ground, for 60,000 square feet of it. This raised both
+  plans: under the old rule the plan before scored 0.50 and this one would score about 0.43.
+- **P122** takes a walking street's own paving as the street, now that streets change width.
 - **P51** doesn't ask for grass on a street no wheels use.
 
 ## Seen in Ghent, not built yet

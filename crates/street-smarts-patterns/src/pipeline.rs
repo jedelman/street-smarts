@@ -73,7 +73,11 @@
 //!   10a. G1 A Front of Its Own (once, site-scale): cuts each block's ring
 //!      into connected houses, each with its own front, door and height, with
 //!      the walls they share recorded as party walls.
-//!   10b. G2 Brick, No Two Alike (once, site-scale): gives every house a wall
+//!   10b. P121 Path Shape (once, site-scale): moves the ground under those
+//!      houses, so walking streets open out in the middle and the whole plan
+//!      bends as El Born's does. Records each walking street's floor from wall
+//!      to wall.
+//!   10c. G2 Brick, No Two Alike (once, site-scale): gives every house a wall
 //!      that isn't its neighbor's.
 //!   11. P117 Sheltering Roof (once, site-scale): assigns every real
 //!      building with a real `height_m` a real shed roof (eave = its own
@@ -321,6 +325,7 @@ use crate::p127_intimacy_gradient::{P127IntimacyGradient, P127Params};
 use crate::p129_common_areas_at_the_heart::{P129CommonAreasAtTheHeart, P129Params};
 use crate::p130_entrance_room::{P130EntranceRoom, P130Params};
 use crate::p131_the_flow_through_rooms::{P131Params, P131TheFlowThroughRooms};
+use crate::p121_path_shape::{P121Params, P121PathShape};
 use crate::p124_activity_pockets::{P124ActivityPockets, P124Params};
 use crate::p117_sheltering_roof::{P117Params, P117ShelteringRoof};
 use crate::p118_roof_garden::{P118Params, P118RoofGarden};
@@ -633,6 +638,13 @@ pub fn run_corrected_pipeline_with_p37_traced(
     if let Ok(g1) = G1AFrontOfItsOwn.apply(&nbhd, "*", &site_g1_params(), seed) {
         nbhd = apply_subdivision(&nbhd, &g1);
         trace.push(G1AFrontOfItsOwn.name());
+    }
+    // P121 Path Shape: bend the plan, and open the walking streets in the middle, by
+    // moving the ground under the finished houses. Everything after this works from
+    // the bent fronts.
+    if let Ok(sub121) = P121PathShape.apply(&nbhd, "*", &P121Params::defaults(), seed) {
+        nbhd = apply_subdivision(&nbhd, &sub121);
+        trace.push(P121PathShape.name());
     }
     // Local pattern G2: a wall of its own for each.
     if let Ok(g2) = G2BrickNoTwoAlike.apply(&nbhd, "*", &NoParams, seed) {

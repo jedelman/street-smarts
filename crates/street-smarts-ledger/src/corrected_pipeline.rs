@@ -21,6 +21,7 @@
 use crate::{Commit, HistoryStore, NeighborhoodId};
 use street_smarts_core::Scope;
 use street_smarts_patterns::p107_wings_of_light::{P107Params, P107WingsOfLight};
+use street_smarts_patterns::p121_path_shape::{P121Params, P121PathShape};
 use street_smarts_patterns::p124_activity_pockets::{P124ActivityPockets, P124Params};
 use street_smarts_patterns::p21_four_story_limit::P21FourStoryLimit;
 use street_smarts_patterns::p117_sheltering_roof::{P117Params, P117ShelteringRoof};
@@ -131,6 +132,8 @@ pub fn run_corrected_pipeline_via_ledger(
     try_run(store, &P107WingsOfLight, "*", &P107Params::defaults().as_map(), seed, &mut cur, &mut commits);
     // Local pattern G1: each block into houses with their own fronts. See pipeline.rs.
     try_run(store, &G1AFrontOfItsOwn, "*", &site_g1_params().as_map(), seed, &mut cur, &mut commits);
+    // P121 Path Shape: bend the plan and open its walking streets. See pipeline.rs.
+    try_run(store, &P121PathShape, "*", &P121Params::defaults().as_map(), seed, &mut cur, &mut commits);
     // Local pattern G2: a wall of its own for each.
     try_run(store, &G2BrickNoTwoAlike, "*", &Default::default(), seed, &mut cur, &mut commits);
     // No real dependency on P124/P127/P197 either direction (PATTERN_

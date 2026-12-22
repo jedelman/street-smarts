@@ -19,6 +19,12 @@
 //! 2. A second and a third run meet it square, one from each side, staggered so
 //!    that no two runs make a crossroads (P50 T Junctions).
 //! 3. Each run is cut into panels `panel_length_m` long with a walk between them.
+//! 4. `greens` pairs of panels are joined and swell to `green_width_m` in the
+//!    middle: P60 Accessible Green. Alexander asks for "one open public green within
+//!    three minutes' walk -- about 750 feet -- of every house and workplace", "at
+//!    least 150 feet across, and at least 60,000 square feet in area". Ghent's panels
+//!    are 30 m wide, so none of them is one. The pairs are the ones that leave the
+//!    least of the site more than 750 feet from a green.
 //!
 //! It only reserves the ground. P37 then fills the rest with blocks that stop a
 //! street's width short of it, so houses come to stand along both sides.
@@ -31,12 +37,20 @@
 
 use crate::convex_fill::{edge_distance, tidy};
 use crate::parameters::{ParamSpec, Parameters};
-use crate::planar::{self, area, centroid, clip_half_plane, lnglat_to_local, local_to_lnglat, local_to_ring, point_in_polygon, ring_to_local, Pt2};
+use crate::planar::{self, area, centroid, clip_half_plane, lnglat_to_local, polygon_min_distance, local_to_lnglat, local_to_ring, point_in_polygon, ring_to_local, Pt2};
 use crate::subdivision::{PatternOperator, Subdivision, SubdivisionTrace};
 use serde::{Deserialize, Serialize};
 use street_smarts_core::geometry::{LngLat, Polygon};
 use street_smarts_core::nir::{Neighborhood, OpenSpace, OpenSpaceKind};
 use street_smarts_core::opinion::SourceCitation;
+
+/// P60's three numbers: "about 750 feet", "at least 150 feet across", "at least
+/// 60,000 square feet".
+const GREEN_WITHIN_M: f64 = 229.0;
+const GREEN_ACROSS_M: f64 = 45.7;
+const GREEN_AREA_M2: f64 = 5574.0;
+/// How long a green takes to swell from a panel's width to its own.
+const SWELL_M: f64 = 30.0;
 
 /// In a park panel's id, between the site's id and the run and panel numbers.
 pub const LONG_PARK: &str = "_LONG_PARK_";
@@ -50,6 +64,8 @@ pub struct G4Params {
     pub edge_clear_m: f64,
     pub approach_lng: f64,
     pub approach_lat: f64,
+    pub greens: f64,
+    pub green_width_m: f64,
 }
 
 impl Parameters for G4Params {
@@ -62,19 +78,22 @@ impl Parameters for G4Params {
             ParamSpec::float("edge_clear_m", "How far a run stops short of the site's edge.", 0.0, 40.0, 10.0).with_unit("m"),
             ParamSpec::float("approach_lng", "Longitude the first run points toward (P34's default approach).", -180.0, 180.0, -76.1902),
             ParamSpec::float("approach_lat", "Latitude the first run points toward.", -90.0, 90.0, 36.8411),
+            ParamSpec::float("greens", "How many places the parks swell into a green (P60).", 0.0, 4.0, 3.0),
+            ParamSpec::float("green_width_m", "How wide a green is in the middle (P60: at least 150 feet, 45.7 m).", 45.7, 80.0, 50.0).with_unit("m"),
         ]
     }
     fn defaults() -> Self {
-        Self { width_m: 30.0, panel_length_m: 80.0, walk_between_m: 8.0, side_runs: 2.0, edge_clear_m: 10.0, approach_lng: -76.1902, approach_lat: 36.8411 }
+        Self { width_m: 30.0, panel_length_m: 80.0, walk_between_m: 8.0, side_runs: 2.0, edge_clear_m: 10.0, approach_lng: -76.1902, approach_lat: 36.8411, greens: 3.0, green_width_m: 50.0 }
     }
     fn as_vector(&self) -> Vec<f64> {
-        vec![self.width_m, self.panel_length_m, self.walk_between_m, self.side_runs, self.edge_clear_m, self.approach_lng, self.approach_lat]
+        vec![self.width_m, self.panel_length_m, self.walk_between_m, self.side_runs, self.edge_clear_m, self.approach_lng, self.approach_lat, self.greens, self.green_width_m]
     }
     fn from_vector(v: &[f64]) -> Self {
         let schema = Self::schema();
         let mut p = Self::defaults();
         let slots = [
             &mut p.width_m, &mut p.panel_length_m, &mut p.walk_between_m, &mut p.side_runs, &mut p.edge_clear_m, &mut p.approach_lng, &mut p.approach_lat,
+            &mut p.greens, &mut p.green_width_m,
         ];
         for (i, slot) in slots.into_iter().enumerate() {
             if let (Some(s), Some(x)) = (schema.get(i), v.get(i)) {
@@ -85,7 +104,7 @@ impl Parameters for G4Params {
     }
 }
 
-/// One straight run of park: its line, and how wide it is.
+/// One straight run of park: its line, and how wide it is where it isn't a green.
 #[derive(Debug, Clone, Copy)]
 pub struct Run {
     pub from: Pt2,
@@ -127,19 +146,26 @@ pub fn runs_of(nbhd: &Neighborhood, origin: &LngLat) -> Vec<Run> {
             let d = Pt2::new((long.1.x - long.0.x) / l, (long.1.y - long.0.y) / l);
             let n = Pt2::new(-d.y, d.x);
             let (mut s, mut t) = ((f64::MAX, f64::MIN), (f64::MAX, f64::MIN));
-            for p in panels.iter().flatten() {
-                let (u, v) = (p.dot(d), p.dot(n));
-                s = (s.0.min(u), s.1.max(u));
-                t = (t.0.min(v), t.1.max(v));
+            let mut width_m = f64::MAX;
+            for ring in &panels {
+                let of = |e: Pt2| ring.iter().map(|p| p.dot(e)).fold((f64::MAX, f64::MIN), |a, x| (a.0.min(x), a.1.max(x)));
+                let (u, v) = (of(d), of(n));
+                s = (s.0.min(u.0), s.1.max(u.1));
+                t = (t.0.min(v.0), t.1.max(v.1));
+                // How wide the panel is at its end: a green swells past that.
+                let end = ring.iter().filter(|p| p.dot(d) - u.0 < 1.0).map(|p| p.dot(n));
+                let end = end.fold((f64::MAX, f64::MIN), |a, x| (a.0.min(x), a.1.max(x)));
+                width_m = width_m.min(end.1 - end.0);
             }
             let at = |u: f64| Pt2::new(d.x * u + n.x * (t.0 + t.1) / 2.0, d.y * u + n.y * (t.0 + t.1) / 2.0);
-            Some(Run { from: at(s.0), to: at(s.1), width_m: t.1 - t.0 })
+            Some(Run { from: at(s.0), to: at(s.1), width_m })
         })
         .collect()
 }
 
 /// The walks across each run, reaching `beyond_m` past the park on each side: one
-/// between each panel and the next, and one round each end, `beyond_m` off it.
+/// between each panel and the next, one round each end, `beyond_m` off it, and one
+/// over the grass in the middle of each green.
 pub fn walks_across(nbhd: &Neighborhood, origin: &LngLat, beyond_m: f64) -> Vec<(Pt2, Pt2)> {
     let panels: Vec<Vec<Pt2>> = nbhd
         .open_space
@@ -152,16 +178,20 @@ pub fn walks_across(nbhd: &Neighborhood, origin: &LngLat, beyond_m: f64) -> Vec<
         let l = r.from.dist(r.to).max(1e-9);
         let d = Pt2::new((r.to.x - r.from.x) / l, (r.to.y - r.from.y) / l);
         let along = |p: &Pt2| p.sub(r.from).dot(d);
-        let mut spans: Vec<(f64, f64)> = panels
+        // Where along the run each panel starts and stops, and how far out it reaches.
+        let mut spans: Vec<(f64, f64, f64)> = panels
             .iter()
-            .filter(|ring| ring.iter().all(|p| r.side(*p).abs() < r.width_m / 2.0 + 0.5 && along(p) > -0.5 && along(p) < l + 0.5))
-            .map(|ring| ring.iter().map(along).fold((f64::MAX, f64::MIN), |a, s| (a.0.min(s), a.1.max(s))))
+            .filter(|ring| r.side(centroid(ring)).abs() < 1.0 && ring.iter().all(|p| along(p) > -0.5 && along(p) < l + 0.5))
+            .map(|ring| ring.iter().fold((f64::MAX, f64::MIN, 0.0), |a: (f64, f64, f64), p| (a.0.min(along(p)), a.1.max(along(p)), a.2.max(r.side(*p).abs()))))
             .collect();
         spans.sort_by(|a, b| a.0.total_cmp(&b.0));
         let (Some(first), Some(last)) = (spans.first(), spans.last()) else { continue };
-        let ends = [first.0 - beyond_m, last.1 + beyond_m];
-        for s in spans.windows(2).map(|w| (w[0].1 + w[1].0) / 2.0).chain(ends) {
-            let h = r.width_m / 2.0 + beyond_m;
+        let half = r.width_m / 2.0;
+        let mut at = vec![(first.0 - beyond_m, half), (last.1 + beyond_m, half)];
+        at.extend(spans.windows(2).map(|w| ((w[0].1 + w[1].0) / 2.0, half)));
+        at.extend(spans.iter().filter(|s| s.2 > half + 1.0).map(|s| ((s.0 + s.1) / 2.0, s.2)));
+        for (s, reach) in at {
+            let h = reach + beyond_m;
             let m = Pt2::new(r.from.x + d.x * s, r.from.y + d.y * s);
             out.push((Pt2::new(m.x - d.y * h, m.y + d.x * h), Pt2::new(m.x + d.y * h, m.y - d.x * h)));
         }
@@ -191,6 +221,58 @@ fn stretch(p: Pt2, d: Pt2, half: f64, clear: f64, site: &[Pt2]) -> Option<(f64, 
         }
     }
     best.filter(|(a, b)| b - a > 0.0)
+}
+
+/// Two panels of a run joined into one that swells to a green in the middle, or
+/// None where they're too short to hold 60,000 square feet of it.
+fn swelled(first: &[Pt2], next: &[Pt2], width_m: f64) -> Option<Vec<Pt2>> {
+    const STEPS: usize = 6;
+    let len = first[0].dist(next[1]);
+    let end = first[0].dist(first[3]);
+    let d = Pt2::new((next[1].x - first[0].x) / len, (next[1].y - first[0].y) / len);
+    let n = Pt2::new(-d.y, d.x);
+    let eased = |t: f64| t * t * (3.0 - 2.0 * t);
+    // The part that's 150 feet across all along has to be 60,000 square feet itself.
+    let big_enough = |w: f64| {
+        let t = (0..=100).map(|i| i as f64 / 100.0).find(|t| end + (w - end) * eased(*t) >= GREEN_ACROSS_M)?;
+        let long = len - 2.0 * SWELL_M * t;
+        (long > w && long * GREEN_ACROSS_M.max(0.96 * w) >= GREEN_AREA_M2).then_some(w)
+    };
+    let w = (0..30).find_map(|i| big_enough(width_m.max(end) + i as f64))?;
+    let out = |t: f64| (w - end) / 2.0 * eased(t);
+    let at = |p: Pt2, s: f64, o: f64| Pt2::new(p.x + d.x * s + n.x * o, p.y + d.y * s + n.y * o);
+    let ease = |p: Pt2, way: f64, side: f64| (0..=STEPS).map(move |i| { let t = i as f64 / STEPS as f64; at(p, way * SWELL_M * t, side * out(t)) }).collect::<Vec<Pt2>>();
+    let mut ring = ease(first[0], 1.0, -1.0);
+    ring.extend(ease(next[1], -1.0, -1.0).into_iter().rev());
+    ring.extend(ease(next[2], -1.0, 1.0));
+    ring.extend(ease(first[3], 1.0, 1.0).into_iter().rev());
+    Some(ring)
+}
+
+/// The `want` greens, no two sharing a panel, that leave the fewest of `ground`'s
+/// points more than 750 feet from the middle of one.
+fn best_greens(can: &[(usize, Vec<Pt2>)], want: usize, ground: &[Pt2]) -> Vec<usize> {
+    let near: Vec<Vec<bool>> = can.iter().map(|(_, ring)| { let c = centroid(ring); ground.iter().map(|p| p.dist(c) <= GREEN_WITHIN_M).collect() }).collect();
+    fn pick(from: usize, want: usize, can: &[(usize, Vec<Pt2>)], near: &[Vec<bool>], chosen: &mut Vec<usize>, best: &mut (usize, Vec<usize>)) {
+        let n = near.first().map_or(0, Vec::len);
+        let reached = (0..n).filter(|p| chosen.iter().any(|c| near[*c][*p])).count();
+        if reached > best.0 {
+            *best = (reached, chosen.clone());
+        }
+        if want == 0 {
+            return;
+        }
+        for i in from..can.len() {
+            if chosen.iter().all(|c| can[i].0 > can[*c].0 + 1) {
+                chosen.push(i);
+                pick(i + 1, want - 1, can, near, chosen, best);
+                chosen.pop();
+            }
+        }
+    }
+    let mut best = (0, Vec::new());
+    pick(0, want, can, &near, &mut Vec::new(), &mut best);
+    best.1
 }
 
 pub struct G4ALongPark;
@@ -253,7 +335,8 @@ impl PatternOperator for G4ALongPark {
             }
         }
 
-        let mut new_open_space = Vec::new();
+        // Each panel's run, and its ring: near side first, then the far one back.
+        let mut panels: Vec<(usize, Vec<Pt2>)> = Vec::new();
         let mut steps = Vec::new();
         for (r, run) in runs.iter().enumerate() {
             let len = run.from.dist(run.to);
@@ -265,26 +348,54 @@ impl PatternOperator for G4ALongPark {
                 let s = k as f64 * (each + params.walk_between_m);
                 let (a, b) = (at(run.from, e, s), at(run.from, e, s + each));
                 let ring = vec![Pt2::new(a.x - m.x, a.y - m.y), Pt2::new(b.x - m.x, b.y - m.y), Pt2::new(b.x + m.x, b.y + m.y), Pt2::new(a.x + m.x, a.y + m.y)];
-                new_open_space.push(OpenSpace {
-                    id: format!("{parcel_id}{LONG_PARK}{}_{}", r + 1, k + 1),
-                    polygon: Polygon::from_ring(local_to_ring(&ring, &origin)),
-                    kind: OpenSpaceKind::Park,
-                });
+                panels.push((r, ring));
             }
             steps.push(format!("run {}: {:.0} m long in {} panels of {:.0} m.", r + 1, len, count, each));
+        }
+        // Where two panels could be one green: in one run, and clear of every other park.
+        let can: Vec<(usize, Vec<Pt2>)> = (1..panels.len())
+            .filter(|i| panels[*i].0 == panels[*i - 1].0)
+            .filter_map(|i| Some((i - 1, swelled(&panels[i - 1].1, &panels[i].1, params.green_width_m)?)))
+            .filter(|(i, ring)| panels.iter().enumerate().all(|(j, q)| j == *i || j == *i + 1 || polygon_min_distance(ring, &q.1) > params.walk_between_m - 1.5))
+            .collect();
+        let ground: Vec<Pt2> = {
+            const STEP_M: f64 = 12.0;
+            let of = |f: fn(&Pt2) -> f64| site.iter().map(f).fold((f64::MAX, f64::MIN), |a, x| (a.0.min(x), a.1.max(x)));
+            let (x, y) = (of(|p| p.x), of(|p| p.y));
+            let (nx, ny) = (((x.1 - x.0) / STEP_M) as usize, ((y.1 - y.0) / STEP_M) as usize);
+            (0..=nx).flat_map(|i| (0..=ny).map(move |j| (i, j))).map(|(i, j)| Pt2::new(x.0 + STEP_M * i as f64, y.0 + STEP_M * j as f64)).filter(|p| point_in_polygon(*p, &site)).collect()
+        };
+        let chosen: Vec<&(usize, Vec<Pt2>)> = best_greens(&can, params.greens.round() as usize, &ground).into_iter().map(|i| &can[i]).collect();
+        let reached = ground.iter().filter(|p| chosen.iter().any(|g| centroid(&g.1).dist(**p) <= GREEN_WITHIN_M)).count() as f64 / ground.len().max(1) as f64;
+        steps.push(format!("{} greens, each two panels joined and swelled to {:.0} m: {:.0}% of the site is within 750 feet of the middle of one.", chosen.len(), params.green_width_m, 100.0 * reached));
+
+        let mut new_open_space = Vec::new();
+        let mut in_run = [0; 3];
+        for (i, (r, ring)) in panels.iter().enumerate() {
+            if chosen.iter().any(|g| g.0 + 1 == i) {
+                continue;
+            }
+            let ring = chosen.iter().find(|g| g.0 == i).map_or(ring, |g| &g.1);
+            in_run[*r] += 1;
+            new_open_space.push(OpenSpace {
+                id: format!("{parcel_id}{LONG_PARK}{}_{}", r + 1, in_run[*r]),
+                polygon: Polygon::from_ring(local_to_ring(ring, &origin)),
+                kind: OpenSpaceKind::Park,
+            });
         }
         let ground: f64 = new_open_space.iter().map(|o| o.polygon.area_m2()).sum();
         let trace = SubdivisionTrace {
             operator_name: self.name().into(),
             operator_source: self.source(),
             headline: format!(
-                "{} park panels {:.0} m wide in {} runs: {:.0} m², {:.0}% of the site.",
-                new_open_space.len(), params.width_m, runs.len(), ground, 100.0 * ground / area(&site)
+                "{} park panels {:.0} m wide in {} runs, {} of them swelling to a green: {:.0} m², {:.0}% of the site.",
+                new_open_space.len(), params.width_m, runs.len(), chosen.len(), ground, 100.0 * ground / area(&site)
             ),
             steps,
             caveats: vec![
                 "The panels' width and length are Ghent's. Where the runs go, and that there are three, is this generator's choice.".into(),
-                "The first run lies on the line P34 brings the light rail in on, so track may take part of its width.".into(),
+                "The first run lies on the line P34 brings the light rail in on, so track may take part of its width, and cross a green on it.".into(),
+                "A green's 750 feet is a straight line to its middle. A walk round the blocks is longer.".into(),
             ],
             seed,
             params: params.as_map(),
@@ -389,7 +500,7 @@ mod tests {
     #[test]
     fn panels_are_ghents_size_and_dont_touch() {
         let (n, o) = site(600.0, 600.0);
-        let sub = G4ALongPark.apply(&n, "S", &G4Params::defaults(), 1).unwrap();
+        let sub = G4ALongPark.apply(&n, "S", &G4Params { greens: 0.0, ..G4Params::defaults() }, 1).unwrap();
         assert!(sub.new_open_space.len() >= 9, "{}", sub.trace.headline);
         let rings: Vec<Vec<Pt2>> = sub.new_open_space.iter().map(|s| ring_to_local(&s.polygon.outer, &o)).collect();
         for r in &rings {
@@ -419,6 +530,44 @@ mod tests {
             let seen = seen_from(p, &runs);
             assert_eq!(seen.len(), if runs[0].side(p) == 0.0 { 1 } else { 2 });
         }
+    }
+
+    /// A green is 60,000 square feet of ground that's 150 feet across, no park comes
+    /// within a walk's width of another, and the runs read back as if it weren't there.
+    #[test]
+    fn greens_are_alexanders_size_and_leave_the_runs_alone() {
+        let (n, o) = site(620.0, 620.0);
+        let sub = G4ALongPark.apply(&n, "S", &G4Params::defaults(), 1).unwrap();
+        let rings: Vec<Vec<Pt2>> = sub.new_open_space.iter().map(|s| ring_to_local(&s.polygon.outer, &o)).collect();
+        let greens: Vec<&Vec<Pt2>> = rings.iter().filter(|r| r.len() > 5).collect();
+        assert_eq!(greens.len(), 3, "{:?}", sub.trace.steps);
+        for g in greens {
+            // Edge points come in facing pairs. Walk along them, and add up the ground
+            // where they stand 150 feet apart or more.
+            let mut ground = 0.0;
+            for i in 0..13 {
+                let (w0, w1) = (g[i].dist(g[27 - i]), g[i + 1].dist(g[26 - i]));
+                let long = (g[i].dist(g[i + 1]).powi(2) - ((w1 - w0) / 2.0).powi(2)).max(0.0).sqrt();
+                for k in 0..50 {
+                    let w = w0 + (w1 - w0) * (k as f64 + 0.5) / 50.0;
+                    if w >= GREEN_ACROSS_M { ground += w * long / 50.0; }
+                }
+            }
+            assert!(ground >= GREEN_AREA_M2, "{ground:.0} m² of it is 150 feet across");
+        }
+        for i in 0..rings.len() {
+            for j in 0..i {
+                assert!(polygon_min_distance(&rings[i], &rings[j]) > 7.0);
+            }
+        }
+        let after = apply_subdivision(&n, &sub);
+        let runs = runs_of(&after, &o);
+        assert!(runs.iter().all(|r| (r.width_m - 30.0).abs() < 0.2), "{runs:?}");
+        // One walk round each end, one between each panel and the next, one over each green.
+        assert_eq!(walks_across(&after, &o, 5.0).len(), 3 * 2 + (rings.len() - 3) + 3);
+        // The site's own corners are the last places without a green close by.
+        let far = [Pt2::new(0.0, 0.0), Pt2::new(200.0, 0.0), Pt2::new(-200.0, 0.0)];
+        assert!(far.iter().all(|p| rings.iter().any(|g| g.len() > 5 && centroid(g).dist(*p) < 240.0)));
     }
 
     #[test]

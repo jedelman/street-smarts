@@ -109,8 +109,8 @@ const PLAIN = {
     ? `All ${n("n_three_way")} crossings are T-junctions, which is good, though they're not very square.`
     : `${n("n_three_way")} of the ${n("n_intersections")} crossings are T-junctions, which is good, though they're not very square.`,
   p60_accessible_green: ({ n, m }) => n("n_qualifying_greens") === 0
-    ? `Not one proper big green. The parks here are long and thin, like Ghent's, and Alexander wants a green at least ${n("min_width_m")} metres across.`
-    : `There are ${n("n_qualifying_greens")} proper big greens, and ${m(/(\d+)% of buildings are within/)[1]}% of the buildings are within ${m(/within (\d+)m \(/)[1]} metres of one.`,
+    ? `Not one proper big green. Alexander wants a green at least ${m(/at least (\d+) feet across/)[1]} feet across.`
+    : `There are ${n("n_qualifying_greens")} proper big greens, each ${m(/at least (\d+) feet across/)[1]} feet across or more, and ${m(/(\d+)% of buildings are within/)[1]}% of the buildings are within ${m(/within (\d+) feet/)[1]} feet of the middle of one.`,
   p99_main_building: ({ n }) =>
     `There's one building that's clearly the big one, ${n("tallest_height_m")} metres tall and right near the middle. Everything else averages ${n("mean_other_height_m")}.`,
   p105_south_facing_outdoors: ({ m }) => {
@@ -119,9 +119,12 @@ const PLAIN = {
       ? `Most of the outdoor spaces sit on the sunny side of their building, ${sunny}% of them.`
       : `Only about half the outdoor spaces sit on the sunny side of their building. ${sunny}%.`;
   },
-  p121_path_shape: ({ n }) => n("n_two_point_straight_lines") > 0
-    ? `Most of these streets run dead straight, ${n("n_two_point_straight_lines")} of the ${n("n_streets")}. The ones worth lingering in open out into a square, ${n("n_opening_into_a_square")} of them.`
-    : `Every one of the ${n("n_streets")} paths widens out in the middle, like a place to linger.`,
+  p121_path_shape: ({ n, value }) => {
+    const wider = n("n_wider_between_walls"), square = n("n_opening_into_a_square");
+    if (value > 0.95) return `Every one of the ${n("n_streets")} paths widens out in the middle, like a place to linger.`;
+    if (wider + square === 0) return `None of the ${n("n_streets")} streets here opens out anywhere. They're for walking down, not for stopping in.`;
+    return `The streets worth lingering in open out in the middle. On ${wider} of them the houses step back, and ${square} more have a square. Alexander wants that on all ${n("n_streets")}.`;
+  },
   p160_building_edge: ({ n }) => `The buildings have interesting edges. ${n("n_buildings_with_real_wall_niches")} of the ${n("n_buildings")} even have a little nook in the wall.`,
   p52_network_of_paths_and_cars: () => `Where the footpaths cross the roads, they cross at odd angles. You'd want them square.`,
   p107_wings_of_light: ({ n }) => {

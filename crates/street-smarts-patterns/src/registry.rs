@@ -20,6 +20,7 @@ use crate::p127_intimacy_gradient::P127IntimacyGradient;
 use crate::p129_common_areas_at_the_heart::P129CommonAreasAtTheHeart;
 use crate::p130_entrance_room::P130EntranceRoom;
 use crate::p131_the_flow_through_rooms::P131TheFlowThroughRooms;
+use crate::p121_path_shape::P121PathShape;
 use crate::p124_activity_pockets::P124ActivityPockets;
 use crate::p126_something_roughly_in_the_middle::P126SomethingRoughlyInTheMiddle;
 use crate::p171_tree_places::P171TreePlaces;
@@ -127,6 +128,7 @@ pub fn all_operators_v01() -> Vec<Box<dyn DynOperator>> {
         Box::new(P53MainGateways),
         Box::new(P107WingsOfLight),
         Box::new(G1AFrontOfItsOwn),
+        Box::new(P121PathShape),
         Box::new(G2BrickNoTwoAlike),
         Box::new(G3FlatRoofBehindACornice),
         Box::new(BuildingShape),

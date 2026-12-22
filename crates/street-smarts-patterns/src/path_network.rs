@@ -115,7 +115,7 @@ use crate::prng::Prng;
 use crate::subdivision::{apply_subdivision, PatternOperator, Subdivision, SubdivisionTrace};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use crate::g04_a_long_park_with_houses_on_both_sides::{runs_of, walks_across};
+use crate::g04_a_long_park_with_houses_on_both_sides::{runs_of, walks_across, LONG_PARK};
 use crate::walking_streets::{between, blocks_of};
 use street_smarts_core::components::StreetClassification;
 use street_smarts_core::geometry::LngLat;
@@ -288,6 +288,11 @@ fn bulge_centerline(a_wgs: LngLat, b_wgs: LngLat, origin: &LngLat, row_width_m: 
     vec![a_wgs, local_to_lnglat(mid, origin), b_wgs]
 }
 
+/// A street this close to a park runs along it: half a street, a corner, and the way a
+/// green's edge eases back to its panel's. The next street over is a block away.
+const BESIDE_PARK_M: f64 = 20.0;
+/// The path over the middle of a green: room for two people to pass two (ours).
+const PATH_OVER_GRASS_M: f64 = 3.0;
 /// 20 feet, P49's widest local road.
 const ROADWAY_M: f64 = 6.09;
 
@@ -640,19 +645,27 @@ impl PathNetwork {
         let half = params.between_blocks_m / 2.0;
         let net = between(&rings, &walks_across(nbhd, origin, half), params.between_blocks_m);
         let first = runs.first();
+        let parks: Vec<(bool, Vec<Pt2>)> = nbhd
+            .open_space
+            .iter()
+            .filter(|o| o.kind == street_smarts_core::nir::OpenSpaceKind::Park && o.id.contains(LONG_PARK))
+            .map(|o| (o.id.contains(&format!("{LONG_PARK}1_")), crate::planar::ring_to_local(&o.polygon.outer, origin)))
+            .collect();
+        let first_run: Vec<&Vec<Pt2>> = parks.iter().filter(|p| p.0).map(|p| &p.1).collect();
+        let over_grass = |p: Pt2| parks.iter().any(|q| crate::planar::point_in_polygon(p, &q.1));
 
         let mut streets = Vec::new();
         let mut assigned = Vec::new();
         let (mut metres, mut through_m) = (0.0, 0.0);
         for (i, l) in net.lanes.iter().enumerate() {
             let (a, b) = net.ends(l);
-            // Beside a run: both ends about half a park and half a street from its middle line.
+            // Along the first run's northern edge, round the swell of any green on it.
             let beside = |r: &crate::g04_a_long_park_with_houses_on_both_sides::Run| {
-                let off = r.width_m / 2.0 + half;
-                (r.side(a).abs() - off).abs() < 3.0 && (r.side(b).abs() - off).abs() < 3.0 && r.side(a) * r.side(b) > 0.0
-                    && crate::planar::point_segment_distance(l_mid(a, b), r.from, r.to) < off + 3.0
+                let off = |p: Pt2| first_run.iter().map(|q| crate::convex_fill::edge_distance(p, q)).fold(f64::MAX, f64::min);
+                let along = b.sub(a).dot(r.to.sub(r.from)).abs() / (a.dist(b) * r.from.dist(r.to)).max(1e-9);
+                r.side(a) > 0.0 && r.side(b) > 0.0 && along > 0.5 && [a, b, l_mid(a, b)].into_iter().all(|p| off(p) < BESIDE_PARK_M)
             };
-            let class = if first.is_some_and(|r| beside(r) && r.side(a) > 0.0) {
+            let class = if first.is_some_and(beside) {
                 StreetClassification::Arterial
             } else if l.crossing {
                 StreetClassification::Pedestrian
@@ -673,7 +686,7 @@ impl PathNetwork {
                 // A walking street is paved wall to wall. The ones wheels use keep to a
                 // 20-foot roadway (P49: "17 to 20 feet is quite enough"; the fire code's
                 // clear width is the same 20), with a planted strip each side.
-                row_width_m: Some(if class == StreetClassification::Pedestrian { params.between_blocks_m } else { params.between_blocks_m.min(ROADWAY_M) }),
+                row_width_m: Some(if l.crossing && over_grass(l_mid(a, b)) { PATH_OVER_GRASS_M } else if class == StreetClassification::Pedestrian { params.between_blocks_m } else { params.between_blocks_m.min(ROADWAY_M) }),
                 // P51's grass is for the lanes wheels use. A walking street with shops down
                 // both sides is stone from wall to wall, as El Born's are.
                 surface: Some(match class {

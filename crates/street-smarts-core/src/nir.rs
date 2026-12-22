@@ -87,7 +87,8 @@ pub struct TransitStation {
 /// `Tree.form`: "meadow" (P172's grasses and flowers, intermingled, "without
 /// bare earth"). It lies under everything else the plan places, so its
 /// polygon may be the whole site; renderers draw it just below grade, where
-/// it shows only where nothing else stands.
+/// it shows only where nothing else stands. "paving" (P121) is a walking
+/// street's whole floor, wall to wall, and lies level with the street.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GroundCover {
     pub id: String,

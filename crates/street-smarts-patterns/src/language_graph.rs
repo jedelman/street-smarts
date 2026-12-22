@@ -119,6 +119,12 @@ pub const LANGUAGE: &[PatternNode] = &[
         why: "Local pattern G1, from Ghent (Norfolk), not Alexander: cuts each block P107 shaped into houses that share side walls, each with its own front, height and court side, which is what P108 Connected Buildings asks for, so P108 itself has nothing left to join. Samples P29's field at each house. Before every stage that works per building (roofs, porches, rooms, doors), so each of those happens once per house.",
     },
     PatternNode {
+        id: "p121_path_shape", alexander_number: Some(121),
+        requires: &["g01_a_front_of_its_own", "path_network", "p61_small_public_squares"],
+        completes: &["path_network"],
+        why: "moves the finished fronts so walking streets open out in the middle, on a plan that bends as El Born's does. It moves every corner in the plan by one smooth rule, so it needs the houses cut (G1), the streets laid and the squares placed (a street that already opens into a square is left alone), and has to come before anything that reads a wall or a street (roofs, porches, doors, shops, trees).",
+    },
+    PatternNode {
         id: "g02_brick_no_two_alike", alexander_number: None,
         requires: &["g01_a_front_of_its_own"], completes: &["g01_a_front_of_its_own"],
         why: "Local pattern G2, from Ghent: gives each of G1's houses a wall of its own, mostly brick, never its neighbor's, so a row reads as houses.",

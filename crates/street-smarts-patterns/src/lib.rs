@@ -42,6 +42,7 @@ pub mod p53_main_gateways;
 pub mod p61_chain;
 pub mod p61_small_public_squares;
 pub mod p197_thick_walls;
+pub mod p121_path_shape;
 pub mod p124_activity_pockets;
 pub mod p116_cascade_of_roofs;
 pub mod p117_sheltering_roof;
