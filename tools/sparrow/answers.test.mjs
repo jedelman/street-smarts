@@ -4,7 +4,7 @@
 // every pattern named must be the one the element's own record names.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readElements, patternsOf, nounOf, answerOf, promptOf, touchable, arrivalOf, PATTERNS, usesLine } from "../../public/sparrow/answers.js";
+import { readElements, patternsOf, nounOf, answerOf, promptOf, touchable, arrivalOf, labelOf, byPattern, PATTERNS, usesLine } from "../../public/sparrow/answers.js";
 import { smoothDamp, smoothDampAngle, angleTo, shotWeight, bankFor } from "../../public/sparrow/camerawork.js";
 import { createGovernor, median, scaleRange } from "../../public/sparrow/governor.js";
 
@@ -194,4 +194,19 @@ test("the camera backs away until what you touched is on screen, and won't back 
   assert.equal(distanceToShow([[0, 0.5, -3]], look, 0, 0.3, opts), 1.2);
   // Behind the camera (on its side of you, beyond it): no distance shows it.
   assert.equal(distanceToShow([[0, 1, 30]], look, 0, 0.3, opts), null);
+});
+
+test("a house in a row names the local patterns that made it, by their own names", () => {
+  const house = { ...el("buildings", "building_shaped", "p108_merged_3_building_h02"), typology: "g01_house_v01", floors: 6, uses: "pwwlll" };
+  assert.deepEqual(patternsOf(house), [108, 9, "G1", "G2", "G3"]);
+  assert.deepEqual(patternsOf({ ...house, floors: 2 }), [108, 9, "G1", "G2"], "G3 starts at three stories");
+  assert.ok(answerOf(house).includes("G1 A Front of Its Own: a block is a row of houses, each with its own front, door and height, as in Ghent."));
+  assert.ok(!answerOf(house).some((l) => /PG\d/.test(l)));
+  assert.equal(nounOf({ ...house, kind: "roof_flat" }), "roof of a six-story building");
+});
+
+test("Alexander's patterns come first, in number order, then the local ones", () => {
+  assert.deepEqual(["G2", 171, 9, "G1", 95].sort(byPattern), [9, 95, 171, "G1", "G2"]);
+  assert.equal(labelOf(95), "P95");
+  assert.equal(labelOf("G1"), "G1");
 });

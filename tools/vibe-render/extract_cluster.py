@@ -18,6 +18,10 @@ then keep every building whose own centroid sits within `radius_m` of the
 anchor's centroid. A real, honest proxy for "one building complex," not a
 guess at a naming convention that doesn't hold uniformly.
 
+Houses in a row round one block (`row.block`, local pattern G1) count as one
+building here, with one centroid between them, so a cluster is whole blocks and
+never half a row.
+
 Real open space / streets / activity nodes are kept too, by the same
 real-distance test against their own centroid -- so a cluster's own
 plaza, pockets, and connecting paths render alongside it, not just bare
@@ -80,12 +84,36 @@ def clip_to_square(ring, center, half_m):
     return ring_out + [ring_out[0]]
 
 
+def block_centroids(buildings):
+    """Each building's centroid, by id; a house in a row gets its whole block's,
+    the houses' centroids averaged by the ground each covers."""
+    def ground(ring):
+        k = math.cos(math.radians(ring[0]["lat"]))
+        return abs(sum(a["lng"] * k * b["lat"] - b["lng"] * k * a["lat"] for a, b in zip(ring, ring[1:]))) / 2
+
+    blocks = {}
+    for b in buildings:
+        if b["polygon"]["outer"]:
+            blocks.setdefault((b.get("row") or {}).get("block") or b["id"], []).append(b)
+    out = {}
+    for houses in blocks.values():
+        cs = [centroid(b["polygon"]["outer"]) for b in houses]
+        if len(houses) == 1:
+            c = cs[0]
+        else:
+            ws = [ground(b["polygon"]["outer"]) for b in houses]
+            c = tuple(sum(w * p[i] for w, p in zip(ws, cs)) / sum(ws) for i in (0, 1))
+        out.update({b["id"]: c for b in houses})
+    return out
+
+
 def pick_densest_anchor(building_centroids, radius_m):
     """The building with the most real neighbors within radius_m -- a
     real, non-arbitrary choice when the caller doesn't name one."""
     best_id, best_n = None, -1
+    spots = set(building_centroids.values())  # one per block, so a long row doesn't win by itself
     for bid, c in building_centroids.items():
-        n = sum(1 for oid, oc in building_centroids.items() if oid != bid and dist_m(c, oc) <= radius_m)
+        n = sum(1 for oc in spots if oc != c and dist_m(c, oc) <= radius_m)
         if n > best_n:
             best_id, best_n = bid, n
     return best_id
@@ -102,7 +130,7 @@ def main():
     with open(args.input) as f:
         nbhd = json.load(f)
 
-    building_centroids = {b["id"]: centroid(b["polygon"]["outer"]) for b in nbhd["buildings"] if b["polygon"]["outer"]}
+    building_centroids = block_centroids(nbhd["buildings"])
     if not building_centroids:
         print("! no real buildings in the input -- nothing to cluster", file=sys.stderr)
         sys.exit(1)

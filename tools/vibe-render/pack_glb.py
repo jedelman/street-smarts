@@ -492,6 +492,8 @@ def add_trees_file(path, trees):
 #             front meets the street ("storefront", or "house", "flats" and
 #             "institution", which keep their doors and windows), the business,
 #             the element's source and the first floor's height (tools/ghent)
+#   doors     rows of [building, color]: a house's own door, where a pattern
+#             chose its color (local pattern G2)
 # About 120 KB for clean_baseline's 9,784 openings.
 
 def add_detail(gltf, bin_chunk, detail):
@@ -532,6 +534,9 @@ def add_detail(gltf, bin_chunk, detail):
                   "rows": [[x["wall"], r2(x["lo"]), r2(x["hi"]), r2(x["door"]), r2(x["door_width"]), r2(x["door_height"]),
                             1 if x.get("arcade") else 0, 1 if x.get("p87") else 0] + extra(x) for x in shops]},
     }
+    if detail.get("doors"):
+        table["detail"]["doors"] = {"fields": ["building", "color"],
+                                    "rows": [[intern(b), color] for b, color in detail["doors"].items()]}
     gltf["buffers"][0]["byteLength"] = len(blob)
     return gltf, bytes(blob)
 

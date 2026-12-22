@@ -27,7 +27,7 @@ import { renderPlan } from "./sitemap.js";
 import { sound } from "./sound.js";
 import { smoothDamp, smoothDampAngle, angleTo, shotWeight, bankFor, fovFor, swingToward, distanceToShow } from "./camerawork.js";
 import { createGovernor, median, scaleRange } from "./governor.js";
-import { touchable, promptOf, answerOf, arrivalOf, patternsOf, PATTERNS } from "./answers.js";
+import { touchable, promptOf, answerOf, arrivalOf, patternsOf, labelOf, byPattern, PATTERNS } from "./answers.js";
 import { makeVoices, pickOpinion, lineFor, questionLine, tidy } from "./chorus.js";
 import { computeFlows, lineFor as flowLineFor, summaryLine as flowSummary } from "./flows.js";
 import { buildFlowLines } from "./flowlines.js";
@@ -246,7 +246,7 @@ let present = [];
   people = populate();
   if (CHORUS_URL) fetch(CHORUS_URL).then((r) => (r.ok ? r.json() : null)).then((c) => { if (c && c.version === 1) chorus = c; }).catch(() => {});
   indexTouchables();
-  present = [...new Set([...site.elements, ...shopTouchables].flatMap((e) => patternsOf(e)))].sort((a, b) => a - b);
+  present = [...new Set([...site.elements, ...shopTouchables].flatMap((e) => patternsOf(e)))].sort(byPattern);
   try { for (const n of JSON.parse(localStorage.getItem(metKey()) || "[]")) if (present.includes(n)) met.add(n); } catch { /* fresh */ }
   updateMet();
   spawn();
@@ -745,8 +745,8 @@ function meet(el) {
     if (met.has(n) || !present.includes(n)) continue;
     met.add(n);
     try { localStorage.setItem(metKey(), JSON.stringify([...met])); } catch { /* not kept */ }
-    logLine(`New: P${n} ${PATTERNS[n].name} (${met.size} of ${present.length})`, "new");
-    sound.chime(n);
+    logLine(`New: ${labelOf(n)} ${PATTERNS[n].name} (${met.size} of ${present.length})`, "new");
+    sound.chime(typeof n === "number" ? n : present.indexOf(n)); // a local pattern has no number to pitch
     updateMet();
   }
 }
@@ -757,8 +757,8 @@ function updateMet() {
   list.innerHTML = "";
   for (const n of present) {
     const li = document.createElement("li");
-    if (met.has(n)) li.innerHTML = `<b>P${n}</b> ${PATTERNS[n].name}<span>${PATTERNS[n].gist}</span>`;
-    else { li.className = "unmet"; li.innerHTML = `<b>P${n}</b> <span>not met yet</span>`; }
+    if (met.has(n)) li.innerHTML = `<b>${labelOf(n)}</b> ${PATTERNS[n].name}<span>${PATTERNS[n].gist}</span>`;
+    else { li.className = "unmet"; li.innerHTML = `<b>${labelOf(n)}</b> <span>not met yet</span>`; }
     list.appendChild(li);
   }
 }

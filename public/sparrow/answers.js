@@ -37,7 +37,16 @@ export const PATTERNS = {
   171: { name: "Tree Places", gist: "trees planted to make places: avenues, squares, groves, a spreading tree" },
   172: { name: "Garden Growing Wild", gist: "the open ground grows as meadow, with no bare earth" },
   64: { name: "Pools and Streams", gist: "the rain kept above ground, in ponds and streams you can walk beside" },
+  // Local patterns, measured in Ghent, Norfolk, not Alexander's (docs/local-patterns.md).
+  G1: { name: "A Front of Its Own", gist: "a block is a row of houses, each with its own front, door and height, as in Ghent" },
+  G2: { name: "Brick, No Two Alike", gist: "mostly brick, as in Ghent, and never the neighbor's brick" },
+  G3: { name: "A Flat Roof Behind a Cornice", gist: "Ghent's tall houses end in a line, not a slope" },
 };
+
+/** How a pattern is written: Alexander's by number ("P95"), a local one by its own name ("G1"). */
+export const labelOf = (n) => (typeof n === "number" ? `P${n}` : n);
+/** Alexander's patterns in number order, then the local ones. */
+export const byPattern = (a, b) => (typeof a === typeof b ? (a < b ? -1 : a > b ? 1 : 0) : typeof a === "number" ? -1 : 1);
 
 // The walk's businesses (shopfronts.js BUSINESSES), as nouns.
 const SHOP_NOUNS = Object.fromEntries(BUSINESSES.map((b) => [b.id, b.noun]));
@@ -139,6 +148,10 @@ export function patternsOf(el) {
         if (/^p107_/.test(el.typology || "")) add(107);
         if (has(/^p108_merged_/)) add(108);
         if (/w/.test(el.uses || "")) add(9);
+        if (/^g01_/.test(el.typology || "")) {
+          add("G1"); add("G2"); // every house in a row gets both
+          if (el.floors >= 3) add("G3"); // G3Params.min_stories
+        }
       }
   }
   return out;
@@ -179,6 +192,8 @@ export function nounOf(el) {
     case "street": return "street";
     case "building_shaped": return storied(/courtyard/.test(el.typology || "") ? "courtyard building" : "building");
     case "building_unshaped": return "building pad, not yet shaped";
+    case "cornice": return "cornice";
+    case "roof_flat":
     case "roof": return el.floors > 0 && el.floors <= 12 ? `roof of a ${NUMBER[el.floors]}-story building` : "roof";
     case "roof_garden": return "roof garden";
     case "canopy_arcade": return "arcade";
@@ -248,7 +263,7 @@ export function answerOf(el) {
   }
   for (const num of nums) {
     const pat = PATTERNS[num];
-    if (pat) lines.push(`P${num} ${pat.name}: ${pat.gist}.`);
+    if (pat) lines.push(`${labelOf(num)} ${pat.name}: ${pat.gist}.`);
   }
   return lines;
 }
@@ -290,7 +305,7 @@ export function arrivalOf(el) {
   if (/^(plaza|common|pocket|undecided)$/.test(k)) return `Into ${article(n)} ${n}.`;
   if (/^(local|pedestrian|arterial|street)(_grass)?$/.test(k)) return `Onto ${article(n)} ${n}.`;
   if (k === "roof_garden") return "Down into a roof garden.";
-  if (k === "roof") return "Up on a roof.";
+  if (k === "roof" || k === "roof_flat" || k === "cornice") return "Up on a roof.";
   if (k === "canopy_arcade" || k === "canopy_gallery") return `Up on ${article(n)} ${n}.`;
   return null;
 }
