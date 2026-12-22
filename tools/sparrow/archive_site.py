@@ -64,7 +64,8 @@ def main():
     if not (d / "model.glb").exists():
         raise SystemExit(f"missing {d / 'model.glb'}")
     # walkmask.json + walkmask.bin: where the build's people walk (the walk uses an archived build's own, or none).
-    names = [n for n in ("model.glb", "numbers.json", "chorus.json", "thumb.jpg", "showcase.json", "walkmask.json", "walkmask.bin")
+    # trees.bin: the shape of each tree's crown (without it they're drawn round).
+    names = [n for n in ("model.glb", "numbers.json", "chorus.json", "thumb.jpg", "showcase.json", "walkmask.json", "walkmask.bin", "trees.bin")
              if (d / n).exists()]
     shots = []
     if (d / "showcase.json").exists():

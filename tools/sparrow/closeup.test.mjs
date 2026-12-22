@@ -38,6 +38,7 @@ test("the dioramas: both places, before and after, valid and small", () => {
       const sent = gzipSync(readFileSync(path)).length; // as a visitor fetches it
       assert.ok(sent < 400 * 1024 && bytes < 1.5 * 1024 * 1024, `${p[when].file}: ${sent} bytes sent, ${bytes} raw`);
       assert.ok(g.extensionsRequired.includes("KHR_mesh_quantization"));
+      for (const m of g.meshes) for (const lim of [...g.accessors[m.primitives[0].attributes.POSITION].min, ...g.accessors[m.primitives[0].attributes.POSITION].max]) assert.ok(Math.abs(lim) < 32500, `${p[when].file} ${m.name}: no corner near the edge of 16 bits, where rounding wraps it across the model`);
       assert.ok(g.materials.some((m) => m.name === "plinth"), "it stands on a plinth");
       for (const k of ["asphalt_m2", "trees", "shop_fronts"]) assert.ok(Number.isFinite(p[when].measures[k]));
     }

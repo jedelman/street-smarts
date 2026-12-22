@@ -1,6 +1,6 @@
 {
  "version": 1,
- "note": "Made by tools/ghent/diorama.mjs from two models of the same survey, cut to the same box; where the box cuts through a building, a dark face closes it. Baked in: the buildings as measured, the trees, and each shop front's lit windows and a plain sign board. Left out: the shop fronts' awnings, hanging signs and what stands outside them (tables, benches, planters, window boxes); the front walks, shrubs and hedges; the people; the lamps; the signs' lettering. The door each converted building beside the courtyard opens onto it, where its middle window was, is ours: the one exception to keeping doors and windows where they are.",
+ "note": "Made by tools/ghent/diorama.mjs from two models of the same survey, cut to the same box; where the box cuts through a building, a dark face closes it. Baked in: the buildings as measured, the trees (their leaves in the clumps the laser saw; trunks and limbs drawn), and each shop front's lit windows and a plain sign board. Left out: the shop fronts' awnings, hanging signs and what stands outside them (tables, benches, planters, window boxes); the front walks, shrubs and hedges; the people; the lamps; the signs' lettering. The door each converted building beside the courtyard opens onto it, where its middle window was, is ours: the one exception to keeping doors and windows where they are.",
  "before": {
   "id": "ghent-baseline",
   "title": "The baseline proposal, lived in"
@@ -33,7 +33,7 @@
    "orbit": "87deg 55deg auto",
    "before": {
     "file": "closeup/street-before.glb",
-    "bytes": 503856,
+    "bytes": 499300,
     "measures": {
      "asphalt_m2": 879,
      "soft_m2": 0,
@@ -48,7 +48,7 @@
    },
    "after": {
     "file": "closeup/street-after.glb",
-    "bytes": 544392,
+    "bytes": 519972,
     "measures": {
      "asphalt_m2": 9,
      "soft_m2": 356,
@@ -86,7 +86,7 @@
    "orbit": "29deg 55deg auto",
    "before": {
     "file": "closeup/courtyard-before.glb",
-    "bytes": 852828,
+    "bytes": 893364,
     "measures": {
      "asphalt_m2": 2441,
      "soft_m2": 0,
@@ -101,7 +101,7 @@
    },
    "after": {
     "file": "closeup/courtyard-after.glb",
-    "bytes": 943780,
+    "bytes": 950544,
     "measures": {
      "asphalt_m2": 1139,
      "soft_m2": 716,

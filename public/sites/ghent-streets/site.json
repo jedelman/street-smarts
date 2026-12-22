@@ -6,6 +6,7 @@
  "pipeline": "adaptive reuse",
  "model": "model.glb",
  "buildings": "buildings.json",
+ "crowns": "trees.bin",
  "numbers": "numbers.json",
  "renderers": {
   "money": "money.js",

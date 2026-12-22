@@ -43,6 +43,10 @@ each site is a bundle: a page, a `site.json`, and the modules that render its ow
   first and ahead of where you're going, draws each in place of its masses, and gives it frames, railings and steps
   close up. A tile's file name carries its contents' hash, so it can be cached for good (`public/_headers`). A tile
   that won't load leaves its masses standing;
+- `crowns` (optional): each tree's clumps of branches, one entry for each of the model's trees, in its order: a count,
+  then for each clump five bytes, east and north of the trunk (signed) and up, in 0.2 m, and half its width and height,
+  in 0.05 m. The walk grows each tree's trunk and limbs out to them (`public/sparrow/grove.js`, the same file as the
+  Ghent Streets explorer's); a tree with none grows by its kind's habit. A site without `crowns` has round ones;
 - `tours`: each a title, a note and stops. A stop is `{ "pattern": n }` (the nearest place that pattern made, for
   a generated plan whose elements change every render), `{ "element": "<source id>" }`, or
   `{ "waypoint": "<id>" }` (a waypoint the model carries: where to stand, what to look at). One tour starts from

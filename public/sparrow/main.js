@@ -156,6 +156,9 @@ let present = [];
   // The buildings as measured, where the site has them: an index now, their tiles as you go (measured.js).
   const BUILDINGS_URL = ARCHIVED ? beside("buildings.json") : fromSite(SITE.buildings);
   const tilesReady = BUILDINGS_URL ? fetch(BUILDINGS_URL).then((r) => (r.ok ? r.json() : null)).then((d) => (d && d.version === 1 ? d : null)).catch(() => null) : Promise.resolve(null);
+  // Each tree's clumps of branches, where the site has them (trees.js); without them its trees are round.
+  const CROWNS_URL = ARCHIVED ? beside("trees.bin") : fromSite(SITE.crowns);
+  const crownsReady = CROWNS_URL ? fetch(CROWNS_URL).then((r) => (r.ok ? r.arrayBuffer() : null)).then((b) => b && new Uint8Array(b)).catch(() => null) : Promise.resolve(null);
   try {
     const [s, v] = await Promise.all([
       loadSite(GLB_URL, (p) => setLoading(p == null ? "Laying the streets…" : `Laying the streets… ${Math.round(p * 100)}%`, p), tilesReady),
@@ -198,11 +201,11 @@ let present = [];
     trees = buildTrees(scene, site.trees, site.elements, (x, z, fromY) => {
       const hit = castDownModel(x, fromY, z, fromY + 5);
       return hit ? hit.point.y : world.floorY;
-    }, blobTexture());
+    }, blobTexture(), { clumps: await crownsReady, coarse: COARSE });
     for (const tr of trees.list) {
       if (!tr.el) continue;
       tr.el.center = new THREE.Vector3(tr.x, tr.cy, tr.z);
-      tr.el.box = new THREE.Box3(new THREE.Vector3(tr.x - tr.r, tr.ground, tr.z - tr.r), new THREE.Vector3(tr.x + tr.r, tr.top, tr.z + tr.r));
+      tr.el.box = tr.box ? tr.box.clone() : new THREE.Box3(new THREE.Vector3(tr.x - tr.r, tr.ground, tr.z - tr.r), new THREE.Vector3(tr.x + tr.r, tr.top, tr.z + tr.r));
       tr.el.tree = tr;
     }
   }
@@ -392,8 +395,8 @@ function firstHit(far, withTrees = true) {
   if (b && (!best || b.distance < best.distance)) { b.prop = true; b.el = null; best = b; }
   const sc = sculptures ? sculptures.bvh.raycastFirst(_ray, THREE.DoubleSide, 0, far) : null;
   if (sc && (!best || sc.distance < best.distance)) { sc.el = sculptures.elementOfHit(sc); best = sc; }
-  const tr = trees && withTrees && !eraHides("trees") ? trees.bvh.raycastFirst(_ray, THREE.DoubleSide, 0, far) : null;
-  if (tr && (!best || tr.distance < best.distance)) { tr.el = trees.elementOfHit(tr); best = tr; }
+  const tr = trees && withTrees && !eraHides("trees") ? trees.raycastFirst(_ray, best ? Math.min(far, best.distance) : far) : null;
+  if (tr && (!best || tr.distance < best.distance)) best = tr;
   return best;
 }
 function castDown(x, y, z, far = 400, withTrees = true) {
@@ -433,8 +436,9 @@ function collide(dt) {
   for (const s of site.solids) if (bird.pos.x > s.box.min.x - 1 && bird.pos.x < s.box.max.x + 1 && bird.pos.z > s.box.min.z - 1 && bird.pos.z < s.box.max.z + 1) bvhs.push(s.bvh);
   if (benchSet) bvhs.push(benchSet.bvh);
   if (sculptures) bvhs.push(sculptures.bvh);
-  if (trees && !eraHides("trees")) bvhs.push(trees.bvh);
-  for (let pass = 0; pass < 2; pass++) for (const bvh of bvhs) {
+  const crowns = trees && !eraHides("trees") ? trees : null;
+  if (crowns && crowns.bvh) bvhs.push(crowns.bvh);
+  for (let pass = 0; pass < 2; pass++) { if (crowns && crowns.pushOut) crowns.pushOut(seg, R); for (const bvh of bvhs) {
     cbox.makeEmpty();
     cbox.expandByPoint(seg.start).expandByPoint(seg.end);
     cbox.min.addScalar(-R); cbox.max.addScalar(R);
@@ -450,7 +454,7 @@ function collide(dt) {
         }
       },
     });
-  }
+  } }
   newPos.set(seg.end.x, seg.end.y - R, seg.end.z);
   push.subVectors(newPos, bird.pos);
   let up = push.y > Math.abs(dt * bird.vel.y * 0.25) && push.y > 1e-5;
@@ -1073,7 +1077,7 @@ function tapAt(x, y) {
   if (el && el.tree) {
     // A tree: fly up and perch on top of its crown, then say what it is.
     const tr = el.tree;
-    goal = { point: new THREE.Vector3(tr.x, tr.top, tr.z), el, stopDist: 0.6, land: true, arrived: () => touch(el) };
+    goal = { point: tr.perch ? tr.perch.clone() : new THREE.Vector3(tr.x, tr.top, tr.z), el, stopDist: 0.6, land: true, arrived: () => touch(el) };
     pingAt(goal.point);
     return;
   }

@@ -25,7 +25,9 @@ jason-edelman.org's ghent-streets/data/scripts/buildings, whose README says how)
   - trees: each crown the laser saw, as tall and as wide as it is, its branches starting where the survey's returns start
     under it; the City's inventory gives its species and trunk where the two match. An inventory tree with no crown over
     it, or that falls on a roof, is left out; a young tree the laser can't tell from what's round it keeps the size its
-    trunk's diameter gives (the explorer's allometry). Coloured for late November (ours);
+    trunk's diameter gives (the explorer's allometry). Each crown is drawn as the clumps of branches the laser saw in it,
+    bare, in February (trees.bin); the trunk, limbs, twigs and leaves that join them are drawn (public/sparrow/grove.js), as
+    is the whole shape of a young or new tree, by its kind's habit. Coloured for late November (ours);
   - the ground: measured where tools/ghent/surfaces.py measured it, from the LiDAR and USDA's NAIP photograph (flown
     20 June 2025). A lot is a lawn but for its paving, asphalt or concrete, where the two agree it isn't grass (and,
     under and near the trees, where the paving they found runs on into what the laser alone reads as asphalt); under
@@ -38,6 +40,7 @@ Run:  tools/vibe-render/.venv/bin/python tools/ghent/build.py [--check]
       --check: rebuild in memory and fail if the committed site.json or numbers.json differ.
 """
 
+import base64
 import copy
 import hashlib
 import json
@@ -697,6 +700,18 @@ def everyday_bundle(parcels, plan, detail, doors):
     }
 
 
+def clumps_from(shape, dx, dy):
+    """A tree's clumps (a count, then five bytes each, the first two metres east and north of its trunk in 0.2 m), its trunk
+    moved so that what stood at the old one is dx, dy from the new."""
+    out = bytearray(shape)
+    for i in range(1, len(out), 5):
+        for j, d in ((i, dx), (i + 1, dy)):
+            v = (out[j] - 256 if out[j] > 127 else out[j]) + round(d / 0.2)
+            assert -128 <= v <= 127, "a clump too far from its trunk"
+            out[j] = v & 255
+    return bytes(out)
+
+
 def main(check=False, baseline=None):
     S = json.load(open(SURVEY))
     PR = json.load(open(PROPOSAL))
@@ -709,19 +724,25 @@ def main(check=False, baseline=None):
     # and spread from it; one with no crown there, or that falls on a roof or on another tree's point, is left out; and
     # the trees the inventory doesn't have join it, no species given. Each: x, y, form, trunk (inches), species, top, crown,
     # and the height its branches start at (None where the laser's returns under its crown don't say).
+    # Last, the clumps of branches it found in the crown: a count, then five bytes each (plants.json's "about" says which).
     PL = json.load(open(PLANTS))
-    gone, seen = set(PL["gone"]), {t[0]: t[1:] for t in PL["trees"]}
+    packed, clumps, at = base64.b64decode(PL["clumps"]), [], 0
+    while at < len(packed):
+        clumps.append(packed[at:at + 1 + 5 * packed[at]])
+        at += len(clumps[-1])
+    assert len(clumps) == len(PL["trees"]) + len(PL["more"]), "plants.json's clumps don't match its trees"
+    gone, seen = set(PL["gone"]), {t[0]: (*t[1:5], t[5] if len(t) > 5 else None, c) for t, c in zip(PL["trees"], clumps)}
     n_listed, listed = len(S["trees"]), []
     for k, (x, y, form, dbh, name, *measured) in enumerate(S["trees"]):
         if k in seen:
-            x, y, r, h, *base = seen[k]
-            listed.append((x, y, form, dbh, name, h, r or None, base[0] if base else None))
+            x, y, r, h, base, shape = seen[k]
+            listed.append((x, y, form, dbh, name, h, r or None, base, shape))
         elif k not in gone:
-            listed.append((x, y, form, dbh, name, measured[0] if measured else None, None, None))
+            listed.append((x, y, form, dbh, name, measured[0] if measured else None, None, None, b"\0"))
     carriage_mid = unary_union([LineString(st["line"]).buffer(STREET_HALF.get(st["row"], 4.5) - 0.3, cap_style="flat") for st in S["streets"] if len(st["line"]) >= 2])
     shapely.prepare(carriage_mid)
     found = []
-    for x, y, r, h, *base in PL["more"]:
+    for (x, y, r, h, *base), shape in zip(PL["more"], clumps[len(PL["trees"]):]):
         q = Point(x, y)
         if carriage_mid.contains(q):  # the laser saw a crown, not a trunk: one whose middle hangs over a street stands at its side
             e = min((g.exterior for g in polys(carriage_mid)), key=q.distance)
@@ -730,7 +751,8 @@ def main(check=False, baseline=None):
             if d > r:
                 continue
             x, y = round(e.x + (e.x - x) / d * 0.6, 2), round(e.y + (e.y - y) / d * 0.6, 2)
-        found.append((x, y, "found", None, None, h, r, base[0] if base else None))
+            shape = clumps_from(shape, q.x - x, q.y - y)  # its branches stay where the laser saw them
+        found.append((x, y, "found", None, None, h, r, base[0] if base else None, shape))
     S["trees"] = listed + found
     # The third change to the baseline (carfree.py): car-free, as the Upcycle the Suburbs model draws it. Its new
     # buildings join the survey's after them, so every building index the proposal holds still points where it did.
@@ -1341,7 +1363,7 @@ def main(check=False, baseline=None):
     new_foot = unary_union([all_polys[bi] for bi in job_of]).buffer(0.5) if job_of else Polygon()
     passages = unary_union([c["passage"] for c in courts]).buffer(-0.3) if courts else Polygon()
     tcount = {"listed": 0, "found": 0, "for_buildings": 0, "for_passages": 0}
-    for k, (x, y, form, dbh, name, top, crown, base) in enumerate(S["trees"]):
+    for k, (x, y, form, dbh, name, top, crown, base, shape) in enumerate(S["trees"]):
         # A tree where a new building or a passage's paving would go comes down in this change, and is counted.
         for key, area in (("for_buildings", new_foot), ("for_passages", passages)):
             if area.contains(Point(x, y)):
@@ -1362,7 +1384,7 @@ def main(check=False, baseline=None):
                     cr = min(cr, max(0.6, (th - low) / (pack_glb.CROWN_SQUASH - crown_low)))
             tcount["found" if form == "found" else "listed"] += 1
             trees.append({"x": x, "y": y, "form": form, "id": f"tree:{k}", "height_m": th,
-                          "crown_radius_m": round(cr, 2), "typology": name or None, "floors": dbh or None,
+                          "crown_radius_m": round(cr, 2), "typology": name or None, "floors": dbh or None, "clumps": shape,
                           **({"crown_base_m": base} if base is not None else {})})
     # And the trees this change plants along its streets: drawn at about ten years' growth, species not chosen (ours), each
     # pruned up so that its crown clears the street by 13 ft 6 in (4.115 m), the vertical clearance IFC 2021 §503.2.1 sets
@@ -1391,12 +1413,13 @@ def main(check=False, baseline=None):
     facts["group:trees"] = {"name": "{typology|a tree}", "answer": [
         "{typology|A tree}{floors?, # inches across the trunk}: in the City's tree inventory, with a crown the laser survey of "
         f"February 2024 saw standing over it. Its height is the survey's, and so are its spread and how low its branches hang, "
-        f"where its crown stands clear of its neighbours'. Of the inventory's {n_listed:,} trees here, {len(gone):,} are left out: they fall on a roof, "
+        f"where its crown stands clear of its neighbours'. Its leaves are drawn in clumps where the laser found its branches, and its "
+        f"limbs, bark and colour are drawn to suit its kind. Of the inventory's {n_listed:,} trees here, {len(gone):,} are left out: they fall on a roof, "
         "share one point with other trees, or have no crown over them."]}
     facts["group:trees:found"] = {"name": "a tree", "answer": [
         "A tree the laser survey of February 2024 saw and the City's inventory doesn't list, most often because it stands in a "
-        "private yard. Its height, its spread and how low its branches hang are the survey's; its species isn't known, and its trunk is drawn under its "
-        "crown's middle."]}
+        "private yard. Its height, its spread and how low its branches hang are the survey's, and so are the clumps of branches its leaves are "
+        "drawn on; its species isn't known, and its trunk and limbs are drawn."]}
 
     # --- facts for every parcel
     rules = PR["rules"]
@@ -1541,6 +1564,9 @@ def main(check=False, baseline=None):
 
     gltf, binc = U.packed()
     gltf, binc = pack_glb.add_trees(gltf, binc, trees, colors=TREE_COLORS)
+    # Each tree's clumps of branches, in the model's order; none for a tree the laser couldn't shape or this change plants,
+    # which grows by its kind's habit (public/sparrow/grove.js).
+    crowns = b"".join(t.get("clumps", b"\0") for t in trees)
     # The page's own table of walls and windows is only those a shop or a front walk needs: the buildings' windows come with
     # their records (tiles, below).
     assert all(sh["lo"] < sh["door"] < sh["hi"] for sh in detail["shops"]), "a shop's door outside its front"  # check_packed.py stops the deploy on it
@@ -1556,6 +1582,7 @@ def main(check=False, baseline=None):
         os.makedirs(os.path.dirname(os.path.abspath(baseline)), exist_ok=True)
         pack_glb.write_glb(baseline, gltf, binc)
         json.dump({"recs": drawn_records}, open(baseline.replace(".glb", "") + "-buildings.json", "w"), separators=(",", ":"))
+        open(baseline.replace(".glb", "") + "-trees.bin", "wb").write(crowns)
         return
     table["facts"] = facts
     # [front wall, door along, yard depth, lot from, lot to (along the wall), form, first floor, floors, built, converted, gpin,
@@ -1739,6 +1766,7 @@ def main(check=False, baseline=None):
         "pipeline": "adaptive reuse",
         "model": "model.glb",
         "buildings": "buildings.json",
+        "crowns": "trees.bin",
         "numbers": "numbers.json",
         "renderers": {"money": "money.js", "corners": "corners.js", "place": "place.js", "everyday": "everyday.js",
                       "gallery": "/sparrow/gallery.js", "closeup": "closeup.js"},
@@ -1825,6 +1853,7 @@ def main(check=False, baseline=None):
             os.remove(os.path.join(tile_dir, name))
     for name, text in tile_files.items():
         open(os.path.join(tile_dir, name), "w").write(text)
+    open(os.path.join(SITE_DIR, "trees.bin"), "wb").write(crowns)
     if not check:
         open(os.path.join(SITE_DIR, "site.json"), "w").write(site_text)
         open(os.path.join(SITE_DIR, "numbers.json"), "w").write(numbers_text)
