@@ -49,11 +49,17 @@
   "yoga": 1
  },
  "unit_sqft_total": 646240,
- "buildings": 1792,
- "roofs_inferred": 1272,
- "heights_measured": 1251,
- "trees_measured": 1988,
- "trees": 6620,
+ "buildings": 1801,
+ "roofs_measured": 1644,
+ "fronts_read": 867,
+ "trees": 7193,
+ "trees_inventory": 2267,
+ "trees_inventory_left_out": 1823,
+ "trees_found": 2566,
+ "trees_down_for_buildings": 34,
+ "trees_down_for_passages": 41,
+ "shrubs": 2814,
+ "hedges": 38,
  "corners": 83,
  "streets": {
   "km": {
@@ -72,8 +78,8 @@
   },
   "depaved_m2": 92979,
   "repaved_m2": 112286,
-  "planted_m2": 18548,
-  "new_trees": 2443,
+  "planted_m2": 17398,
+  "new_trees": 2278,
   "union_m2": 205265
  },
  "courtyards": {
@@ -96,7 +102,7 @@
   "model_people": 4527,
   "homes": 1506,
   "courtyards_m2": 37574,
-  "courtyard_trees": 66,
+  "courtyard_trees": 63,
   "to_yard_m2": 174386,
   "stops": 28,
   "buses_an_hour_today": 47.8,

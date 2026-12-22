@@ -1,15 +1,15 @@
 // diorama.mjs: one place, before and after, as two small GLBs a model viewer can turn in the hand (Jason, 2026-11-28:
 // "a panel that shows one before and after for a street and a courtyard, as a model viewer").
 //
-// For each place it cuts the same box out of two builds' models: the baseline proposal (the ghent-baseline archive)
-// and this build. The cut is exact: every triangle is clipped to the box's four sides, a building the box cuts through
-// is closed with a section face up to its roof, a roof whose building stands outside the box is left out, and it all
-// stands on a plinth. Then it bakes in what the walk adds at runtime from the model's tables and a plain viewer
-// wouldn't show: the trees (instanced in the GLB), the windows and doors (the detail table's openings), and each ground
-// floor's shop front (its lit windows and a plain sign board over the door, or a lit storefront), each only where all of
-// it is inside the box. Left out: the shop fronts' awnings, hanging signs and what stands outside them (tables,
-// benches, planters, window boxes); the yards' porches, steps, beds, hedges and fences; the people; the lamps; the
-// signs' lettering. It also measures what changed inside the box (asphalt, new surfaces, open lawn, trees, shop fronts)
+// For each place it cuts the same box out of two models on the same survey: the baseline proposal (build.py --baseline:
+// the converted ground floors, on today's streets) and this build. The cut is exact: every triangle is clipped to the box's four sides, a building the box cuts through
+// is closed with a section face up to its roof, a building that stands outside the box is left out, and it all
+// stands on a plinth. Then it bakes in what the walk adds at runtime and a plain viewer wouldn't show: the buildings as
+// measured (their records, drawn by public/sparrow/buildings.js, in place of the model's plain masses), the trees
+// (grown as the walk grows them, public/sparrow/grove.js), and each ground floor's shop front (its lit windows and a plain sign board over the door, or a
+// lit storefront), each only where all of it is inside the box. Left out: the shop fronts' awnings, hanging signs and
+// what stands outside them (tables, benches, planters, window boxes); the front walks, shrubs and hedges; the people; the
+// lamps; the signs' lettering. It also measures what changed inside the box (asphalt, new surfaces, open lawn, trees, shop fronts)
 // from the geometry itself, for the panel to state. The two models of a place share one bounding box, so a viewer
 // frames them the same.
 //
@@ -19,14 +19,22 @@
 //   courtyard  the showcase's (tools/ghent/showcase.mjs): the passage with the most shops opening onto it, the whole
 //              passage in the box, since its shops face it all along
 //
-//   node tools/ghent/diorama.mjs --before target/closeup/ghent-baseline.glb
-//     (fetch the baseline first: curl -o target/closeup/ghent-baseline.glb <site>/archive/ghent-streets/ghent-baseline/model.glb)
+//   tools/vibe-render/.venv/bin/python3 tools/ghent/build.py --baseline target/closeup/baseline.glb
+//   curl -o target/closeup/three.module.js https://unpkg.com/three@0.185.1/build/three.module.js   (and three.core.js beside it)
+//   node tools/ghent/diorama.mjs --before target/closeup/baseline.glb
 //   writes public/sites/ghent-streets/closeup/{street,courtyard}-{before,after}.glb and closeup.json
 
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { createHash } from "node:crypto";
+import { registerHooks } from "node:module";
 
 const ROOT = new URL("../../", import.meta.url).pathname;
+// buildings.js asks for "three", as the page's import map names it.
+registerHooks({ resolve: (s, ctx, next) => next(s === "three" ? new URL("target/closeup/three.module.js", `file://${ROOT}`).href : s, ctx) });
+const { addBuilding, buffers } = await import("../../public/sparrow/buildings.js");
+const { growTree, unpackClumps, clumpGeometry, clumpColour, limbsInto, wood } = await import("../../public/sparrow/grove.js");
+const { treeOf } = await import("../../public/sparrow/treeform.js");
+const THREE = await import("three");
 const SITE = `${ROOT}public/sites/ghent-streets/`;
 const args = process.argv.slice(2);
 const opt = (k, d = null) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
@@ -90,12 +98,47 @@ function clipPoly(poly, box) {
 }
 
 /**
- * Every non-instanced primitive of a model, clipped to the box, into buckets by material name. A roof's piece is kept
- * only over a building that reaches into the box (its eaves 1 m out included), and where the box cuts a roof, the cut
- * edge goes into `cuts` (by side: x0, x1, z0, z1) for the section faces.
+ * The buildings of a model, from their records, clipped to the box, into buckets by what they're made of. Only those whose
+ * footprint reaches into the box; where the box cuts a roof over its own building, the cut edge goes into `cuts` (by
+ * side: x0, x1, z0, z1) for the section faces.
  */
-function cutMeshes(M, box, buckets, feet, cuts) {
+function cutBuildings(recs, box, buckets, feet, cuts) {
   const PL = [[0, box.x0], [0, box.x1], [2, box.z0], [2, box.z1]];
+  for (const rec of recs) {
+    const xs = rec.W.flatMap((w) => [w[0], w[2]]), ys = rec.W.flatMap((w) => [w[1], w[3]]);
+    const lo = [rec.o[0] + Math.min(...xs) / 100, -rec.o[1] - Math.max(...ys) / 100], hi = [rec.o[0] + Math.max(...xs) / 100, -rec.o[1] - Math.min(...ys) / 100];
+    if (hi[0] < box.x0 || lo[0] > box.x1 || hi[1] < box.z0 || lo[1] > box.z1) continue;
+    const mid = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2];
+    if (!feet.some((f) => mid[0] > f.x0 - 0.5 && mid[0] < f.x1 + 0.5 && mid[1] > f.z0 - 0.5 && mid[1] < f.z1 + 0.5)) continue;
+    const B = buffers();
+    addBuilding(B, { E: [], J: [], O: [], C: [], P: [], K: [], ...rec }, false, {});
+    for (const [k, b] of Object.entries(B)) {
+      if (!b.idx.length) continue;
+      const name = { glass: "glass", lit: "glass_lit" }[k] || "building", bk = buckets[name] || (buckets[name] = new Bucket());
+      for (let t = 0; t < b.idx.length; t += 3) {
+        const v = (j) => { const i = b.idx[t + j] * 3; return { p: b.pos.slice(i, i + 3), n: b.nor.slice(i, i + 3) }; };
+        const tri = [v(0), v(1), v(2)], q = tri.map((a) => a.p);
+        if (Math.max(q[0][0], q[1][0], q[2][0]) < box.x0 || Math.min(q[0][0], q[1][0], q[2][0]) > box.x1 || Math.max(q[0][2], q[1][2], q[2][2]) < box.z0 || Math.min(q[0][2], q[1][2], q[2][2]) > box.z1) continue;
+        const poly = clipPoly(tri, box), i = b.idx[t] * 3, col = name === "building" ? b.col.slice(i, i + 3) : null;
+        if (poly.length < 3) continue;
+        if (k === "roof") for (let j = 0; j < poly.length; j++) {
+          const A = poly[j].p, C = poly[(j + 1) % poly.length].p;
+          PL.forEach(([ax, val], side) => {
+            const o = ax === 0 ? 2 : 0;
+            if (Math.abs(A[ax] - val) < 1e-4 && Math.abs(C[ax] - val) < 1e-4 && Math.abs(A[o] - C[o]) > 0.01) cuts[side].push(A[o] < C[o] ? [A[o], A[1], C[o], C[1]] : [C[o], C[1], A[o], A[1]]);
+          });
+        }
+        // Wound so that its front faces its normal (viewers cull back faces; the walk draws both).
+        const [a, b1, c] = poly.map((w) => w.p), u = b1.map((w, j) => w - a[j]), w = c.map((x, j) => x - a[j]), n = poly[0].n;
+        if ((u[1] * w[2] - u[2] * w[1]) * n[0] + (u[2] * w[0] - u[0] * w[2]) * n[1] + (u[0] * w[1] - u[1] * w[0]) * n[2] < 0) poly.reverse();
+        for (let j = 1; j + 1 < poly.length; j++) bk.tri(poly[0].p, poly[j].p, poly[j + 1].p, poly[0].n, poly[j].n, poly[j + 1].n, col);
+      }
+    }
+  }
+}
+
+/** Every non-instanced primitive of a model but its buildings' masses, clipped to the box, into buckets by material name. */
+function cutMeshes(M, box, buckets) {
   const { gltf, acc } = M;
   for (const node of gltf.nodes) {
     if (node.mesh == null || node.extensions) continue;
@@ -103,6 +146,7 @@ function cutMeshes(M, box, buckets, feet, cuts) {
       const P = acc(prim.attributes.POSITION), N = acc(prim.attributes.NORMAL);
       const I = prim.indices != null ? acc(prim.indices) : null;
       const mat = gltf.materials[prim.material].name;
+      if (/^(wall|roof|shingle|stucco)_/.test(mat)) continue;
       const nT = I ? I.length / 3 : P.length / 9;
       const v = (k) => ({ p: [P[k * 3], P[k * 3 + 1], P[k * 3 + 2]], n: [N[k * 3], N[k * 3 + 1], N[k * 3 + 2]] });
       for (let t = 0; t < nT; t++) {
@@ -111,19 +155,6 @@ function cutMeshes(M, box, buckets, feet, cuts) {
         if (Math.max(...xs) < box.x0 || Math.min(...xs) > box.x1 || Math.max(...zs) < box.z0 || Math.min(...zs) > box.z1) continue;
         const poly = clipPoly([v(ia), v(ib), v(ic)], box);
         if (poly.length < 3) continue;
-        if (/^roof_/.test(mat)) {
-          const cx = poly.reduce((a, q) => a + q.p[0], 0) / poly.length, cz = poly.reduce((a, q) => a + q.p[2], 0) / poly.length;
-          if (!feet.some((f) => nearFoot(f, cx, cz, 1.0))) continue;
-          for (let k = 0; k < poly.length; k++) {
-            const A = poly[k].p, Bp = poly[(k + 1) % poly.length].p;
-            PL.forEach(([ax, val], side) => {
-              const o = ax === 0 ? 2 : 0;
-              if (Math.abs(A[ax] - val) < 1e-4 && Math.abs(Bp[ax] - val) < 1e-4 && Math.abs(A[o] - Bp[o]) > 0.01) {
-                cuts[side].push(A[o] < Bp[o] ? [A[o], A[1], Bp[o], Bp[1]] : [Bp[o], Bp[1], A[o], A[1]]);
-              }
-            });
-          }
-        }
         const bk = buckets[mat] || (buckets[mat] = new Bucket());
         for (let k = 1; k + 1 < poly.length; k++) bk.tri(poly[0].p, poly[k].p, poly[k + 1].p, poly[0].n, poly[k].n, poly[k + 1].n);
       }
@@ -238,36 +269,43 @@ function openLawn(buckets, box, feet, step = 0.25) {
   return n * step * step;
 }
 
-// ---------------------------------------------------------------- trees (instanced in the GLB)
-const qrot = ([x, y, z, w], [vx, vy, vz]) => {
-  const ix = w * vx + y * vz - z * vy, iy = w * vy + z * vx - x * vz, iz = w * vz + x * vy - y * vx, iw = -x * vx - y * vy - z * vz;
-  return [ix * w + iw * -x + iy * -z - iz * -y, iy * w + iw * -y + iz * -x - ix * -z, iz * w + iw * -z + ix * -y - iy * -x];
-};
+// ---------------------------------------------------------------- trees (where the GLB's crowns stand; grown as the walk grows them)
+// At this size a clump is a few tufts, or one lumpy ball if it's small; limbs (never trunks) under 20 cm through are left out.
+const TUFTS = clumpGeometry(1).attributes.position;
+const BALL = (() => {
+  const g = new THREE.IcosahedronGeometry(1, 0).attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < g.count; i++) { v.fromBufferAttribute(g, i); const h = Math.sin(v.x * 12.9898 + v.y * 78.233 + v.z * 37.719) * 43758.5453; v.multiplyScalar(0.88 + 0.3 * (h - Math.floor(h))); g.setXYZ(i, v.x, v.y, v.z); }
+  return g;
+})();
 function bakeTrees(M, box, buckets) {
-  const { gltf, acc } = M;
+  const { gltf, acc, table } = M;
+  const node = gltf.nodes.find((n) => n.extensions?.EXT_mesh_gpu_instancing && gltf.materials[gltf.meshes[n.mesh].primitives[0].material].name === "tree_crowns");
+  if (!node) return 0;
+  const at = node.extensions.EXT_mesh_gpu_instancing.attributes, T = acc(at.TRANSLATION), S = acc(at.SCALE), C = acc(at._COLOR_0);
+  if (M.crowns.length !== T.length / 3) throw new Error("the clumps don't match the model's trees");
+  const first = table.elements.findIndex((e) => table.strings[e[0]] === "trees");
+  const crowns = buckets.tree_crowns || (buckets.tree_crowns = Object.assign(new Bucket(), { flat: true })), trunks = buckets.tree_trunks || (buckets.tree_trunks = Object.assign(new Bucket(), { flat: true }));
+  const up = [0, 1, 0], leaf = new THREE.Color();
   let count = 0;
-  for (const node of gltf.nodes) {
-    const inst = node.extensions && node.extensions.EXT_mesh_gpu_instancing;
-    if (!inst) continue;
-    const at = inst.attributes;
-    const T = acc(at.TRANSLATION), R = at.ROTATION != null ? acc(at.ROTATION) : null, S = at.SCALE != null ? acc(at.SCALE) : null;
-    const C = at._COLOR_0 != null ? acc(at._COLOR_0) : null;
-    const prim = gltf.meshes[node.mesh].primitives[0];
-    const P = acc(prim.attributes.POSITION), N = acc(prim.attributes.NORMAL), I = prim.indices != null ? acc(prim.indices) : null;
-    const mat = gltf.materials[prim.material].name;
-    const bk = buckets[mat] || (buckets[mat] = new Bucket());
-    const n = T.length / 3, idx = I ? Array.from(I) : Array.from({ length: P.length / 3 }, (_, k) => k);
-    for (let i = 0; i < n; i++) {
-      const tx = T[i * 3], ty = T[i * 3 + 1], tz = T[i * 3 + 2];
-      if (tx < box.x0 + 0.5 || tx > box.x1 - 0.5 || tz < box.z0 + 0.5 || tz > box.z1 - 0.5) continue;
-      if (mat === "tree_trunks") count++;
-      const q = R ? [R[i * 4], R[i * 4 + 1], R[i * 4 + 2], R[i * 4 + 3]] : [0, 0, 0, 1];
-      const s = S ? [S[i * 3], S[i * 3 + 1], S[i * 3 + 2]] : [1, 1, 1];
-      const col = C ? [C[i * 3], C[i * 3 + 1], C[i * 3 + 2]] : null;
-      const xf = (k) => { const r = qrot(q, [P[k * 3] * s[0], P[k * 3 + 1] * s[1], P[k * 3 + 2] * s[2]]); return [r[0] + tx, r[1] + ty, r[2] + tz]; };
-      const nf = (k) => { const r = qrot(q, [N[k * 3] / s[0], N[k * 3 + 1] / s[1], N[k * 3 + 2] / s[2]]); const l = Math.hypot(...r) || 1; return r.map((v) => v / l); };
-      for (let t = 0; t + 2 < idx.length; t += 3) bk.tri(xf(idx[t]), xf(idx[t + 1]), xf(idx[t + 2]), nf(idx[t]), nf(idx[t + 1]), nf(idx[t + 2]), col);
+  for (let i = 0; i < T.length / 3; i++) {
+    const [x, y, z] = T.subarray(i * 3, i * 3 + 3);
+    if (x < box.x0 + 0.5 || x > box.x1 - 0.5 || z < box.z0 + 0.5 || z > box.z1 - 0.5) continue;
+    count++;
+    const e = table.elements[first + i], { spec, bark } = treeOf({ at: [x, y, z], half: S.subarray(i * 3, i * 3 + 3), kind: table.strings[e[1]], dbh: e[4], clumps: M.crowns[i] });
+    const tree = growTree(spec), stout = { limbs: tree.limbs.filter((l, k) => k < tree.stems || l[0].r > 0.1), foot: tree.foot, stems: tree.stems, T: tree.T };
+    leaf.fromArray(C, i * 3);
+    for (const u of tree.clumps) {
+      const P = u.w < 3.5 ? BALL : TUFTS, cs = Math.cos(u.yaw), sn = Math.sin(u.yaw), tint = clumpColour(leaf, u).toArray();
+      const p = (k) => { const a = P.getX(k), c = P.getZ(k); return [u.x + (a * cs + c * sn) * u.w, u.z + P.getY(k) * u.v, -u.y + (c * cs - a * sn) * u.w]; };
+      for (let k = 0; k < P.count; k += 3) {
+        crowns.tri(p(k), p(k + 1), p(k + 2), up, up, up, tint);
+        // darker underneath: by the corner, so that neighbouring faces share theirs
+        const c = crowns.c, at = c.length - 9;
+        for (let j = 0; j < 3; j++) { const shade = 0.74 + 0.28 * Math.min(1, Math.max(0, (P.getY(k + j) + 0.7) / 1.5)); for (let h = 0; h < 3; h++) c[at + j * 3 + h] *= shade; }
+      }
     }
+    const o = limbsInto(wood(), stout, new THREE.Color(bark), false, 3), g = (A, k) => A.slice(k * 3, k * 3 + 3);
+    for (let k = 0; k < o.idx.length; k += 3) { const [a, b, c] = o.idx.slice(k, k + 3); trunks.tri(g(o.pos, a), g(o.pos, b), g(o.pos, c), g(o.nor, a), g(o.nor, b), g(o.nor, c), g(o.col, a)); }
   }
   return count;
 }
@@ -304,13 +342,8 @@ function bakeFronts(M, box, buckets) {
     const along = O[o + 2] / 100, bottom = O[o + 3] / 100, width = O[o + 4] / 100, height = O[o + 5] / 100;
     if (!spanIn(w, along - width / 2 - 0.08, along + width / 2 + 0.08)) continue;
     const sh = floor === 0 ? shopAt(wi, along) : null;
-    if (sh && sh[8] === "storefront" && spanIn(w, sh[1], sh[2])) continue; // the storefront below replaces them
-    rect(B("trim"), w, along, bottom - 0.08, bottom + height + 0.08, width + 0.16, 0.03);
-    if (door) {
-      rect(sh ? B("glass_lit") : B("door"), w, along, bottom, bottom + height, width, 0.045);
-    } else {
-      rect(sh ? B("glass_lit") : B("glass"), w, along, bottom, bottom + height, width, 0.045);
-    }
+    if (!sh || door || (sh[8] === "storefront" && spanIn(w, sh[1], sh[2]))) continue; // the building's own; the storefront's below
+    rect(B("glass_lit"), w, along, bottom, bottom + height, width, 0.06);
   }
   let shops = 0;
   for (const [wi, rows] of shopsByWall) {
@@ -366,15 +399,15 @@ function shareBounds(all) {
 // ---------------------------------------------------------------- writing a GLB
 const EXTRA_MATERIALS = {
   trim: "#e9e1d2", glass: "#26323b", glass_lit: "#f2c27a", door: "#3a2a1e", sign: "#ffffff", plinth: "#2b2622",
-  ground: "#bdb4a1", section: "#5a514a",
+  ground: "#bdb4a1", section: "#5a514a", building: "#ffffff",
 };
 function writeGlb(path, buckets, srcMaterials, centre) {
-  // Indexed (vertices shared within a material where position and normal agree) and quantized (KHR_mesh_quantization:
+  // Indexed (vertices shared within a material where position, normal and colour agree; trees carry no normals, which a glTF viewer then shades flat) and quantized (KHR_mesh_quantization:
   // positions as 16-bit integers under one scale, normals as 8-bit), so a diorama of a block stays well under a megabyte.
   const names = Object.keys(buckets).filter((k) => buckets[k].count);
   let ext = 0;
   for (const name of names) { const bk = buckets[name]; for (let i = 0; i < bk.p.length; i += 3) ext = Math.max(ext, Math.abs(bk.p[i] - centre[0]), Math.abs(bk.p[i + 1]), Math.abs(bk.p[i + 2] - centre[1])); }
-  const Q = 32767 / (ext || 1), scale = 1 / Q;
+  const Q = 32000 / (ext || 1), scale = 1 / Q;
   const chunks = [], accessors = [], views = [], meshes = [], materials = [];
   let off = 0;
   const push = (arr, target, byteStride) => {
@@ -388,9 +421,10 @@ function writeGlb(path, buckets, srcMaterials, centre) {
   };
   for (const name of names) {
     const bk = buckets[name], nv = bk.p.length / 3;
+    const snap = Math.max(1, Math.round(Q * (bk.flat ? 0.05 : 0.008))); // trees to the nearest 5 cm, the rest to 8 mm, which packs smaller (Q leaves room for the rounding)
     const key = new Map(), pos = [], nrm = [], col = [], idx = new Uint32Array(nv);
     for (let v = 0; v < nv; v++) {
-      const px = Math.round((bk.p[v * 3] - centre[0]) * Q), py = Math.round(bk.p[v * 3 + 1] * Q), pz = Math.round((bk.p[v * 3 + 2] - centre[1]) * Q);
+      const at3 = (x) => Math.round((x * Q) / snap) * snap, px = at3(bk.p[v * 3] - centre[0]), py = at3(bk.p[v * 3 + 1]), pz = at3(bk.p[v * 3 + 2] - centre[1]);
       const l = Math.hypot(bk.n[v * 3], bk.n[v * 3 + 1], bk.n[v * 3 + 2]) || 1;
       const nx = Math.round((bk.n[v * 3] / l) * 127), ny = Math.round((bk.n[v * 3 + 1] / l) * 127), nz = Math.round((bk.n[v * 3 + 2] / l) * 127);
       const c = bk.c ? bk.c.slice(v * 3, v * 3 + 3).map((x) => Math.round(Math.min(1, Math.max(0, x)) * 255)) : null;
@@ -405,8 +439,10 @@ function writeGlb(path, buckets, srcMaterials, centre) {
     const attrs = {};
     accessors.push({ bufferView: push(P, 34962, 8), componentType: 5122, count, type: "VEC3", min, max });
     attrs.POSITION = accessors.length - 1;
-    accessors.push({ bufferView: push(N, 34962, 4), componentType: 5120, normalized: true, count, type: "VEC3" });
-    attrs.NORMAL = accessors.length - 1;
+    if (!bk.flat) {
+      accessors.push({ bufferView: push(N, 34962, 4), componentType: 5120, normalized: true, count, type: "VEC3" });
+      attrs.NORMAL = accessors.length - 1;
+    }
     if (bk.c) {
       accessors.push({ bufferView: push(new Uint8Array(col), 34962, 4), componentType: 5121, normalized: true, count, type: "VEC4" });
       attrs.COLOR_0 = accessors.length - 1;
@@ -415,6 +451,7 @@ function writeGlb(path, buckets, srcMaterials, centre) {
     accessors.push({ bufferView: push(I, 34963), componentType: count < 65536 ? 5123 : 5125, count: I.length, type: "SCALAR" });
     const src = srcMaterials[name];
     const mat = src ? JSON.parse(JSON.stringify(src)) : { name, pbrMetallicRoughness: { baseColorFactor: [...srgb(EXTRA_MATERIALS[name] || "#ff00ff"), 1], metallicFactor: 0, roughnessFactor: 1 } };
+    if (name === "tree_trunks") mat.pbrMetallicRoughness.baseColorFactor = [1, 1, 1, 1]; // each tree's own bark is in its vertices
     if (name === "glass_lit") mat.emissiveFactor = srgb("#7a5a2a");
     if (name === "glass") mat.pbrMetallicRoughness.roughnessFactor = 0.35;
     materials.push(mat);
@@ -442,7 +479,8 @@ function writeGlb(path, buckets, srcMaterials, centre) {
 // ---------------------------------------------------------------- the places
 function diorama(M, box) {
   const buckets = {}, feet = footprints(box), cuts = [[], [], [], []];
-  cutMeshes(M, box, buckets, feet, cuts);
+  cutMeshes(M, box, buckets);
+  cutBuildings(M.recs, box, buckets, feet, cuts);
   capSections(box, feet, cuts, buckets);
   const trees = bakeTrees(M, box, buckets);
   const { shops } = bakeFronts(M, box, buckets);
@@ -461,6 +499,11 @@ function diorama(M, box) {
 const beforePath = opt("--before");
 if (!beforePath) throw new Error("--before <the baseline's model.glb> is required (see the header)");
 const BEFORE = readGlb(beforePath), AFTER = readGlb(opt("--after", `${SITE}model.glb`));
+// Their buildings: the baseline's beside it, this build's in the tiles the walk streams.
+BEFORE.recs = JSON.parse(readFileSync(beforePath.replace(".glb", "") + "-buildings.json")).recs;
+BEFORE.crowns = unpackClumps(readFileSync(beforePath.replace(".glb", "") + "-trees.bin"));
+AFTER.crowns = unpackClumps(readFileSync(`${SITE}trees.bin`));
+AFTER.recs = JSON.parse(readFileSync(`${SITE}buildings.json`)).tiles.flatMap((t) => JSON.parse(readFileSync(`${SITE}${t.file}`)).recs || []);
 const showcase = JSON.parse(readFileSync(`${SITE}showcase.json`));
 const changes = JSON.parse(readFileSync(`${SITE}changes.json`));
 const survey = JSON.parse(readFileSync(`${ROOT}data/ghent/survey.json`));
@@ -478,11 +521,7 @@ const lengthOf = (line) => line.slice(1).reduce((s, q, j) => s + Math.hypot(q[0]
 
 // street: the walking-street line whose middle 64 m square holds walls of the most different buildings.
 const STREET_HALF = 32;
-const wallMids = (() => {
-  const d = AFTER.table.detail, W = new Float32Array(AFTER.view(d.walls.bufferView), 0, d.walls.count * 9), out = [];
-  for (let i = 0; i < d.walls.count; i++) out.push([W[i * 9] + (W[i * 9 + 2] * W[i * 9 + 6]) / 2, W[i * 9 + 1] + (W[i * 9 + 3] * W[i * 9 + 6]) / 2, W[i * 9 + 8]]);
-  return out;
-})();
+const wallMids = survey.buildings.flatMap((b, i) => b.poly.map(([x, y], j) => { const [x1, y1] = b.poly[(j + 1) % b.poly.length]; return [(x + x1) / 2, -(y + y1) / 2, i]; }));
 let street = null;
 for (const [src, piece] of Object.entries(changes.streets.pieces)) {
   if (piece.treatment !== "walking") continue;
@@ -539,7 +578,7 @@ for (const P of PLACES) {
 
 const closeup = {
   version: 1,
-  note: "Made by tools/ghent/diorama.mjs from two builds' models, cut to the same box; where the box cuts through a building, a dark face closes it. Baked in: the trees, windows, doors, and each shop front's lit windows and a plain sign board. Left out: the shop fronts' awnings, hanging signs and what stands outside them (tables, benches, planters, window boxes); the yards' porches, steps, beds, hedges and fences; the people; the lamps; the signs' lettering. The door each converted building beside the courtyard opens onto it, where its middle window was, is ours: the one exception to keeping doors and windows where they are.",
+  note: "Made by tools/ghent/diorama.mjs from two models of the same survey, cut to the same box; where the box cuts through a building, a dark face closes it. Baked in: the buildings as measured, the trees (their leaves in the clumps the laser saw; trunks and limbs drawn), and each shop front's lit windows and a plain sign board. Left out: the shop fronts' awnings, hanging signs and what stands outside them (tables, benches, planters, window boxes); the front walks, shrubs and hedges; the people; the lamps; the signs' lettering. The door each converted building beside the courtyard opens onto it, where its middle window was, is ours: the one exception to keeping doors and windows where they are.",
   before: { id: "ghent-baseline", title: archive },
   after: { title: "This build: the first two changes to the baseline" },
   places,

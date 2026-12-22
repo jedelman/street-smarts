@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
+import { gzipSync } from "node:zlib";
 
 const SITE = new URL("../../public/sites/ghent-streets/", import.meta.url);
 const json = (p) => JSON.parse(readFileSync(new URL(p, SITE), "utf8"));
@@ -34,8 +35,10 @@ test("the dioramas: both places, before and after, valid and small", () => {
       const path = new URL(p[when].file, SITE);
       assert.ok(existsSync(path), `${p[when].file} is committed`);
       const { g, bytes } = glb(path);
-      assert.ok(bytes < 600 * 1024, `${p[when].file}: ${bytes} bytes`);
+      const sent = gzipSync(readFileSync(path)).length; // as a visitor fetches it
+      assert.ok(sent < 400 * 1024 && bytes < 1.5 * 1024 * 1024, `${p[when].file}: ${sent} bytes sent, ${bytes} raw`);
       assert.ok(g.extensionsRequired.includes("KHR_mesh_quantization"));
+      for (const m of g.meshes) for (const lim of [...g.accessors[m.primitives[0].attributes.POSITION].min, ...g.accessors[m.primitives[0].attributes.POSITION].max]) assert.ok(Math.abs(lim) < 32500, `${p[when].file} ${m.name}: no corner near the edge of 16 bits, where rounding wraps it across the model`);
       assert.ok(g.materials.some((m) => m.name === "plinth"), "it stands on a plinth");
       for (const k of ["asphalt_m2", "trees", "shop_fronts"]) assert.ok(Number.isFinite(p[when].measures[k]));
     }
@@ -46,7 +49,7 @@ test("the dioramas: both places, before and after, valid and small", () => {
     for (const g of models) {
       const s = g.nodes[0].scale[0];
       for (const m of g.meshes) {
-        if (!["trim", "glass", "glass_lit", "door", "sign", "section"].includes(m.name)) continue;
+        if (!["trim", "glass", "glass_lit", "door", "sign", "section", "building"].includes(m.name)) continue;
         const a = g.accessors[m.primitives[0].attributes.POSITION];
         for (const k of [0, 2]) assert.ok(Math.abs(a.min[k] * s) <= half && Math.abs(a.max[k] * s) <= half, `${p.id} ${m.name}: inside the box`);
       }

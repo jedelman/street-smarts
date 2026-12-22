@@ -80,7 +80,7 @@ export async function render(el, ctx) {
         <p><button type="button" class="linklike" data-go="${i}">Go there in the walk</button></p>
       </section>`;
     }).join("")
-    + `<p class="small">Before: ${esc(d.before.title)} (the archived build). After: ${esc(d.after.title)}. ${esc(d.note)}</p>`;
+    + `<p class="small">Before: ${esc(d.before.title)}, on the same survey. After: ${esc(d.after.title)}. ${esc(d.note)}</p>`;
 
   for (const b of el.querySelectorAll("[data-go]")) b.addEventListener("click", () => ctx.warp(d.places[+b.dataset.go].shot));
   try { await loadViewer(); } catch (e) {

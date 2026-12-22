@@ -7,6 +7,7 @@
 // an operator, things in reach that glint and answer when touched, and a
 // count of the patterns you've met.
 import * as THREE from "three";
+import { streamBuildings } from "./measured.js";
 import { loadSite, waterTime } from "./model.js";
 import { buildWorld, blobTexture, SUN_DIR } from "./world.js";
 import { buildSparrow } from "./sparrow.js";
@@ -126,6 +127,7 @@ let wetland = null; // P64's ponds and marsh, dressed: cattails, lily pads, cypr
 let panels = null, plan = null; // the flyout panels, the site map's image
 let peek = null; // a panel offered in context (surface below)
 let lamps = null; // streetlights (lamps.js)
+let buildings = null; // the buildings as measured, streamed (measured.js)
 let lastPlace = null; // the last place touched that has a card
 let lastLot = null; // the last lot touched (a parcel), card or not: where Money and Day to day speak from
 const rendered = new Set(); // the site's own panels, rendered the first time each opens
@@ -151,9 +153,15 @@ let present = [];
   const maskReady = (ARCHIVED
     ? fetch(beside("walkmask.json")).then((r) => (r.ok ? r.json() : null)).then((m) => (m ? loadWalkMask(beside(m.url), m) : null))
     : SITE.walkmask ? loadWalkMask(fromSite(SITE.walkmask.url), SITE.walkmask) : Promise.resolve(null)).catch(() => null);
+  // The buildings as measured, where the site has them: an index now, their tiles as you go (measured.js).
+  const BUILDINGS_URL = ARCHIVED ? beside("buildings.json") : fromSite(SITE.buildings);
+  const tilesReady = BUILDINGS_URL ? fetch(BUILDINGS_URL).then((r) => (r.ok ? r.json() : null)).then((d) => (d && d.version === 1 ? d : null)).catch(() => null) : Promise.resolve(null);
+  // Each tree's clumps of branches, where the site has them (trees.js); without them its trees are round.
+  const CROWNS_URL = ARCHIVED ? beside("trees.bin") : fromSite(SITE.crowns);
+  const crownsReady = CROWNS_URL ? fetch(CROWNS_URL).then((r) => (r.ok ? r.arrayBuffer() : null)).then((b) => b && new Uint8Array(b)).catch(() => null) : Promise.resolve(null);
   try {
     const [s, v] = await Promise.all([
-      loadSite(GLB_URL, (p) => setLoading(p == null ? "Laying the streets…" : `Laying the streets… ${Math.round(p * 100)}%`, p)),
+      loadSite(GLB_URL, (p) => setLoading(p == null ? "Laying the streets…" : `Laying the streets… ${Math.round(p * 100)}%`, p), tilesReady),
       VIEWS_URL ? fetch(VIEWS_URL).then((r) => (r.ok ? r.json() : [])).catch(() => []) : [],
     ]);
     site = s;
@@ -169,6 +177,11 @@ let present = [];
     return;
   }
   for (const m of site.meshes) { m.updateMatrix(); scene.add(m); }
+  const tileIndex = await tilesReady;
+  if (tileIndex) buildings = streamBuildings(scene, site, tileIndex, new URL(BUILDINGS_URL, location.href), {
+    coarse: COARSE, saveData: !!(navigator.connection && navigator.connection.saveData), onSwap: reseat,
+    groundAt: (x, z) => { _ray.origin.set(x, 60, z); _ray.direction.set(0, -1, 0); const h = site.bvh.raycastFirst(_ray, THREE.DoubleSide, 0, 120); return h ? h.point.y : world.floorY; },
+  });
   // With open water below the land (Ghent's Hague), the ground disc stays at the land's level and leaves the water open.
   let landY = Infinity;
   for (const m of site.meshes) if (![...m.userData.kinds].some((k) => /^(water|bank|bridge)$/.test(k))) landY = Math.min(landY, m.geometry.boundingBox.min.y);
@@ -188,11 +201,11 @@ let present = [];
     trees = buildTrees(scene, site.trees, site.elements, (x, z, fromY) => {
       const hit = castDownModel(x, fromY, z, fromY + 5);
       return hit ? hit.point.y : world.floorY;
-    }, blobTexture());
+    }, blobTexture(), { clumps: await crownsReady, coarse: COARSE });
     for (const tr of trees.list) {
       if (!tr.el) continue;
       tr.el.center = new THREE.Vector3(tr.x, tr.cy, tr.z);
-      tr.el.box = new THREE.Box3(new THREE.Vector3(tr.x - tr.r, tr.ground, tr.z - tr.r), new THREE.Vector3(tr.x + tr.r, tr.top, tr.z + tr.r));
+      tr.el.box = tr.box ? tr.box.clone() : new THREE.Box3(new THREE.Vector3(tr.x - tr.r, tr.ground, tr.z - tr.r), new THREE.Vector3(tr.x + tr.r, tr.top, tr.z + tr.r));
       tr.el.tree = tr;
     }
   }
@@ -212,7 +225,7 @@ let present = [];
   }, { coarse: COARSE });
   // Every window, and storefronts at the doors that open onto a street or square.
   if (site.detail) await facesReady;
-  if (site.detail) frontages = buildFrontages(scene, site.detail, { coarse: COARSE, uses: new Map(site.elements.filter((e) => e.uses).map((e) => [e.source, e.uses])) });
+  if (site.detail) frontages = buildFrontages(scene, site.detail, { coarse: COARSE, measured: !!buildings, uses: new Map(site.elements.filter((e) => e.uses).map((e) => [e.source, e.uses])) });
   // The streetlights a site's data places (Ghent's, from Dominion's records).
   if (site.detail && site.detail.lights.length) lamps = buildLamps(scene, site.detail.lights, { coarse: COARSE });
   // What stands up (buildings, roofs, canopies, trees, every front's parts and the lamps) thins out by its normals
@@ -237,10 +250,14 @@ let present = [];
   try { for (const n of JSON.parse(localStorage.getItem(metKey()) || "[]")) if (present.includes(n)) met.add(n); } catch { /* fresh */ }
   updateMet();
   spawn();
+  if (buildings) { // the street you start on, before you see it
+    setLoading("Raising the houses…", 1);
+    await buildings.ready(bird.pos, 90, 5000);
+  }
   director.crane();
   setupUI();
   $("loading").classList.add("hidden");
-  if (params.has("debug")) window.__walk = { bird, camera, site, benches, people, trees, frontages, get lamps() { return lamps; }, get walkMask() { return walkMask; }, surface, warp: warpTo, get sculptures() { return sculptures; }, get wetland() { return wetland; }, get tram() { return tram; }, get riding() { return riding; }, placeBird, get chorus() { return chorus; }, get talk() { return talk; }, eavesdrop, touch, tapAt, toggleFlows, get flows() { return flowLines && { model: flowModel, lines: flowLines }; }, get era() { return era; }, toggleEra,
+  if (params.has("debug")) window.__walk = { bird, camera, site, benches, people, trees, frontages, get buildings() { return buildings; }, get lamps() { return lamps; }, get walkMask() { return walkMask; }, surface, warp: warpTo, get sculptures() { return sculptures; }, get wetland() { return wetland; }, get tram() { return tram; }, get riding() { return riding; }, placeBird, get chorus() { return chorus; }, get talk() { return talk; }, eavesdrop, touch, tapAt, toggleFlows, get flows() { return flowLines && { model: flowModel, lines: flowLines }; }, get era() { return era; }, toggleEra,
     state() { return { air: bird.air, onGround: bird.onGround, y: +bird.pos.y.toFixed(2), route: goal && goal.route, up: intent.up, down: intent.down, move: +intent.move.length().toFixed(2), holdDownFor: +holdDownFor.toFixed(2) }; },
     goTo(p) { goal = { point: new THREE.Vector3(p.x, p.y, p.z), el: null, stopDist: 0.6, land: true, arrived: () => { window.__arrived = (window.__arrived || 0) + 1; } }; }, director, get goal() { return goal; }, get tour() { return tour; }, get focus() { return focus; }, governor };
   renderer.setAnimationLoop(frame);
@@ -359,19 +376,27 @@ function placeBird(at) {
 
 // ---------------------------------------------------------------- collision helpers
 const _ray = new THREE.Ray();
+/** A tile's masses gave way to its real buildings (or back) round the bird: if a roof now stands over its perch, up onto it. */
+function reseat(tile) {
+  if (!bird || bird.air || !site || bird.pos.y < world.floorY + 1) return;
+  const b = tile.box, p = bird.pos;
+  if (p.x < b.min.x || p.x > b.max.x || p.z < b.min.z || p.z > b.max.z) return;
+  const hit = castDownModel(p.x, b.max.y + 2, p.z, b.max.y + 4);
+  if (hit && hit.point.y > p.y) p.y = hit.point.y + 0.01;
+}
 /**
  * The nearest hit of the model, the benches and the trees, with `el`, the
  * element it landed on (null for a bench, which carries `prop`).
  */
 function firstHit(far, withTrees = true) {
-  let best = site.bvh.raycastFirst(_ray, THREE.DoubleSide, 0, far);
+  let best = site.raycastFirst(_ray, far);
   if (best) best.el = site.elementOfHit(best);
   const b = benchSet ? benchSet.bvh.raycastFirst(_ray, THREE.DoubleSide, 0, far) : null;
   if (b && (!best || b.distance < best.distance)) { b.prop = true; b.el = null; best = b; }
   const sc = sculptures ? sculptures.bvh.raycastFirst(_ray, THREE.DoubleSide, 0, far) : null;
   if (sc && (!best || sc.distance < best.distance)) { sc.el = sculptures.elementOfHit(sc); best = sc; }
-  const tr = trees && withTrees && !eraHides("trees") ? trees.bvh.raycastFirst(_ray, THREE.DoubleSide, 0, far) : null;
-  if (tr && (!best || tr.distance < best.distance)) { tr.el = trees.elementOfHit(tr); best = tr; }
+  const tr = trees && withTrees && !eraHides("trees") ? trees.raycastFirst(_ray, best ? Math.min(far, best.distance) : far) : null;
+  if (tr && (!best || tr.distance < best.distance)) best = tr;
   return best;
 }
 function castDown(x, y, z, far = 400, withTrees = true) {
@@ -388,7 +413,7 @@ function castRay(origin, dir, far, withTrees = true) {
 function castDownModel(x, y, z, far) {
   _ray.origin.set(x, y, z);
   _ray.direction.set(0, -1, 0);
-  return site.bvh.raycastFirst(_ray, THREE.DoubleSide, 0, far);
+  return site.raycastFirst(_ray, far);
 }
 /** Nothing of the model overhead (a canopy, an upper story). Trees don't count: they're overhead everywhere. */
 function openSky(el, x = el.center.x, z = el.center.z) {
@@ -408,10 +433,12 @@ function collide(dt) {
   seg.start.set(bird.pos.x, bird.pos.y + R + SEG, bird.pos.z);
   seg.end.set(bird.pos.x, bird.pos.y + R, bird.pos.z);
   const bvhs = [site.bvh];
+  for (const s of site.solids) if (bird.pos.x > s.box.min.x - 1 && bird.pos.x < s.box.max.x + 1 && bird.pos.z > s.box.min.z - 1 && bird.pos.z < s.box.max.z + 1) bvhs.push(s.bvh);
   if (benchSet) bvhs.push(benchSet.bvh);
   if (sculptures) bvhs.push(sculptures.bvh);
-  if (trees && !eraHides("trees")) bvhs.push(trees.bvh);
-  for (let pass = 0; pass < 2; pass++) for (const bvh of bvhs) {
+  const crowns = trees && !eraHides("trees") ? trees : null;
+  if (crowns && crowns.bvh) bvhs.push(crowns.bvh);
+  for (let pass = 0; pass < 2; pass++) { if (crowns && crowns.pushOut) crowns.pushOut(seg, R); for (const bvh of bvhs) {
     cbox.makeEmpty();
     cbox.expandByPoint(seg.start).expandByPoint(seg.end);
     cbox.min.addScalar(-R); cbox.max.addScalar(R);
@@ -427,7 +454,7 @@ function collide(dt) {
         }
       },
     });
-  }
+  } }
   newPos.set(seg.end.x, seg.end.y - R, seg.end.z);
   push.subVectors(newPos, bird.pos);
   let up = push.y > Math.abs(dt * bird.vel.y * 0.25) && push.y > 1e-5;
@@ -780,19 +807,21 @@ function personEl(i) {
 /** The nearest point of an element's own surface in the model to `p` (within 30 m), or null (a tree, a person). */
 const _near = new THREE.Vector3();
 function nearestOn(el, p, out) {
-  const geo = site.bvh.geometry, idx = geo.index, elem = geo.attributes.element;
   let best = 30;
   let found = false;
-  site.bvh.shapecast({
-    intersectsBounds: (box) => box.distanceToPoint(p) < best,
-    intersectsTriangle: (tri, i) => {
-      if (elem.getX(idx.getX(i * 3)) !== el.index) return false;
-      tri.closestPointToPoint(p, _near);
-      const d = _near.distanceTo(p);
-      if (d < best) { best = d; out.copy(_near); found = true; }
-      return false;
-    },
-  });
+  for (const bvh of [site.bvh, ...site.solids.filter((s) => s.box.distanceToPoint(p) < best).map((s) => s.bvh)]) {
+    const geo = bvh.geometry, idx = geo.index, elem = geo.attributes.element;
+    bvh.shapecast({
+      intersectsBounds: (box) => box.distanceToPoint(p) < best,
+      intersectsTriangle: (tri, i) => {
+        if (elem.getX(idx.getX(i * 3)) !== el.index) return false;
+        tri.closestPointToPoint(p, _near);
+        const d = _near.distanceTo(p);
+        if (d < best) { best = d; out.copy(_near); found = true; }
+        return false;
+      },
+    });
+  }
   return found ? out : null;
 }
 function anchorOf(el, out) {
@@ -1048,7 +1077,7 @@ function tapAt(x, y) {
   if (el && el.tree) {
     // A tree: fly up and perch on top of its crown, then say what it is.
     const tr = el.tree;
-    goal = { point: new THREE.Vector3(tr.x, tr.top, tr.z), el, stopDist: 0.6, land: true, arrived: () => touch(el) };
+    goal = { point: tr.perch ? tr.perch.clone() : new THREE.Vector3(tr.x, tr.top, tr.z), el, stopDist: 0.6, land: true, arrived: () => touch(el) };
     pingAt(goal.point);
     return;
   }
@@ -1692,6 +1721,7 @@ function frame() {
   reachScan();
   tourTick();
   if (trees) trees.update(t, camera);
+  if (buildings) buildings.update(camera, bird.pos, bird.vel);
   if (frontages) frontages.update(camera);
   if (trees && eraHides("trees")) for (const m of trees.meshes) m.visible = false;
   if (frontages && eraHides("detail")) for (const m of frontages.meshes) m.visible = false;

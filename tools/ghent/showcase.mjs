@@ -3,9 +3,9 @@
 // when you go there.
 //
 //   node tools/ghent/showcase.mjs                         choose: writes public/sites/ghent-streets/showcase.json
-//   node tools/ghent/showcase.mjs --capture http://localhost:8765
-//                                                         and photograph each shot into showcase/<id>.jpg
-//   node tools/ghent/showcase.mjs --capture http://localhost:8765 --only courtyard,walking
+//   node tools/ghent/showcase.mjs --capture               and photograph each shot into showcase/<id>.jpg, the page's files
+//                                                         answered from public/ (or --capture <url>, a site that's up)
+//   node tools/ghent/showcase.mjs --capture --only courtyard,walking
 //                                                         photograph only those shots (the rest keep their photos)
 //   node tools/ghent/showcase.mjs --tour --glb /archive/ghent-streets/ghent-first/model.glb --out <dir> --capture <url>
 //                                                         an archived build's showcase: its tour's six stops
@@ -17,16 +17,15 @@
 //   newhomes  the car-free change's lot with the most new homes, looked across its largest yard
 //   courtyard the courtyard passage with the most shops opening onto it (ties: the shortest, so its shops are near
 //             enough its heart to show in one frame), looked into
-//   porches   the block face with the most porches (at least six house fronts), from the yard grammar (yards.js)
+//   porches   the block face with the most porches (at least six house fronts), as the buildings' records have them
 //   cafe      a converted café or bistro whose house keeps a full porch: the adaptive reuse in one frame
-//   stacked   the apartment building with the widest stacked porch
-//   twotone   the block face with the most two-tone houses (brick below, shingle or siding above)
+//   stacked   the apartment building with the widest porch two storeys high or more
+//   twotone   the block face with the most two-tone houses (brick below, shingle or siding above, read from photographs)
 //   lanterns  the densest run of Colonial lanterns, where Dominion's records put them
 //   everyday  the ground floor that would bring the most lots a weekly need (coffee, bread, groceries, hardware, a
 //             haircut, dry cleaning) within five minutes that today is more than ten minutes away (Day to day's network)
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
-import { growYard } from "../../public/sparrow/yards.js";
 import { prepare, fromPoint, metresTo } from "../../public/sites/ghent-streets/walkgraph.js";
 import { streetCost, courtyardCost, sum } from "../../public/sites/ghent-streets/streetcost.js";
 
@@ -42,7 +41,12 @@ function readGlb(path) {
   const T = gltf.nodes[0].extras.streetSmarts, d = T.detail, bv = gltf.bufferViews[d.walls.bufferView];
   const s0 = 20 + n + 8, off = b.byteOffset + s0 + (bv.byteOffset || 0);
   const W = new Float32Array(b.buffer.slice(off, off + d.walls.count * 36));
-  return { gltf, T, W };
+  // The trees as drawn: each crown's middle and its half-width and half-height (instanced meshes), and its trunk's foot.
+  const vec3 = (i) => { const a = gltf.accessors[i], v = gltf.bufferViews[a.bufferView], o = b.byteOffset + s0 + (v.byteOffset || 0) + (a.byteOffset || 0); return new Float32Array(b.buffer.slice(o, o + a.count * 12)); };
+  const at = gltf.nodes.map((q) => q.extensions && q.extensions.EXT_mesh_gpu_instancing).filter(Boolean)[0].attributes;
+  const C = vec3(at.TRANSLATION), R = vec3(at.SCALE), trees = [];
+  for (let i = 0; i < C.length; i += 3) trees.push({ x: C[i], y: C[i + 1], z: C[i + 2], r: R[i], h: R[i + 1] });
+  return { gltf, T, W, trees };
 }
 const nice = (a) => (a || "").split(/\s+/).map((w) => (/^\d/.test(w) ? w : w[0] + w.slice(1).toLowerCase())).join(" ");
 const BIZ = { coffee: "a coffee shop", bistro: "a bistro", bakery: "a bakery", books: "a bookshop", greengrocer: "a greengrocer's",
@@ -50,14 +54,8 @@ const BIZ = { coffee: "a coffee shop", bistro: "a bistro", bakery: "a bakery", b
   barber: "a barbershop", cleaners: "a dry cleaner's", tailor: "a tailor's", accountant: "an accountant's office",
   architect: "an architects' studio", design: "a design studio", dentist: "a dentist's office", gallery: "an art gallery", yoga: "a yoga studio" };
 
-function rngFor(seed) { // the walk's (frontages.js), so the grammar grows what the walk grows
-  let h = 2166136261;
-  for (const ch of String(seed)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
-  return () => { h += 0x6d2b79f5; let t = h; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-}
-
 function chooseShots() {
-  const { T, W } = readGlb(`${SITE}model.glb`);
+  const { T, W, trees } = readGlb(`${SITE}model.glb`);
   const S = JSON.parse(readFileSync(`${ROOT}data/ghent/survey.json`));
   const PR = JSON.parse(readFileSync(`${ROOT}data/ghent/proposal.json`));
   const E = prepare(JSON.parse(readFileSync(`${SITE}everyday.json`)));
@@ -66,17 +64,17 @@ function chooseShots() {
   const wall = (i) => ({ A: [W[i * 9], W[i * 9 + 1]], u: [W[i * 9 + 2], W[i * 9 + 3]], n: [W[i * 9 + 4], W[i * 9 + 5]], L: W[i * 9 + 6] });
   const at = (w, along, out) => [w.A[0] + w.u[0] * along + w.n[0] * out, w.A[1] + w.u[1] * along + w.n[1] * out];
   const r2 = (p) => p.map((v) => Math.round(v * 100) / 100);
-  // Every front's yard, as the walk grows it.
+  // Every front with a door to its street, and its porch as the building's record has it: how far along its wall, how many storeys.
   const fronts = T.yards.rows.map((y) => {
     const w = wall(y[0]);
     const row = { door: y[1], depth: y[2], lotLo: y[3], lotHi: y[4], form: y[5], first: y[6], floors: y[7], built: y[8], converted: y[9] === 1 };
-    const g = growYard({ row, L: w.L, windows: [], rng: rngFor(`yard:${y[10]}`) });
+    const g = { porch: y[12] ? { lo: y[12][0], hi: y[12][1], storeys: y[12][4] } : null };
     const a = parcel[y[10]] && parcel[y[10]].address, m = /^(\d+)\s+(.+)$/.exec(a || "");
     return { y, w, row, g, gpin: y[10], twotone: y[11] === 1, address: a, num: m ? +m[1] : null, street: m ? m[2] : null };
   });
   const used = new Set(), shots = [];
   // Is the camera's boom clear? No tree trunk and no building within it (behind the sparrow, toward the camera).
-  const trunks = S.trees.map((t) => [t[0], -t[1]]);
+  const trunks = trees.map((t) => [t.x, t.z]);
   const footprints = S.buildings.filter((b) => b.poly.length >= 3).map((b) => b.poly.map(([x, y]) => [x, -y]));
   const CF = JSON.parse(readFileSync(`${SITE}changes.json`)).carfree ? JSON.parse(readFileSync(`${ROOT}data/ghent/carfree.json`)) : null;
   if (CF) for (const l of CF.lots) for (const poly of l.buildings) footprints.push(poly.map(([x, y]) => [x, -y]));
@@ -90,12 +88,24 @@ function chooseShots() {
     }
     return true;
   };
+  // And does a crown hang between the camera (behind and above the sparrow) and what it looks at?
+  const seen = (stand, look) => {
+    const d = Math.hypot(look[0] - stand[0], look[2] - stand[1]), cx = stand[0] - ((look[0] - stand[0]) / d) * 4, cz = stand[1] - ((look[2] - stand[1]) / d) * 4;
+    for (const t of trees) {
+      if (Math.abs(t.x - look[0]) > 40 || Math.abs(t.z - look[2]) > 40) continue;
+      for (let k = 0; k <= 0.92; k += 0.04) {
+        const x = cx + (look[0] - cx) * k, y = 2.2 + (look[1] - 2.2) * k, z = cz + (look[2] - cz) * k;
+        if (((x - t.x) ** 2 + (z - t.z) ** 2) / t.r ** 2 + (y - t.y) ** 2 / t.h ** 2 < 1.1) return false;
+      }
+    }
+    return true;
+  };
   const facing = (f, out, side = 0, lookY = 2.6, pitch = -60) => {
     const look = at(f.w, f.row.door, 0.5), L = [look[0], lookY, look[1]];
-    for (const sd of [side, -side, side * 1.6, -side * 1.6, 0]) {
+    for (const test of [(s) => clear(s, L) && seen(s, L), (s) => clear(s, L)]) for (const sd of [side, -side, side * 1.6, -side * 1.6, 0]) {
       for (const o of [out, out - 1.2, out + 1.5]) {
         const stand = at(f.w, f.row.door + sd, f.row.depth + o);
-        if (clear(stand, L)) return { stand: r2(stand), look: r2(L), pitch };
+        if (test(stand)) return { stand: r2(stand), look: r2(L), pitch };
       }
     }
     return { stand: r2(at(f.w, f.row.door + side, f.row.depth + out)), look: r2(L), pitch };
@@ -114,12 +124,13 @@ function chooseShots() {
     // From the street, at a slant onto the middle of the block, so three or four fronts show at once; the first
     // stand along the block whose camera has a clear view.
     const u = fs[0].w.u, key = (f) => { const d = at(f.w, f.row.door, 0); return d[0] * u[0] + d[1] * u[1]; };
-    const mid = [...fs].sort((a, b) => key(a) - key(b))[Math.floor(fs.length / 2)];
-    for (const side of [-7, 7, -5, 5, -9, 9, -11, 11, -3, 3]) {
+    const order = [...fs].sort((a, b) => key(a) - key(b)), half = Math.floor(fs.length / 2), mid = order[half];
+    const fromMiddle = order.map((f, i) => [Math.abs(i - half), f]).sort((a, b) => a[0] - b[0]).map((q) => q[1]);
+    for (const test of [(s, l) => clear(s, l) && seen(s, l), clear]) for (const f of fromMiddle) for (const side of [-7, 7, -5, 5, -9, 9, -11, 11, -3, 3]) {
       for (const out of [5.5, 4.8, 6.3]) {
-        const st = at(mid.w, mid.row.door + side, mid.row.depth + out), l = at(mid.w, mid.row.door - Math.sign(side) * 5, 0.5);
+        const st = at(f.w, f.row.door + side, f.row.depth + out), l = at(f.w, f.row.door - Math.sign(side) * 5, 0.5);
         const look = [l[0], lookY, l[1]];
-        if (clear(st, look)) return { stand: r2(st), look: r2(look), pitch: -60, zoom: 0.75 };
+        if (test(st, look)) return { stand: r2(st), look: r2(look), pitch: -60, zoom: 0.75 };
       }
     }
     const st = at(mid.w, mid.row.door - 7, mid.row.depth + 5.5), l = at(mid.w, mid.row.door + 5, 0.5);
@@ -294,10 +305,10 @@ function chooseShots() {
     best.fs.forEach((f) => used.add(f.gpin));
     shots.push({ id: "porches", title: `A porch street: the ${L.block} block of ${L.street}`,
       caption: `${best.p} of ${best.n} house fronts with a porch, on the ${L.side}-numbered side.`,
-      why: [`Chosen as the block face in Ghent where the most house fronts get a porch: ${best.p} of its ${best.n} houses, among blocks with at least six.`,
-        "Porches come from how often they appear in 121 of the City assessor's own street photos of Ghent: four in five houses have one, mostly on round columns behind white balusters, under a low hip roof (tools/ghent/yard-photos.md).",
-        "The City's footprints are traced from above, so a porch's roof is already inside them: here a porch is cut into the ground floor, a shaded recess with its columns at the wall, and only the steps, the walk and the yard come out in front."],
-      look_for: "Round columns and balusters, the shade of the porch, steps down to clipped boxwoods along the foundation.",
+      why: [`Chosen as the block face in Ghent where the most house fronts have a porch: ${best.p} of its ${best.n} houses, among blocks with at least six.`,
+        "Each porch is where the laser survey of February 2024 found its roof, as deep and as wide; its columns and railing are read from the City assessor's photograph of the house, where there's one that shows them.",
+        "The walk from the steps to the sidewalk is ours."],
+      look_for: "One porch after another, each a little different: its columns, its railing, its steps down to the walk.",
       source: `parcel:${best.fs[0].gpin}`, ...diagonal(best.fs.filter((f) => f.g.porch)) });
   }
   // cafe
@@ -317,14 +328,14 @@ function chooseShots() {
   }
   // stacked
   {
-    const c = fronts.filter((f) => f.row.form === "apartment" && !used.has(f.gpin) && f.g.word.some((t) => t.s === "Upper") && f.row.depth >= 2);
-    c.sort((a, b) => (b.g.porch.hi - b.g.porch.lo) * b.row.floors - (a.g.porch.hi - a.g.porch.lo) * a.row.floors);
+    const c = fronts.filter((f) => f.row.form === "apartment" && !used.has(f.gpin) && f.g.porch && f.g.porch.storeys >= 2 && f.row.depth >= 2);
+    c.sort((a, b) => (b.g.porch.hi - b.g.porch.lo) * b.g.porch.storeys - (a.g.porch.hi - a.g.porch.lo) * a.g.porch.storeys);
     const f = c[0];
     used.add(f.gpin);
     shots.push({ id: "stacked", title: `${nice(f.address)}: porches stacked`, caption: "An apartment building's porch, one storey on another.",
-      why: [`Chosen as the apartment building with the widest stacked porch (${(f.g.porch.hi - f.g.porch.lo).toFixed(1)} m across, ${f.row.floors} storeys).`,
-        "In the assessor's photos, half the apartment buildings' porches are stacked two or more storeys (13 of 26), several three or four tiers; their railings are mostly iron, their roofs mostly flat."],
-      look_for: "The second porch over the first, its railing, the columns running up through both.", source: `parcel:${f.gpin}`, ...facing(f, 8, 3, 4.4) });
+      why: [`Chosen as the apartment building with the widest stacked porch (${(f.g.porch.hi - f.g.porch.lo).toFixed(1)} m across, ${f.g.porch.storeys} storeys).`,
+        "Its size is the laser survey's; its tiers, columns and railings are read from the City assessor's photograph."],
+      look_for: "One porch over another, their railings, the columns running up through them.", source: `parcel:${f.gpin}`, ...facing(f, 8, 3, 4.4) });
   }
   // twotone
   {
@@ -339,7 +350,7 @@ function chooseShots() {
     shots.push({ id: "twotone", title: `Two-tone houses: the ${L.block} block of ${L.street}`,
       caption: `${best.t} of ${best.n} houses brick below, shingle or siding above.`,
       why: [`Chosen as the block face with the most two-tone houses: ${best.t} of ${best.n}.`,
-        "A third of the houses in the assessor's photos are two-tone, mostly a brick ground floor with shingle or siding above, so walls are painted by building type from those photos: brick for most apartment buildings, and for houses brick, two-tone, siding, shingle or stucco in the photos' proportions."],
+        "Which walls are brick, siding or shingle is read from the City assessor's photograph of each house, by an AI, so some will be wrong; a house without a readable photograph takes the likeliest for its kind and age."],
       look_for: "The line where the brick stops and the shingle begins, a storey up.", source: `parcel:${best.fs[0].gpin}`, ...diagonal(best.fs.filter((f) => f.twotone), 4.2) });
   }
   // lanterns
@@ -439,12 +450,20 @@ function tourShots(site) {
 
 // ---------------------------------------------------------------- photographing them
 async function capture(base, shots, outDir, page = "/ghent/", glb = null) {
-  const require = createRequire(import.meta.url);
+  const require = createRequire(import.meta.url), here = !/^http/.test(base || "");
+  if (here) base = "https://street-smarts.test"; // no such site: every request to it is answered from public/, below
   const { chromium } = require("playwright");
   const b = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"] });
   const p = await (await b.newContext({ viewport: { width: 960, height: 600 } })).newPage();
   const errs = [];
   p.on("pageerror", (e) => errs.push(String(e)));
+  const TYPES = { html: "text/html", js: "text/javascript", css: "text/css", json: "application/json", svg: "image/svg+xml", glb: "model/gltf-binary", jpg: "image/jpeg", png: "image/png" };
+  if (here) await p.route(`${base}/**`, (r) => {
+    let f = decodeURIComponent(new URL(r.request().url()).pathname);
+    if (f.endsWith("/")) f += "index.html";
+    f = `${ROOT}public${f}`;
+    return existsSync(f) ? r.fulfill({ status: 200, body: readFileSync(f), contentType: TYPES[f.split(".").pop()] || "application/octet-stream" }) : r.fulfill({ status: 404, body: "" });
+  });
   await p.goto(`${base}${page}?debug${glb ? `&glb=${glb}` : ""}`, { waitUntil: "load" });
   await p.waitForFunction(() => window.__walk && window.__walk.frontages, null, { timeout: 240000 });
   await p.addStyleTag({ content: ".hud, #log, #hint, #prompt, #bubble, #intro, #pad, #iteration-note, #flyout, #peek { display: none !important; }" });
@@ -453,6 +472,7 @@ async function capture(base, shots, outDir, page = "/ghent/", glb = null) {
   mkdirSync(`${outDir}showcase`, { recursive: true });
   for (const s of shots) {
     await p.evaluate((s) => new Promise((done) => window.__walk.warp(s, done)), s);
+    await p.waitForFunction(() => { const W = window.__walk; return !W.buildings || W.buildings.settled(W.camera.position, 400); }, null, { timeout: 180000 });
     await p.waitForTimeout(3200);
     await p.screenshot({ path: `${outDir}${s.image}`, type: "jpeg", quality: 78 });
     console.log("photographed", s.id);
@@ -477,4 +497,4 @@ const showcase = { version: 1, site: "ghent-streets",
 writeFileSync(`${outDir}showcase.json`, JSON.stringify(showcase, null, 1) + "\n");
 console.log(`showcase.json: ${shots.length} shots`, shots.map((s) => `${s.id}: ${s.title}`));
 const only = opt("--only") ? opt("--only").split(",") : null;
-if (opt("--capture")) await capture(opt("--capture"), only ? shots.filter((s) => only.includes(s.id)) : shots, outDir, "/ghent/", opt("--glb"));
+if (args.includes("--capture")) await capture(opt("--capture"), only ? shots.filter((s) => only.includes(s.id)) : shots, outDir, "/ghent/", opt("--glb"));

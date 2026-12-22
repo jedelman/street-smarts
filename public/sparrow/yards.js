@@ -1,5 +1,6 @@
-// Ghent's front yards and porches: an L-system grown for each house front (the model's yard rows, from
-// tools/ghent/build.py). Its rules and their weights come from reading the City assessor's own street photos of the
+// Ghent's front yards and porches as its archived builds have them: an L-system grown for each house front (the model's yard
+// rows). Today's build draws each house's own porch, steps and planting instead (measured.js, and buildFrontages' `measured`).
+// Its rules and their weights come from reading the City assessor's own street photos of the
 // neighborhood: corner lots, the tour's stops, and a random sample of mid-block houses (YARD_FREQ, with how many
 // photos each figure rests on). What any one house gets is ours: a seeded draw from those frequencies, never a
 // claim about that house.
@@ -100,7 +101,7 @@ export const YARD_FREQ = {
   },
 };
 
-const COLORS = {
+export const COLORS = {
   trim: [["#f1ece0", 0.74], ["#4a3a2e", 0.07], ["#e6dcc2", 0.08], ["#2f4a35", 0.04], ["#6f7458", 0.03], ["#8a917a", 0.02], ["#2a2a2a", 0.02]],
   door: [["#efeae0", 0.24], ["#1f1f1f", 0.2], ["#6b4a30", 0.16], ["#4a3022", 0.12], ["#7a2620", 0.08], ["#27407a", 0.05],
     ["#2f4a35", 0.05], ["#2f6b6b", 0.03], ["#5b5e60", 0.07]],
@@ -115,7 +116,7 @@ const RECESS = "#2b2620", CEILING = "#c9c2b1", HEDGE = "#33502b", ROOF = "#4b4f5
 export const RAIL = { balusters: [0, 0.14, 0.35, 0], iron: [1, 0.12, 0.18, 0], lattice: [2, 0.22, 0.12, 0], picket: [3, 0.15, 0.5, 0],
   chippendale: [4, 0.9, 0, 0] };
 
-const pick = (rng, weights) => {
+export const pick = (rng, weights) => {
   const entries = Array.isArray(weights) ? weights : Object.entries(weights);
   const total = entries.reduce((t, [, w]) => t + w, 0);
   let r = rng() * total;

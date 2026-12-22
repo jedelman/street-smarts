@@ -1,6 +1,6 @@
 {
  "version": 1,
- "note": "Made by tools/ghent/diorama.mjs from two builds' models, cut to the same box; where the box cuts through a building, a dark face closes it. Baked in: the trees, windows, doors, and each shop front's lit windows and a plain sign board. Left out: the shop fronts' awnings, hanging signs and what stands outside them (tables, benches, planters, window boxes); the yards' porches, steps, beds, hedges and fences; the people; the lamps; the signs' lettering. The door each converted building beside the courtyard opens onto it, where its middle window was, is ours: the one exception to keeping doors and windows where they are.",
+ "note": "Made by tools/ghent/diorama.mjs from two models of the same survey, cut to the same box; where the box cuts through a building, a dark face closes it. Baked in: the buildings as measured, the trees (their leaves in the clumps the laser saw; trunks and limbs drawn), and each shop front's lit windows and a plain sign board. Left out: the shop fronts' awnings, hanging signs and what stands outside them (tables, benches, planters, window boxes); the front walks, shrubs and hedges; the people; the lamps; the signs' lettering. The door each converted building beside the courtyard opens onto it, where its middle window was, is ours: the one exception to keeping doors and windows where they are.",
  "before": {
   "id": "ghent-baseline",
   "title": "The baseline proposal, lived in"
@@ -11,18 +11,18 @@
  "places": [
   {
    "id": "street",
-   "title": "A walking street: Redgate Avenue",
-   "why": "Chosen as the stretch of walking street with the most buildings along it: walls of 14 buildings within the 64 m square round the middle of this line of Redgate Avenue.",
-   "source": "street:REDGATE AVENUE:199",
+   "title": "A walking street: Fairfax Avenue",
+   "why": "Chosen as the stretch of walking street with the most buildings along it: walls of 18 buildings within the 64 m square round the middle of this line of Fairfax Avenue.",
+   "source": "street:FAIRFAX AVENUE:17",
    "shot": {
     "stand": [
-     139.02,
-     11.47
+     448.01,
+     606.37
     ],
     "look": [
-     108.95,
+     418.01,
      2.4,
-     -4.38
+     590.37
     ],
     "pitch": 30,
     "zoom": 2.2
@@ -33,39 +33,39 @@
    "orbit": "87deg 55deg auto",
    "before": {
     "file": "closeup/street-before.glb",
-    "bytes": 113176,
+    "bytes": 499300,
     "measures": {
-     "asphalt_m2": 654,
+     "asphalt_m2": 879,
      "soft_m2": 0,
      "pavers_m2": 0,
      "planting_m2": 0,
      "court_m2": 0,
-     "lawn_m2": 1486,
-     "trees": 9,
+     "lawn_m2": 1419,
+     "trees": 15,
      "shop_fronts": 0,
-     "footprint_m2": 1366
+     "footprint_m2": 1461
     }
    },
    "after": {
     "file": "closeup/street-after.glb",
-    "bytes": 160540,
+    "bytes": 519972,
     "measures": {
-     "asphalt_m2": 3,
-     "soft_m2": 167,
-     "pavers_m2": 443,
-     "planting_m2": 44,
+     "asphalt_m2": 9,
+     "soft_m2": 356,
+     "pavers_m2": 442,
+     "planting_m2": 72,
      "court_m2": 0,
-     "lawn_m2": 1486,
-     "trees": 16,
+     "lawn_m2": 1421,
+     "trees": 23,
      "shop_fronts": 0,
-     "footprint_m2": 1366
+     "footprint_m2": 1461
     }
    }
   },
   {
    "id": "courtyard",
    "title": "A courtyard passage between Colonial Avenue and Boissevain Avenue",
-   "why": "Chosen as the courtyard passage with the most shops opening onto it: 4; of the 4 with that many, the shortest (93 m), so its shops are near enough its heart to show in one frame.",
+   "why": "Chosen as the courtyard passage with the most shops opening onto it: 5.",
    "source": "courtyard:10",
    "shot": {
     "stand": [
@@ -86,7 +86,7 @@
    "orbit": "29deg 55deg auto",
    "before": {
     "file": "closeup/courtyard-before.glb",
-    "bytes": 239056,
+    "bytes": 893364,
     "measures": {
      "asphalt_m2": 2441,
      "soft_m2": 0,
@@ -94,27 +94,27 @@
      "planting_m2": 0,
      "court_m2": 0,
      "lawn_m2": 3323,
-     "trees": 28,
+     "trees": 37,
      "shop_fronts": 11,
      "footprint_m2": 2965
     }
    },
    "after": {
     "file": "closeup/courtyard-after.glb",
-    "bytes": 346980,
+    "bytes": 950544,
     "measures": {
      "asphalt_m2": 1139,
-     "soft_m2": 708,
+     "soft_m2": 716,
      "pavers_m2": 468,
-     "planting_m2": 148,
+     "planting_m2": 140,
      "court_m2": 543,
      "lawn_m2": 2772,
-     "trees": 44,
-     "shop_fronts": 15,
+     "trees": 51,
+     "shop_fronts": 16,
      "footprint_m2": 2965
     }
    }
   }
  ],
- "changes_sha256": "b62dda886f4cacd706051cb02450b11fbee8c213dcd1ae438b1429ac6cac9b0a"
+ "changes_sha256": "a3117a67cfd9c2f84789b62e1789539ae84bbbcb31dc9460b60dad1e22302d72"
 }

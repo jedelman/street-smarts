@@ -52,8 +52,8 @@ test("Ghent's everyday.json: every place on the network, every converted ground 
   const numbers = pub("sites/ghent-streets/numbers.json");
   const n = d.nodes.length;
   assert.ok(d.edges.every(([i, j, len]) => i < n && j < n && len > 0));
-  assert.equal(d.proposed.length, numbers.converted_by_kind.food + numbers.converted_by_kind.retail + numbers.converted_by_kind.services - 7,
-    "every converted ground floor with a door (seven sit where a door can't be placed)");
+  assert.equal(d.proposed.length, numbers.converted_by_kind.food + numbers.converted_by_kind.retail + numbers.converted_by_kind.services - 2,
+    "every converted ground floor with a door (two sit where a door can't be placed)");
   for (const rows of [d.today, d.proposed]) for (const [e, a, o] of rows) assert.ok(e < d.edges.length && a >= 0 && a <= d.edges[e][2] + 0.11 && o >= 0);
   assert.equal(Object.keys(d.lots).length, numbers.parcels);
   assert.ok(d.tracts.length >= 1 && d.tracts.every((t) => t.median_rent > 0 && t.renting > 0 && t.renting < 1));

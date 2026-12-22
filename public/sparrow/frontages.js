@@ -19,7 +19,7 @@
 import * as THREE from "three";
 import { ALL_BUSINESSES, chooseBusiness, growFront, growKeep } from "./shopfronts.js";
 import { nameFor, faceFor, lettered, cssFont, packSigns } from "./signs.js";
-import { growYard } from "./yards.js";
+import { COLORS, YARD_FREQ, growYard, pick } from "./yards.js";
 
 // ---------------------------------------------------------------- the businesses
 // Which business stands at each shop front, and how its front grows: the
@@ -478,9 +478,10 @@ export class Parts {
 /**
  * Windows and storefronts from the detail table. Returns { meshes, shops,
  * update(camera) }; `shops` lists each storefront's kit and the point on the
- * pavement in front of its door, for people to visit.
+ * pavement in front of its door, for people to visit. `measured`: the buildings themselves are drawn from records
+ * (measured.js), windows, doors, porches and steps included, so only what the plan adds is drawn here.
  */
-export function buildFrontages(scene, detail, { coarse = false, uses = null } = {}) {
+export function buildFrontages(scene, detail, { coarse = false, uses = null, measured = false } = {}) {
   const paintOf = (k) => k.paints[0];
   const stripes = stripesAtlas(paintOf), insides = insidesAtlas(), icons = iconsAtlas();
   const lambert = new THREE.MeshLambertMaterial({ color: 0xffffff });
@@ -554,7 +555,13 @@ export function buildFrontages(scene, detail, { coarse = false, uses = null } = 
     }
   }
   const grownYards = new Map();
-  for (const [wi, y] of yardOf) {
+  for (const [wi, y] of measured ? yardOf : []) { // the real porch and steps are the record's; ours is the walk to the sidewalk
+    const w = walls[wi] || (walls[wi] = wallAt(wi)), porch = y[12], foot = y[13], from = foot ? foot[1] : porch ? porch[2] : 0.3;
+    const kind = pick(rngFor(`walk:${y[10]}`), YARD_FREQ[y[5]] ? YARD_FREQ[y[5]].walk : YARD_FREQ.house.walk);
+    if (y[2] - from > 0.3 && kind !== "none") add("yard", w, foot ? foot[0] : y[1], 0.025, (from + y[2]) / 2, foot ? Math.min(1.6, Math.max(1.0, foot[2])) : 1.1, 0.05, y[2] - from, COLORS.walk[kind]);
+    grownYards.set(wi, { porch: porch ? { lo: porch[0], hi: porch[1], out: porch[2], top: porch[3] } : null });
+  }
+  for (const [wi, y] of measured ? [] : yardOf) {
     const w = walls[wi] || (walls[wi] = wallAt(wi));
     const row = { door: y[1], depth: y[2], lotLo: y[3], lotHi: y[4], form: y[5], first: y[6], floors: y[7], built: y[8], converted: y[9] === 1 };
     const g = growYard({ row, L: w.length, windows: frontWindows.get(wi) || [], rng: rngFor(`yard:${y[10]}`) });
@@ -575,6 +582,13 @@ export function buildFrontages(scene, detail, { coarse = false, uses = null } = 
     const sh = floor === 0 ? shopAt(wi, along) : null;
     if (sh && !sh.keep) continue;
     const w = walls[wi] || (walls[wi] = wallAt(wi));
+    if (measured) { // the building's own: a shop's windows only light up, with its room behind them
+      if (!sh || !sh.biz) continue;
+      if (door) { sh.door = { x: along - sh.lo, top: bottom + height, y0: bottom }; continue; }
+      sh.windows.push({ x: along - sh.lo, y0: bottom, y1: bottom + height, w: width });
+      add("display", w, along, bottom + height / 2, 0.05, width, height, 1, col.setScalar(1), insides.rects[sh.biz.inside] || insides.rects.rooms);
+      continue;
+    }
     if (sh && sh.keep && sh.biz) {
       // Kept where it is, and lit: through it, what the ground floor holds now.
       const cy0 = bottom + height / 2;
@@ -648,8 +662,10 @@ export function buildFrontages(scene, detail, { coarse = false, uses = null } = 
     const sign = { key: id, text, face };
     signs.set(id, sign);
     const aspect = aspectOf(sign);
+    const over = measured && grownYards.get(wi) && grownYards.get(wi).porch; // a real porch over the door
+    const beam = over && lo + at > over.lo - 0.3 && lo + at < over.hi + 0.3 ? over : null;
     const grown = sh.keep
-      ? growKeep({ biz, L, door: sh.door || { x: at, top: 2.6 }, windows: sh.windows, rng, flip: w.flip })
+      ? growKeep({ biz, L, door: sh.door || { x: at, top: 2.6 }, windows: sh.windows, rng, flip: w.flip, porch: beam, yard: beam ? Math.max(1.4, beam.out + 0.5) : 1.4 })
       : growFront({ biz, L, at, doorWidth, rng, arcade: !!underArcade, flip: w.flip });
     const porch = grownYards.get(wi) && grownYards.get(wi).porch;
     for (const q of grown.parts) {
@@ -666,7 +682,7 @@ export function buildFrontages(scene, detail, { coarse = false, uses = null } = 
     }
     // A kept door above the ground with no yard in front (a shop's second door, onto a courtyard) gets steps up to it,
     // as the yard grammar gives a house's street door.
-    if (sh.keep && sh.door && sh.door.y0 > 0.2 && !grownYards.get(wi)) {
+    if (sh.keep && sh.door && sh.door.y0 > 0.2 && !measured && !grownYards.get(wi)) {
       const rise = sh.door.y0, n = Math.max(1, Math.round(rise / 0.18));
       for (let k = 0; k < n; k++) {
         const h = rise * (n - k) / n;
