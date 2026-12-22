@@ -1014,8 +1014,14 @@ def main(check=False, baseline=None):
     yard_near = yard.buffer(3.0)
     shapely.prepare(yard_near)
 
+    # And a small patch in the grass that no building or street comes near leads nowhere once the cars are gone.
+    leads_from = shapely.STRtree([Polygon(b["poly"]).buffer(0) for b in S["buildings"] if len(b["poly"]) >= 3] + polys(taken))
+
     def scrap(q):
-        return yard_near.intersects(q) and (q.area < 60 or q.buffer(-1.0).is_empty)
+        if yard_near.intersects(q):
+            return q.area < 60 or q.buffer(-1.0).is_empty
+        return q.area < 60 and not len(leads_from.query(q, predicate="dwithin", distance=1.5))
+
     for gpin, p in parcels.items():
         lot = Polygon(p["poly"]).buffer(0).difference(taken)
         if lot.is_empty:
@@ -1298,14 +1304,15 @@ def main(check=False, baseline=None):
                     span = {"house": L - 0.6, "flats": 9.0, "institution": 12.0, "storefront": min(L - 0.6, 12.5)}[typ]
                     span = max(1.2, min(span, L - 0.6, 12.5))
                     lo = max(0.3, min(door_at - span / 2, L - 0.3 - span))
-                    detail["shops"].append({"wall": wid, "lo": lo, "hi": lo + span, "door": door_at, "door_width": 1.0, "door_height": 2.2,
+                    inside = max(lo + 0.2, min(door_at, lo + span - 0.2))  # a door at a wall's very corner: the shop's stays within its front
+                    detail["shops"].append({"wall": wid, "lo": lo, "hi": lo + span, "door": inside, "door_width": 1.0, "door_height": 2.2,
                                             "typology": typ, "business": r["business"], "source": src, "first": first})
                     # And its second front, onto the courtyard passage behind it.
                     if court_w:
                         cw, cL = court_w[0], court_w[1]
                         cspan = max(1.2, min(cL - 0.6, 9.0))
                         clo = max(0.3, min(court_door - cspan / 2, cL - 0.3 - cspan))
-                        detail["shops"].append({"wall": cw, "lo": clo, "hi": clo + cspan, "door": court_door, "door_width": 1.0, "door_height": 2.2,
+                        detail["shops"].append({"wall": cw, "lo": clo, "hi": clo + cspan, "door": max(clo + 0.2, min(court_door, clo + cspan - 0.2)), "door_width": 1.0, "door_height": 2.2,
                                                 "typology": typ if typ != "storefront" else "house", "business": r["business"], "source": src,
                                                 "first": first, "court": True})
                         court_shops[court_face[cw]] += 1
@@ -1536,6 +1543,7 @@ def main(check=False, baseline=None):
     gltf, binc = pack_glb.add_trees(gltf, binc, trees, colors=TREE_COLORS)
     # The page's own table of walls and windows is only those a shop or a front walk needs: the buildings' windows come with
     # their records (tiles, below).
+    assert all(sh["lo"] < sh["door"] < sh["hi"] for sh in detail["shops"]), "a shop's door outside its front"  # check_packed.py stops the deploy on it
     shop_walls = {sh["wall"] for sh in detail["shops"]}
     renumber = {w: k for k, w in enumerate(sorted(shop_walls | {y[0] for y in yards}))}
     gltf, binc = pack_glb.add_detail(gltf, binc, {

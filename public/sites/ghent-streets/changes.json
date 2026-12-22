@@ -17,8 +17,8 @@
   },
   "depaved_m2": 92979,
   "repaved_m2": 112286,
-  "planted_m2": 16998,
-  "new_trees": 2224,
+  "planted_m2": 17398,
+  "new_trees": 2278,
   "union_m2": 205265,
   "rule": "Every street but interstates, private roads and median crossovers (the City's CLASS 1, 6, 7). A street a bus runs along (60% of its length within 6 m of a route's line) keeps a bus way: two 12-ft lanes on a two-way street, one on a one-way street or a divided road's carriageway. Every other street keeps a 20-ft fire lane, walked. The 7 ft of carriageway along each curb is planted; the rest is paved for walking. Routes 2, 4, 11, 23 and 44 every 10 minutes (ghent_buses.py); other routes as today.",
   "pieces": {
@@ -98,9 +98,9 @@
     "name": "Fairfax Avenue",
     "treatment": "walking",
     "pavers_m2": 956.1,
-    "soft_m2": 799.3,
-    "planting_m2": 144.0,
-    "trees": 16
+    "soft_m2": 790.3,
+    "planting_m2": 153.0,
+    "trees": 17
    },
    "street:HAMPTON BOULEVARD:18": {
     "name": "Hampton Boulevard",
@@ -218,9 +218,9 @@
     "name": "Botetourt Street",
     "treatment": "walking",
     "pavers_m2": 686.0,
-    "soft_m2": 224.5,
-    "planting_m2": 106.2,
-    "trees": 17
+    "soft_m2": 218.2,
+    "planting_m2": 112.5,
+    "trees": 18
    },
    "street:COLONIAL AVENUE:59": {
     "name": "Colonial Avenue",
@@ -234,9 +234,9 @@
     "name": "Mowbray Arch",
     "treatment": "walking",
     "pavers_m2": 980.0,
-    "soft_m2": 768.8,
-    "planting_m2": 198.0,
-    "trees": 22
+    "soft_m2": 759.8,
+    "planting_m2": 207.0,
+    "trees": 23
    },
    "street:SHIRLEY AVENUE:70": {
     "name": "Shirley Avenue",
@@ -386,17 +386,17 @@
     "name": "Manteo Street",
     "treatment": "walking",
     "pavers_m2": 454.6,
-    "soft_m2": 177.8,
-    "planting_m2": 43.8,
-    "trees": 7
+    "soft_m2": 171.5,
+    "planting_m2": 50.0,
+    "trees": 8
    },
    "street:BALDWIN AVENUE:99": {
     "name": "Baldwin Avenue",
     "treatment": "walking",
     "pavers_m2": 1312.7,
-    "soft_m2": 523.8,
-    "planting_m2": 106.3,
-    "trees": 17
+    "soft_m2": 517.6,
+    "planting_m2": 112.5,
+    "trees": 18
    },
    "street:HAMPTON BOULEVARD:100": {
     "name": "Hampton Boulevard",
@@ -562,9 +562,9 @@
     "name": "Warren Crescent",
     "treatment": "walking",
     "pavers_m2": 521.4,
-    "soft_m2": 191.8,
-    "planting_m2": 60.9,
-    "trees": 10
+    "soft_m2": 179.3,
+    "planting_m2": 73.4,
+    "trees": 12
    },
    "street:W 20TH STREET:152": {
     "name": "W 20TH Street",
@@ -578,9 +578,9 @@
     "name": "Graydon Avenue",
     "treatment": "walking",
     "pavers_m2": 813.9,
-    "soft_m2": 320.7,
-    "planting_m2": 68.7,
-    "trees": 11
+    "soft_m2": 308.2,
+    "planting_m2": 81.2,
+    "trees": 13
    },
    "street:HAMPTON BOULEVARD:168": {
     "name": "Hampton Boulevard",
@@ -650,9 +650,9 @@
     "name": "Manteo Street",
     "treatment": "walking",
     "pavers_m2": 463.6,
-    "soft_m2": 176.0,
-    "planting_m2": 50.0,
-    "trees": 8
+    "soft_m2": 163.5,
+    "planting_m2": 62.5,
+    "trees": 10
    },
    "street:W OLNEY ROAD:191": {
     "name": "W Olney Road",
@@ -666,9 +666,9 @@
     "name": "Hampton Boulevard",
     "treatment": "bus",
     "pavers_m2": 298.7,
-    "soft_m2": 577.3,
-    "planting_m2": 153.0,
-    "trees": 17
+    "soft_m2": 568.3,
+    "planting_m2": 162.0,
+    "trees": 18
    },
    "street:COLLEY AVENUE:195": {
     "name": "Colley Avenue",
@@ -690,9 +690,9 @@
     "name": "Redgate Avenue",
     "treatment": "walking",
     "pavers_m2": 796.1,
-    "soft_m2": 315.3,
-    "planting_m2": 68.7,
-    "trees": 11
+    "soft_m2": 302.8,
+    "planting_m2": 81.2,
+    "trees": 13
    },
    "street:COLLEY AVENUE:200": {
     "name": "Colley Avenue",
@@ -714,9 +714,9 @@
     "name": "Stockley Gardens",
     "treatment": "walking",
     "pavers_m2": 491.4,
-    "soft_m2": 174.9,
-    "planting_m2": 62.5,
-    "trees": 10
+    "soft_m2": 168.7,
+    "planting_m2": 68.8,
+    "trees": 11
    },
    "street:WASHINGTON PARK:205": {
     "name": "Washington Park",
@@ -746,9 +746,9 @@
     "name": "Redgate Avenue",
     "treatment": "walking",
     "pavers_m2": 826.9,
-    "soft_m2": 323.4,
-    "planting_m2": 75.0,
-    "trees": 12
+    "soft_m2": 317.2,
+    "planting_m2": 81.3,
+    "trees": 13
    },
    "street:COLONIAL AVENUE:212": {
     "name": "Colonial Avenue",
@@ -866,9 +866,9 @@
     "name": "Manteo Street",
     "treatment": "walking",
     "pavers_m2": 406.0,
-    "soft_m2": 146.8,
-    "planting_m2": 50.0,
-    "trees": 8
+    "soft_m2": 140.6,
+    "planting_m2": 56.3,
+    "trees": 9
    },
    "street:GRAYDON AVENUE:262": {
     "name": "Graydon Avenue",
@@ -954,9 +954,9 @@
     "name": "Warren Crescent",
     "treatment": "walking",
     "pavers_m2": 366.4,
-    "soft_m2": 141.3,
-    "planting_m2": 37.5,
-    "trees": 6
+    "soft_m2": 135.2,
+    "planting_m2": 43.6,
+    "trees": 7
    },
    "street:MOWBRAY ARCH:283": {
     "name": "Mowbray Arch",
@@ -1002,9 +1002,9 @@
     "name": "Colley Avenue",
     "treatment": "bus",
     "pavers_m2": 0.1,
-    "soft_m2": 293.5,
-    "planting_m2": 63.0,
-    "trees": 7
+    "soft_m2": 284.5,
+    "planting_m2": 72.0,
+    "trees": 8
    },
    "street:W OLNEY ROAD:297": {
     "name": "W Olney Road",
@@ -1042,9 +1042,9 @@
     "name": "Hampton Boulevard",
     "treatment": "bus",
     "pavers_m2": 0.0,
-    "soft_m2": 248.4,
-    "planting_m2": 72.0,
-    "trees": 8
+    "soft_m2": 230.4,
+    "planting_m2": 90.0,
+    "trees": 10
    },
    "street:MANTEO STREET:311": {
     "name": "Manteo Street",
@@ -1154,9 +1154,9 @@
     "name": "Botetourt Street",
     "treatment": "walking",
     "pavers_m2": 506.8,
-    "soft_m2": 208.0,
-    "planting_m2": 37.5,
-    "trees": 6
+    "soft_m2": 201.7,
+    "planting_m2": 43.8,
+    "trees": 7
    },
    "street:PEMBROKE AVENUE:340": {
     "name": "Pembroke Avenue",
@@ -1170,9 +1170,9 @@
     "name": "Manteo Street",
     "treatment": "walking",
     "pavers_m2": 508.5,
-    "soft_m2": 199.1,
-    "planting_m2": 50.0,
-    "trees": 8
+    "soft_m2": 186.6,
+    "planting_m2": 62.5,
+    "trees": 10
    },
    "street:HAMPTON BOULEVARD:348": {
     "name": "Hampton Boulevard",
@@ -1322,9 +1322,9 @@
     "name": "Childrens Lane",
     "treatment": "walking",
     "pavers_m2": 406.3,
-    "soft_m2": 321.5,
-    "planting_m2": 81.0,
-    "trees": 9
+    "soft_m2": 312.5,
+    "planting_m2": 90.0,
+    "trees": 10
    },
    "street:RALEIGH AVENUE:396": {
     "name": "Raleigh Avenue",
@@ -1354,9 +1354,9 @@
     "name": "Boissevain Avenue",
     "treatment": "walking",
     "pavers_m2": 975.4,
-    "soft_m2": 763.9,
-    "planting_m2": 197.6,
-    "trees": 22
+    "soft_m2": 755.5,
+    "planting_m2": 206.0,
+    "trees": 23
    },
    "street:STOCKLEY GARDENS:404": {
     "name": "Stockley Gardens",
@@ -1402,9 +1402,9 @@
     "name": "Botetourt Street",
     "treatment": "walking",
     "pavers_m2": 455.2,
-    "soft_m2": 188.3,
-    "planting_m2": 31.2,
-    "trees": 5
+    "soft_m2": 182.1,
+    "planting_m2": 37.5,
+    "trees": 6
    },
    "street:FAIRFAX AVENUE:414": {
     "name": "Fairfax Avenue",
@@ -1426,9 +1426,9 @@
     "name": "Pembroke Avenue",
     "treatment": "walking",
     "pavers_m2": 496.2,
-    "soft_m2": 199.2,
-    "planting_m2": 43.8,
-    "trees": 7
+    "soft_m2": 186.7,
+    "planting_m2": 56.3,
+    "trees": 9
    },
    "street:GRESHAM DRIVE:424": {
     "name": "Gresham Drive",
@@ -1450,25 +1450,25 @@
     "name": "Core Avenue",
     "treatment": "walking",
     "pavers_m2": 405.7,
-    "soft_m2": 154.7,
-    "planting_m2": 43.8,
-    "trees": 7
+    "soft_m2": 148.5,
+    "planting_m2": 50.0,
+    "trees": 8
    },
    "street:BLOW STREET:429": {
     "name": "Blow Street",
     "treatment": "walking",
     "pavers_m2": 465.9,
-    "soft_m2": 191.3,
-    "planting_m2": 37.5,
-    "trees": 6
+    "soft_m2": 178.8,
+    "planting_m2": 50.0,
+    "trees": 8
    },
    "street:BLOW STREET:430": {
     "name": "Blow Street",
     "treatment": "walking",
     "pavers_m2": 407.2,
-    "soft_m2": 161.6,
-    "planting_m2": 37.5,
-    "trees": 6
+    "soft_m2": 155.4,
+    "planting_m2": 43.8,
+    "trees": 7
    },
    "street:MANTEO STREET:433": {
     "name": "Manteo Street",
@@ -1490,9 +1490,9 @@
     "name": "W 20TH Street",
     "treatment": "walking",
     "pavers_m2": 1507.8,
-    "soft_m2": 539.0,
-    "planting_m2": 181.3,
-    "trees": 29
+    "soft_m2": 532.8,
+    "planting_m2": 187.5,
+    "trees": 30
    },
    "street:SOUTH MOWBRAY ARCH:537": {
     "name": "South Mowbray Arch",
@@ -1506,25 +1506,25 @@
     "name": "Yarmouth Street",
     "treatment": "walking",
     "pavers_m2": 891.1,
-    "soft_m2": 725.7,
-    "planting_m2": 135.0,
-    "trees": 15
+    "soft_m2": 716.7,
+    "planting_m2": 144.0,
+    "trees": 16
    },
    "street:GRACE STREET:539": {
     "name": "Grace Street",
     "treatment": "walking",
     "pavers_m2": 575.1,
-    "soft_m2": 456.9,
-    "planting_m2": 108.0,
-    "trees": 12
+    "soft_m2": 447.9,
+    "planting_m2": 117.0,
+    "trees": 13
    },
    "street:W BRAMBLETON AVENUE:540": {
     "name": "W Brambleton Avenue",
     "treatment": "bus",
     "pavers_m2": 526.6,
-    "soft_m2": 1018.5,
-    "planting_m2": 252.0,
-    "trees": 28
+    "soft_m2": 1009.5,
+    "planting_m2": 261.0,
+    "trees": 29
    },
    "street:SPOTSWOOD AVENUE:543": {
     "name": "Spotswood Avenue",
@@ -1586,17 +1586,17 @@
     "name": "Hampton Boulevard",
     "treatment": "bus",
     "pavers_m2": 0.0,
-    "soft_m2": 251.1,
-    "planting_m2": 54.0,
-    "trees": 6
+    "soft_m2": 242.1,
+    "planting_m2": 63.0,
+    "trees": 7
    },
    "street:HAMPTON BOULEVARD:557": {
     "name": "Hampton Boulevard",
     "treatment": "bus",
     "pavers_m2": 0.0,
-    "soft_m2": 242.4,
-    "planting_m2": 63.0,
-    "trees": 7
+    "soft_m2": 233.4,
+    "planting_m2": 72.0,
+    "trees": 8
    },
    "street:CORE AVENUE:559": {
     "name": "Core Avenue",
@@ -1674,9 +1674,9 @@
     "name": "Fairfax Avenue",
     "treatment": "bus",
     "pavers_m2": 179.2,
-    "soft_m2": 397.6,
-    "planting_m2": 45.0,
-    "trees": 5
+    "soft_m2": 379.6,
+    "planting_m2": 63.0,
+    "trees": 7
    },
    "street:COLLEY AVENUE:572": {
     "name": "Colley Avenue",
@@ -1706,9 +1706,9 @@
     "name": "W Olney Road",
     "treatment": "bus",
     "pavers_m2": 259.7,
-    "soft_m2": 449.7,
-    "planting_m2": 51.6,
-    "trees": 6
+    "soft_m2": 440.7,
+    "planting_m2": 60.6,
+    "trees": 7
    },
    "street:COLLEY AVENUE:579": {
     "name": "Colley Avenue",
@@ -1770,9 +1770,9 @@
     "name": "W Brambleton Avenue",
     "treatment": "bus",
     "pavers_m2": 443.1,
-    "soft_m2": 838.0,
-    "planting_m2": 240.1,
-    "trees": 27
+    "soft_m2": 820.0,
+    "planting_m2": 258.1,
+    "trees": 29
    },
    "street:FAIRFAX AVENUE:600": {
     "name": "Fairfax Avenue",
@@ -1810,17 +1810,17 @@
     "name": "Colley Avenue",
     "treatment": "walking",
     "pavers_m2": 462.6,
-    "soft_m2": 376.9,
-    "planting_m2": 89.5,
-    "trees": 10
+    "soft_m2": 359.4,
+    "planting_m2": 107.0,
+    "trees": 12
    },
    "street:HAMPTON BOULEVARD:608": {
     "name": "Hampton Boulevard",
     "treatment": "bus",
     "pavers_m2": 0.1,
-    "soft_m2": 305.9,
-    "planting_m2": 90.0,
-    "trees": 10
+    "soft_m2": 296.9,
+    "planting_m2": 99.0,
+    "trees": 11
    },
    "street:WASHINGTON PARK:609": {
     "name": "Washington Park",
@@ -1842,9 +1842,9 @@
     "name": "Colley Avenue",
     "treatment": "walking",
     "pavers_m2": 165.1,
-    "soft_m2": 162.5,
-    "planting_m2": 16.2,
-    "trees": 2
+    "soft_m2": 155.3,
+    "planting_m2": 23.4,
+    "trees": 3
    },
    "street:COLLEY AVENUE:622": {
     "name": "Colley Avenue",
@@ -1946,17 +1946,17 @@
     "name": "Childrens Lane",
     "treatment": "walking",
     "pavers_m2": 502.1,
-    "soft_m2": 423.4,
-    "planting_m2": 81.0,
-    "trees": 9
+    "soft_m2": 414.4,
+    "planting_m2": 90.0,
+    "trees": 10
    },
    "street:GRESHAM DRIVE:649": {
     "name": "Gresham Drive",
     "treatment": "walking",
     "pavers_m2": 710.9,
-    "soft_m2": 552.5,
-    "planting_m2": 152.9,
-    "trees": 17
+    "soft_m2": 544.4,
+    "planting_m2": 161.1,
+    "trees": 18
    },
    "street:HARRINGTON AVENUE:650": {
     "name": "Harrington Avenue",
@@ -1970,9 +1970,9 @@
     "name": "Harrington Avenue",
     "treatment": "walking",
     "pavers_m2": 966.0,
-    "soft_m2": 337.7,
-    "planting_m2": 125.0,
-    "trees": 20
+    "soft_m2": 331.5,
+    "planting_m2": 131.3,
+    "trees": 21
    },
    "street:GATES AVENUE:653": {
     "name": "Gates Avenue",
@@ -1986,9 +1986,9 @@
     "name": "Brandon Avenue",
     "treatment": "walking",
     "pavers_m2": 1027.7,
-    "soft_m2": 419.1,
-    "planting_m2": 75.0,
-    "trees": 12
+    "soft_m2": 412.9,
+    "planting_m2": 81.2,
+    "trees": 13
    },
    "street:BRANDON AVENUE:655": {
     "name": "Brandon Avenue",
@@ -2010,9 +2010,9 @@
     "name": "Spotswood Avenue",
     "treatment": "walking",
     "pavers_m2": 764.9,
-    "soft_m2": 324.3,
-    "planting_m2": 43.1,
-    "trees": 7
+    "soft_m2": 318.0,
+    "planting_m2": 49.4,
+    "trees": 8
    },
    "street:SHIRLEY AVENUE:658": {
     "name": "Shirley Avenue",
@@ -2090,9 +2090,9 @@
     "name": "Mill Street",
     "treatment": "walking",
     "pavers_m2": 498.7,
-    "soft_m2": 186.3,
-    "planting_m2": 56.3,
-    "trees": 9
+    "soft_m2": 180.0,
+    "planting_m2": 62.5,
+    "trees": 10
    },
    "street:W BRAMBLETON AVENUE:673": {
     "name": "W Brambleton Avenue",
@@ -3902,7 +3902,7 @@
   "model_people": 4527,
   "homes": 1506,
   "courtyards_m2": 37574,
-  "courtyard_trees": 59,
+  "courtyard_trees": 63,
   "to_yard_m2": 174386,
   "stops": 28,
   "buses_an_hour_today": 47.8,

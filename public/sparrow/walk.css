@@ -278,6 +278,8 @@
 
   /* Narrow screens: the two button rows stack instead of colliding (last, so it wins). */
   @media (max-width: 640px) {
+    .top-left { right: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-right: 0.75rem; } /* one line, swiped along: a second would lie under the row below */
+    .top-left > *, .top-left a { flex: none; white-space: nowrap; }
     .top-right { top: calc(max(0.75rem, env(safe-area-inset-top)) + 2.6rem); left: max(0.75rem, env(safe-area-inset-left)); right: auto; justify-content: flex-start; max-width: none; }
     .chip, .hud a, .hud button { font-size: 0.78rem; padding: 0.38rem 0.7rem; }
     #hint { top: calc(max(0.75rem, env(safe-area-inset-top)) + 5.4rem); }

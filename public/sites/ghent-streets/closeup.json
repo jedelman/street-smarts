@@ -33,7 +33,7 @@
    "orbit": "87deg 55deg auto",
    "before": {
     "file": "closeup/street-before.glb",
-    "bytes": 513132,
+    "bytes": 503856,
     "measures": {
      "asphalt_m2": 879,
      "soft_m2": 0,
@@ -41,22 +41,22 @@
      "planting_m2": 0,
      "court_m2": 0,
      "lawn_m2": 1419,
-     "trees": 17,
+     "trees": 15,
      "shop_fronts": 0,
      "footprint_m2": 1461
     }
    },
    "after": {
     "file": "closeup/street-after.glb",
-    "bytes": 548828,
+    "bytes": 544392,
     "measures": {
      "asphalt_m2": 9,
-     "soft_m2": 365,
+     "soft_m2": 356,
      "pavers_m2": 442,
-     "planting_m2": 63,
+     "planting_m2": 72,
      "court_m2": 0,
      "lawn_m2": 1421,
-     "trees": 24,
+     "trees": 23,
      "shop_fronts": 0,
      "footprint_m2": 1461
     }
@@ -65,7 +65,7 @@
   {
    "id": "courtyard",
    "title": "A courtyard passage between Colonial Avenue and Boissevain Avenue",
-   "why": "Chosen as the courtyard passage with the most shops opening onto it: 4; of the 4 with that many, the shortest (93 m), so its shops are near enough its heart to show in one frame.",
+   "why": "Chosen as the courtyard passage with the most shops opening onto it: 5.",
    "source": "courtyard:10",
    "shot": {
     "stand": [
@@ -86,7 +86,7 @@
    "orbit": "29deg 55deg auto",
    "before": {
     "file": "closeup/courtyard-before.glb",
-    "bytes": 894784,
+    "bytes": 852828,
     "measures": {
      "asphalt_m2": 2441,
      "soft_m2": 0,
@@ -94,14 +94,14 @@
      "planting_m2": 0,
      "court_m2": 0,
      "lawn_m2": 3323,
-     "trees": 46,
+     "trees": 37,
      "shop_fronts": 11,
      "footprint_m2": 2965
     }
    },
    "after": {
     "file": "closeup/courtyard-after.glb",
-    "bytes": 985736,
+    "bytes": 943780,
     "measures": {
      "asphalt_m2": 1139,
      "soft_m2": 716,
@@ -109,12 +109,12 @@
      "planting_m2": 140,
      "court_m2": 543,
      "lawn_m2": 2772,
-     "trees": 60,
+     "trees": 51,
      "shop_fronts": 16,
      "footprint_m2": 2965
     }
    }
   }
  ],
- "changes_sha256": "e8855ffd0960d3103bc6cbd7610afcbe5a3a233ff8a5f4bc397e521f11b16e37"
+ "changes_sha256": "a3117a67cfd9c2f84789b62e1789539ae84bbbcb31dc9460b60dad1e22302d72"
 }
