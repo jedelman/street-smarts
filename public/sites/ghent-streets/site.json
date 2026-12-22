@@ -5,6 +5,7 @@
  "place": "the Ghent Neighborhood League's area, Norfolk, Virginia",
  "pipeline": "adaptive reuse",
  "model": "model.glb",
+ "buildings": "buildings.json",
  "numbers": "numbers.json",
  "renderers": {
   "money": "money.js",
@@ -567,7 +568,7 @@
   "y0": -971,
   "w": 2487,
   "h": 3883,
-  "walkable": 1475622,
+  "walkable": 1481697,
   "note": "Rows south to north (survey y; the walk's z is -y), a bit a cell, high bit first, zlib."
  },
  "chorus": "chorus.json"

@@ -10,23 +10,22 @@ Writes, in the contract every street-smarts site shares (public/sites/README.md)
   public/sites/ghent-streets/site.json     the bundle: model, numbers, tours, panels
   public/sites/ghent-streets/numbers.json  the proposal's counts, for the panels
 
-Data inferred where not provided:
-  - heights: measured where the LiDAR measured them (tools/ghent/lidar.py: USGS 3DEP, flown 19 February 2024): a
-    building's roof is the median of its whole 5-ft cells, so on a pitched roof the eave sits below it by part of the
-    roof's rise (about half on a gable, less on a hip), and a house with the assessor's stories gets floors that fill
-    the measured wall. Where there's no measurement (a shed, a footprint under a crown, past the tiles): the assessor's
-    stories, else the City's building "Elevation" field (survey.py), else two stories for a house and one for anything
-    small;
-  - roofs: the City has footprints, not roof shapes. A house that nearly fills its rotated bounding rectangle gets
-    a hip or a gable (seeded by its footprint, so it never changes); everything else is flat;
-  - windows and doors: laid out in bays along each wall, a front door on the face to the street. Not surveyed:
-    "doors and windows stay where they are" means the proposal adds nothing to and takes nothing from them, with one
+What stands and what grows, and where each comes from (data/ghent/buildings.json and plants.json, made in
+jason-edelman.org's ghent-streets/data/scripts/buildings, whose README says how):
+  - buildings: each roof, eave, porch and dormer as the USGS 3DEP laser survey (flown 19 February 2024) measured it, and
+    each front's windows, doors, walls and porch columns as an AI read them from the City assessor's street photograph,
+    where there's one that shows them. The rest is laid out by the kind and age of the building. standing.py turns the
+    records into what this model needs: each building as a plain mass (model.glb, seen first and from far off), its walls
+    and openings (the detail table, for the converted ground floors), and its door. The walk draws the buildings
+    themselves from the records, streamed as tiles (public/sparrow/measured.js);
+  - "doors and windows stay where they are" means the proposal adds nothing to and takes nothing from them, with one
     exception of ours: a converted building beside a courtyard passage gets a door onto it, in its middle bay;
+  - the car-free change's new buildings: dressed by dress.mjs and newbuild.mjs from carfree.py's footprints. Ours;
   - sidewalks: a strip along each street;
-  - trees: each where the City's inventory puts it; its height measured by the LiDAR where its crown stands over it
-    (lidar.py) and the measurement is no more than 1.8 times what its trunk's diameter gives (above that it's most
-    likely a neighbour's crown over a young tree), else from the diameter (the explorer's allometry); its crown from the
-    diameter, kept clear of the ground under a measured top; coloured for late November (ours);
+  - trees: each crown the laser saw, as tall and as wide as it is, its branches starting where the survey's returns start
+    under it; the City's inventory gives its species and trunk where the two match. An inventory tree with no crown over
+    it, or that falls on a roof, is left out; a young tree the laser can't tell from what's round it keeps the size its
+    trunk's diameter gives (the explorer's allometry). Coloured for late November (ours);
   - the ground: measured where tools/ghent/surfaces.py measured it, from the LiDAR and USDA's NAIP photograph (flown
     20 June 2025). A lot is a lawn but for its paving, asphalt or concrete, where the two agree it isn't grass (and,
     under and near the trees, where the paving they found runs on into what the laser alone reads as asphalt); under
@@ -39,11 +38,11 @@ Run:  tools/vibe-render/.venv/bin/python tools/ghent/build.py [--check]
       --check: rebuild in memory and fail if the committed site.json or numbers.json differ.
 """
 
+import copy
 import hashlib
 import json
 import math
 import os
-import struct
 import sys
 import zlib
 from collections import deque
@@ -61,6 +60,7 @@ import pack_glb  # noqa: E402
 sys.path.insert(0, os.path.dirname(__file__))
 import chorus as ghent_chorus  # noqa: E402
 import courtyards  # noqa: E402
+import standing  # noqa: E402
 
 SURVEY = os.path.join(ROOT, "data/ghent/survey.json")
 PROPOSAL = os.path.join(ROOT, "data/ghent/proposal.json")
@@ -70,7 +70,10 @@ WATER = os.path.join(ROOT, "data/ghent/water.json")  # tools/ghent/water.py
 STREETS_PLAN = os.path.join(ROOT, "data/ghent/streets_plan.json")  # tools/ghent/streets.py: the first change to the baseline
 SURFACES = os.path.join(ROOT, "data/ghent/surfaces.json")  # tools/ghent/surfaces.py: the lots' paving and the streets' asphalt
 CARFREE = os.path.join(ROOT, "data/ghent/carfree.json")  # tools/ghent/carfree.py: the third change to the baseline, car-free
+BUILDINGS = os.path.join(ROOT, "data/ghent/buildings.json")  # tools/ghent/standing.py: the standing buildings, as measured and read
+PLANTS = os.path.join(ROOT, "data/ghent/plants.json")  # what the same laser survey saw growing
 SITE_DIR = os.path.join(ROOT, "public/sites/ghent-streets")
+TILE_M = 120  # half the tiles weigh under 14 KB compressed at this size, the largest 62
 SQFT = 10.7639
 
 HOUSE_USES = ("Single Family", "Duplex", "Triplex", "Fourplex")
@@ -105,40 +108,6 @@ COLORS = {
     # (the streets' own tone), and the bus shelters. Ours.
     "wall_new": "#c7a98a", "commons": "#7fa055", "shelter": "#39505c", "shelter_glass": "#9fb4bb",
 }
-HOUSE_WALLS = ["wall_brick", "wall_brick2", "wall_cream", "wall_white", "wall_blue", "wall_sage", "wall_yellow"]
-# Walls by form, from the assessor's photos (tools/ghent/yard-photos.md): (weight, ground floor, upper floors or None).
-# Two-tone is mostly a brick ground floor with shingle or siding above.
-BRICKS = [(0.6, "wall_brick"), (0.1, "wall_brick_dark"), (0.1, "wall_brick2"), (0.1, "wall_buff"), (0.1, "wall_painted")]
-UPPERS = [(0.35, "shingle_brown"), (0.2, "shingle_olive"), (0.2, "shingle_cream"), (0.15, "wall_blue"), (0.1, "wall_white")]
-SIDINGS = [(0.35, "wall_white"), (0.25, "wall_yellow"), (0.15, "wall_sage"), (0.15, "wall_blue"), (0.1, "wall_cream")]
-WALL_SCHEMES = {
-    "house": [(0.47, "brick"), (0.32, "two-tone"), (0.12, "siding"), (0.05, "shingle"), (0.04, "stucco")],
-    "row": [(0.78, "brick"), (0.22, "two-tone")],
-    "apartment": [(0.78, "brick"), (0.09, "two-tone"), (0.07, "siding"), (0.06, "stucco")],
-}
-
-
-def weighted(u, options):
-    t = sum(w for w, _ in options)
-    for w, v in options:
-        u -= w / t
-        if u <= 0:
-            return v
-    return options[-1][1]
-
-
-def wall_scheme(bi, form):
-    """A building's walls: (ground-floor colour, upper colour or None), by its form and a seed of its own."""
-    kind = weighted(h01(bi, "scheme"), WALL_SCHEMES[form])
-    if kind == "brick":
-        return weighted(h01(bi, "brick"), BRICKS if form == "house" else BRICKS[:3] + BRICKS[3:4]), None
-    if kind == "two-tone":
-        return weighted(h01(bi, "brick"), BRICKS[:4]), weighted(h01(bi, "upper"), UPPERS)
-    if kind == "siding":
-        return weighted(h01(bi, "siding"), SIDINGS), None
-    if kind == "shingle":
-        return weighted(h01(bi, "shingle"), [(0.6, "shingle_brown"), (0.4, "shingle_grey")]), None
-    return weighted(h01(bi, "stucco"), [(0.5, "stucco_tan"), (0.5, "wall_cream")]), None
 # The City's inventory forms (survey.tree_form), for late November in Norfolk (ours): oaks bronze, maples and
 # sweetgums turned, crape myrtles and dogwoods red, conifers and magnolias green.
 TREE_COLORS = {"oak": "#7d6a3c", "plane": "#a38c4c", "maple": "#b65a2f", "round": "#6f7d42", "crape": "#a2583a",
@@ -313,62 +282,6 @@ def walls(geo, pts, y0, y1):
             continue
         nx, ny = (dy / L, -dx / L) if ccw else (-dy / L, dx / L)
         geo.face([gl(*a, y0), gl(*c, y0), gl(*c, y1), gl(*a, y1)], (nx, 0, -ny))
-
-
-def roof_form(b, parcel, poly):
-    """The roof a building gets (inferred): ('hip'|'gable', rect, pitch) or ('flat',)."""
-    if b["type"] not in ("residential", "garage", "other") or poly.area > 420:
-        return ("flat",)
-    house = parcel and (parcel["use"] or "").startswith(HOUSE_USES)
-    if b["type"] == "residential" and parcel and not house and poly.area > 160:
-        return ("flat",)  # an apartment building
-    rect = poly.minimum_rotated_rectangle
-    if rect.area <= 0 or poly.area / rect.area < 0.74:
-        return ("flat",)
-    key = ",".join(f"{v:.1f}" for v in poly.bounds)
-    form = "gable" if h01(key, "roof") < 0.45 or b["type"] == "garage" else "hip"
-    pitch = math.radians(28 + 12 * h01(key, "pitch"))
-    return (form, rect, pitch)
-
-
-def roof_rise(rect, pitch, overhang=0.3):
-    """The rise roof() gives a hip or gable over rect: half the short side (with its overhangs) at the pitch, to 5.5 m."""
-    cs = list(rect.exterior.coords)[:3]
-    w = min(math.dist(cs[0], cs[1]), math.dist(cs[1], cs[2]))
-    return min((w + 2 * overhang) / 2 * math.tan(pitch), 5.5)
-
-
-def roof(geo, rect, form, pitch, eave, overhang=0.3):
-    """A hip or gable roof over a rotated rectangle; returns the ridge height."""
-    cs = [np.array(c) for c in list(rect.exterior.coords)[:4]]
-    e0, e1 = cs[1] - cs[0], cs[2] - cs[1]
-    if np.linalg.norm(e0) < np.linalg.norm(e1):
-        cs = cs[1:] + cs[:1]
-        e0, e1 = cs[1] - cs[0], cs[2] - cs[1]
-    L, W = np.linalg.norm(e0), np.linalg.norm(e1)
-    u, v = e0 / L, e1 / W
-    c0 = cs[0] - u * overhang - v * overhang
-    L2, W2 = L + 2 * overhang, W + 2 * overhang
-    P = lambda a, b, h: gl(*(c0 + u * a + v * b), h)
-    rise = min(W2 / 2 * math.tan(pitch), 5.5)
-    top = eave + rise
-    inset = W2 / 2 if form == "hip" else 0.0
-    inset = min(inset, L2 / 2 - 0.01)
-    r0, r1 = P(inset, W2 / 2, top), P(L2 - inset, W2 / 2, top)
-    a0, a1, b1, b0 = P(0, 0, eave), P(L2, 0, eave), P(L2, W2, eave), P(0, W2, eave)
-    up = lambda pts: np.cross(np.subtract(pts[1], pts[0]), np.subtract(pts[2], pts[0]))
-
-    def face(pts):
-        n = up(pts)
-        if n[1] < 0:
-            n = -n
-        geo.face(pts, n)
-    face([a0, a1, r1, r0])
-    face([b1, b0, r0, r1])
-    if form == "hip":
-        face([a1, b1, r1])
-        face([b0, a0, r0])
-    return top, (P(0, 0, eave), P(0, W2, eave), r0, P(L2, 0, eave), P(L2, W2, eave), r1) if form == "gable" else None
 
 
 # How the first change to the baseline remakes each street (tools/ghent/streets.py chose which), in metres across the
@@ -784,16 +697,44 @@ def everyday_bundle(parcels, plan, detail, doors):
     }
 
 
-def main(check=False):
+def main(check=False, baseline=None):
     S = json.load(open(SURVEY))
     PR = json.load(open(PROPOSAL))
     parcels = {p["gpin"]: p for p in S["parcels"]}
     plan = PR["parcels"]
     U = Unpacked()
     facts = {}
+    REC = json.load(open(BUILDINGS))
+    # The City's inventory, checked against the laser survey (plants.json): a tree whose crown the laser saw takes its height
+    # and spread from it; one with no crown there, or that falls on a roof or on another tree's point, is left out; and
+    # the trees the inventory doesn't have join it, no species given. Each: x, y, form, trunk (inches), species, top, crown,
+    # and the height its branches start at (None where the laser's returns under its crown don't say).
+    PL = json.load(open(PLANTS))
+    gone, seen = set(PL["gone"]), {t[0]: t[1:] for t in PL["trees"]}
+    n_listed, listed = len(S["trees"]), []
+    for k, (x, y, form, dbh, name, *measured) in enumerate(S["trees"]):
+        if k in seen:
+            x, y, r, h, *base = seen[k]
+            listed.append((x, y, form, dbh, name, h, r or None, base[0] if base else None))
+        elif k not in gone:
+            listed.append((x, y, form, dbh, name, measured[0] if measured else None, None, None))
+    carriage_mid = unary_union([LineString(st["line"]).buffer(STREET_HALF.get(st["row"], 4.5) - 0.3, cap_style="flat") for st in S["streets"] if len(st["line"]) >= 2])
+    shapely.prepare(carriage_mid)
+    found = []
+    for x, y, r, h, *base in PL["more"]:
+        q = Point(x, y)
+        if carriage_mid.contains(q):  # the laser saw a crown, not a trunk: one whose middle hangs over a street stands at its side
+            e = min((g.exterior for g in polys(carriage_mid)), key=q.distance)
+            e = e.interpolate(e.project(q))
+            d = e.distance(q) or 1.0
+            if d > r:
+                continue
+            x, y = round(e.x + (e.x - x) / d * 0.6, 2), round(e.y + (e.y - y) / d * 0.6, 2)
+        found.append((x, y, "found", None, None, h, r, base[0] if base else None))
+    S["trees"] = listed + found
     # The third change to the baseline (carfree.py): car-free, as the Upcycle the Suburbs model draws it. Its new
     # buildings join the survey's after them, so every building index the proposal holds still points where it did.
-    CF = json.load(open(CARFREE)) if os.path.exists(CARFREE) else None
+    CF = json.load(open(CARFREE)) if os.path.exists(CARFREE) and not baseline else None
     n_standing = len(S["buildings"])
     cf_on = {}  # gpin -> the car-free lots on it
     if CF:
@@ -815,7 +756,7 @@ def main(check=False):
     for s in S["streets"]:
         by_name.setdefault(s["name"], {"row": s["row"], "lines": []})["lines"].append(LineString(s["line"]))
     # The first change to the baseline (streets.py): each street's new surfaces, cut out of its asphalt below.
-    SP = json.load(open(STREETS_PLAN)) if os.path.exists(STREETS_PLAN) else {"segments": []}
+    SP = json.load(open(STREETS_PLAN)) if os.path.exists(STREETS_PLAN) and not baseline else {"segments": []}
     if CF:
         # Car-free takes the place of the first change's streets: every street the model remakes is walked, but for the
         # bus's lanes where a bus runs; the median crossovers stay corners; no driveway is left to keep open.
@@ -945,7 +886,7 @@ def main(check=False):
     # yards, next to buildings the baseline converts, each opening into a courtyard where there's room; Belgian block, with a
     # planted bed and a tree at the courtyard's heart.
     courts = courtyards.find(S, plan, [Polygon(b["poly"]).buffer(0) if len(b["poly"]) >= 3 else Polygon() for b in S["buildings"][:n_standing]],
-                             [(LineString(s["line"]), s["name"]) for s in S["streets"]])
+                             [(LineString(s["line"]), s["name"]) for s in S["streets"]]) if not baseline else []
     # Car-free (the third change) comes after the courtyards (the second): a new building keeps 1 m clear of every passage,
     # and where one runs through its lot, the building is cut and the passage runs through it.
     if CF and courts:
@@ -1069,6 +1010,12 @@ def main(check=False):
     lot_of, lot_paved = {}, {}
     # Car-free: the City's parking lots and driveways go to yard, where nothing is built on them.
     yard = unary_union([Polygon(q[0], q[1:]).buffer(0) for q in CF["parking"] + CF["driveways"]]).buffer(0.5) if CF else Polygon()
+    # What the photo reads as paving at a parking lot's ragged edge, past the City's line round it, goes with the lot.
+    yard_near = yard.buffer(3.0)
+    shapely.prepare(yard_near)
+
+    def scrap(q):
+        return yard_near.intersects(q) and (q.area < 60 or q.buffer(-1.0).is_empty)
     for gpin, p in parcels.items():
         lot = Polygon(p["poly"]).buffer(0).difference(taken)
         if lot.is_empty:
@@ -1080,7 +1027,7 @@ def main(check=False):
             near = [paved_src[k][i] for i in tree.query(lot, predicate="intersects")]
             pv = unary_union(near).intersection(lot).buffer(0) if near else Polygon()
             if not yard.is_empty:
-                pv = pv.difference(yard).buffer(0)
+                pv = unary_union([q for q in polys(pv.difference(yard).buffer(0)) if not scrap(q)])
             if pv.area < 1.0:
                 continue
             geo = Geo()
@@ -1102,7 +1049,9 @@ def main(check=False):
         # (where one of the second change's passages runs through it, the passage is the passage, and no tree's bed
         # comes within 2.5 m of it)
         courts_k = [q for c in lot["courts"] for q in polys(Polygon(c[0], c[1:]).buffer(0).difference(court_all))]
-        lot["trees"] = [(x, y) for x, y in lot["trees"] if court_all.is_empty or court_all.distance(Point(x, y)) > 2.5]
+        # (and where a tree already stands near the heart, that's the courtyard's tree)
+        lot["trees"] = [(x, y) for x, y in lot["trees"] if (court_all.is_empty or court_all.distance(Point(x, y)) > 2.5)
+                        and not any(math.hypot(t[0] - x, t[1] - y) < 4.0 for t in S["trees"])]
         cf_trees += len(lot["trees"])
         cf_court_m2 += sum(q.area for q in courts_k)
         beds = [Point(x, y).buffer(2.2, quad_segs=6) for x, y in lot["trees"]]
@@ -1195,219 +1144,183 @@ def main(check=False):
         """True when the ground 2 m out from the middle of wall a-c lies inside another building."""
         probe = Point((a[0] + c[0]) / 2 + n[0] * 2.0, (a[1] + c[1]) / 2 + n[1] * 2.0)
         return any(j != bi and all_polys[j].contains(probe) for j in btree.query(probe))
-    step_m = 1.4  # the walk stands people and doorsteps 1.6 m out; a door is clear if 1.4 m and 2.2 m out are
-    bstats = {"roofs_inferred": 0, "heights_inferred": 0, "heights_measured": 0, "buildings": 0}
+    bstats = {"roofs_measured": 0, "fronts_read": 0, "buildings": 0}
+    WALL_NAMES = [k for k in COLORS if k.startswith(("wall_", "shingle_", "stucco_")) and k not in ("wall_context", "wall_new")]
+    ROOF_NAMES = ["roof_slate", "roof_brown", "roof_red"]
+    records = REC["recs"]
+    drawn_records, element_of, n_elements = [], [], 0  # what the walk draws, and which of the model's buildings each belongs to
+    measured_of, read_of = {}, {}  # gpin -> its main building's roof was measured; its front was read
+    # The third change's new buildings, dressed (standing.dress): each side a street front, the court side its galleries run
+    # along, a yard, or blind (within 3 m of a neighbour's lot line or a standing building: no windows).
+    jobs, job_of = [], {}
+    if CF:
+        lot_areas = [unary_union([Polygon(parcels[g]["poly"]).buffer(0) for g in lot["parcels"] if len(parcels[g]["poly"]) >= 3]) for lot in CF["lots"]]
+        lot_courts = [unary_union([Polygon(c[0], c[1:]).buffer(0) for c in lot["courts"]]) for lot in CF["lots"]]
+        for bi in range(n_standing, len(S["buildings"])):
+            pg = all_polys[bi]
+            if pg.is_empty or pg.area < 15:
+                continue
+            k = int(S["buildings"][bi]["source"].rsplit(":", 1)[1])
+            ring = [list(q) for q in orient(pg.simplify(0.2), 1.0).exterior.coords[:-1]]
+            sides = []
+            for i, q0 in enumerate(ring):
+                q1 = ring[(i + 1) % len(ring)]
+                L = math.dist(q0, q1)
+                n = ((q1[1] - q0[1]) / L, -(q1[0] - q0[0]) / L)
+                mid = ((q0[0] + q1[0]) / 2, (q0[1] + q1[1]) / 2)
+                out = lambda d: Point(mid[0] + n[0] * d, mid[1] + n[1] * d)
+                near = next((d for d in (0.7, 1.5, 2.2, 3.0) for h in btree.query(out(d)) if h != bi and all_polys[h].contains(out(d))), None)
+                street = next((d for d in range(1, 26) if covered.contains(out(d))), None)
+                hidden = street and any(h != bi and all_polys[h].intersects(LineString([out(0.5), out(street)])) for h in btree.query(LineString([out(0.5), out(street)])))
+                over = next((d for d in (0.7, 1.5, 2.2, 3.0) if not lot_areas[k].buffer(0.1).contains(out(d))), None)
+                kind = "blind" if near else "street" if street and not hidden else "blind" if over else "yard"
+                sides.append([kind, L, sum(lot_courts[k].contains(out(d)) for d in (2, 5, 8, 11)), street or 99])
+            # Its galleries run along one long side, the one with the most court before it; its front door is on the other.
+            long = max(q[1] for q in sides)
+            inner = [i for i, q in enumerate(sides) if q[1] > 0.6 * long and q[0] != "blind"]
+            if len(inner) > 1:
+                g = max(inner, key=lambda i: (sides[i][0] != "street", sides[i][2], sides[i][3]))
+                sides[g][0] = "court"
+            if not any(q[0] == "street" for q in sides):
+                rest = [i for i in inner if sides[i][0] == "yard"]
+                if rest:
+                    sides[max(rest, key=lambda i: sides[i][1])][0] = "street"
+            job_of[bi] = len(jobs)
+            jobs.append({"ring": ring, "sides": [q[0] for q in sides]})
+    dressed = standing.dress(jobs) if jobs else []
     for bi, b in enumerate(S["buildings"]):
-        if bi in merged_into:
-            continue
-        poly = all_polys[bi]
-        if poly.is_empty or poly.area < 3:
-            continue
+        new = b.get("new", False)
         p = parcels.get(b["parcel"]) if b["parcel"] else None
         r = plan.get(b["parcel"], {}) if b["parcel"] else {}
         main_b = r.get("building") == bi
-        new = b.get("new", False)  # the third change's new buildings: flat-roofed, five floors, their own walls
-        house = p and (p["use"] or "").startswith(HOUSE_USES) and b["type"] == "residential" and not new
-        stories = p["stories"] if (p and main_b and p["stories"]) else None
-        form = ("flat",) if new else roof_form(b, p if main_b else None, poly)
-        bstats["buildings"] += 1
-        # The eave: from the LiDAR's roof less part of the roof's rise (the median of a pitched roof's cells falls about
-        # halfway up a gable's slope, lower on a hip's), else from the assessor's stories, else from the City's height
-        # less the roof's rise, else a guess.
-        lid = b.get("lidar_h")
-        first = FIRST_FLOOR if house else 0.0
-        floor_m = FLOOR_M
-        if b["type"] == "garage":
-            eave = 2.8
-            lid = None
-        elif lid:
-            rise = 0.0 if form[0] == "flat" else roof_rise(form[1], form[2])
-            eave = max(2.8, lid - rise * (0.5 if form[0] == "gable" else 0.4))
-            bstats["heights_measured"] += 1
-            # The assessor's stories fill the measured wall: Ghent's floors run taller than FLOOR_M.
-            if stories and stories == int(stories):
-                floor_m = min(4.5, max(2.7, (eave - first - 0.3) / stories))
-        elif stories:
-            eave = (FIRST_FLOOR if house else 0) + stories * FLOOR_M + 0.3
-        elif b["h"]:
-            est_rise = 0 if form[0] == "flat" else min(5.5, math.sqrt(form[1].area) / 2 * math.tan(form[2]))
-            eave = max(2.8, b["h"] - est_rise * 0.8)
-        else:
-            eave = 6.8 if poly.area > 45 else 3.0
-            bstats["heights_inferred"] += 1
-        context = not b["in_area"]
-        wall_form = YARD_FORM.get(p["use"]) if (p and main_b and b["type"] == "residential") else None
-        upper_c = None
-        if context:
-            wall_c = "wall_context"
-        elif new:
-            wall_c = "wall_new"
-        elif b["type"] in ("institutional", "university", "hospital", "school", "library", "public safety"):
-            wall_c = "wall_stone"
-        elif b["type"] == "commercial":
-            wall_c = "wall_brick"
-        elif wall_form:
-            wall_c, upper_c = wall_scheme(bi, wall_form)
-        else:
-            wall_c = HOUSE_WALLS[int(h01(bi, "paint") * len(HOUSE_WALLS))]
-        roof_c = "roof_context" if context else ["roof_slate", "roof_brown", "roof_red"][int(h01(bi, "roof") * 3)] if form[0] != "flat" else "roof_flat"
-        wg, rg, ug = Geo(), Geo(), Geo()
-        ring = list(poly.exterior.coords)[:-1]
-        split = first + floor_m
-        if upper_c and eave > split + 0.8:
-            walls(wg, ring, 0.0, split)
-            walls(ug, ring, split, eave)
-        else:
-            upper_c = None
-            walls(wg, ring, 0.0, eave)
-        top = eave
-        if form[0] == "flat":
-            rg.flat(poly, eave)
-        else:
-            bstats["roofs_inferred"] += 1
-            top, gab = roof(rg, form[1], form[0], form[2], eave)
-            if gab:  # the gable ends, in the wall's colour
-                for tri in (gab[:3], gab[3:]):
-                    n = np.cross(np.subtract(tri[1], tri[0]), np.subtract(tri[2], tri[0]))
-                    (ug if upper_c else wg).face(list(tri), n)
-        floors = stories or max(1, round((eave - first) / FLOOR_M))
-        src = b.get("source") or (f"parcel:{b['parcel']}" if b["parcel"] else f"building:{bi}")
-        U.node(f"building_{bi}", {"group": "buildings", "kind": "building_shaped" if not context else "context", "source": src,
-                                  "typology": b["type"], "floors": int(math.ceil(floors)), "area": round(poly.area, 1)},
-               {wall_c: wg, roof_c: rg, **({upper_c: ug} if upper_c else {})})
-
-        # Street-level detail: the walls of buildings in the area, their windows and doors (inferred), and the
-        # converted ground floors. Not for garages, sheds or towers.
-        if context or b["type"] in ("garage", "water tower", "storage tank") or poly.area < 25:
+        poly = all_polys[bi] if bi not in merged_into else Polygon(b["poly"]).buffer(0)
+        recs = dressed[job_of[bi]] if bi in job_of else [] if new else [records[i] for i in REC["of"][bi]]
+        if r.get("status") == "converted" and main_b:
+            recs = [copy.deepcopy(q) for q in recs]  # it may gain a door
+        if not recs or poly.is_empty:
             continue
-        ccw = ring_area(ring) > 0
-        front = r.get("front") if main_b else None
-        nf = int(max(1, round(floors)))
-        bay = 2.7 if house else 3.2
-        win_w, win_h = (0.85, 1.55) if house else (1.15, 1.7)
-        while lid and nf > 1 and first + (nf - 1) * floor_m + 0.8 + win_h > eave - 0.15:
-            nf -= 1  # a measured wall shorter than its stories: no window above the eave
-        # The face to the street: the proposal's front for its parcel's main building, else the longest wall
-        # that faces a street within 25 m.
-        wall_ids = []
-        court_face = {}  # walls of a converted building that face a courtyard passage (-> which): a second shop opens onto it
-        opens_court = main_b and r.get("status") == "converted" and bi in court_shop_buildings
-        for i in range(len(ring)):
-            a, c = ring[i], ring[(i + 1) % len(ring)]
-            dx, dy = c[0] - a[0], c[1] - a[1]
-            L = math.hypot(dx, dy)
-            if L < 2.2:
-                wall_ids.append(None)
-                continue
-            nx, ny = (dy / L, -dx / L) if ccw else (-dy / L, dx / L)
-            mid = Point((a[0] + c[0]) / 2 + nx * 3, (a[1] + c[1]) / 2 + ny * 3)
-            hidden = blocked(bi, a, c, (nx, ny))
-            public = covered.distance(mid) < 22 and not hidden
-            faces_court = opens_court and not hidden and court_all.buffer(1.5).contains(mid)
-            detail["walls"].append({"ax": a[0], "ay": a[1], "dx": dx / L, "dy": dy / L, "nx": nx, "ny": ny, "length": L,
-                                    "public": public or faces_court, "on_hole": False, "building": src})
-            wall_ids.append((len(detail["walls"]) - 1, L, public, a, c))
-            if faces_court:
-                court_face[len(detail["walls"]) - 1] = next((k for k, g in enumerate(court_near) if g.contains(mid)), 0)
-        # Which wall is the front: the one nearest the proposal's front edge, else the longest public one.
-        front_w = None
-        if front:
-            fm = ((front["a"][0] + front["c"][0]) / 2, (front["a"][1] + front["c"][1]) / 2)
-            best = None
-            for w in wall_ids:
-                if not w:
-                    continue
-                wm = ((w[3][0] + w[4][0]) / 2, (w[3][1] + w[4][1]) / 2)
-                d = math.dist(wm, fm)
-                if best is None or d < best[0]:
-                    best = (d, w)
-            front_w = best[1] if best and best[0] < 4 and best[1][2] else None
-        if not front_w:
-            pub = [w for w in wall_ids if w and w[2]]
-            front_w = max(pub, key=lambda w: w[1]) if pub else None
-        # The courtyard front: the longest wall facing a passage that isn't the street front; its door in the middle bay.
-        court_w = max((w for w in wall_ids if w and w[0] in court_face and (not front_w or w[0] != front_w[0])), key=lambda w: w[1], default=None)
-        # The front door first: a seeded slot on the front wall, or the nearest one to it whose doorstep isn't inside a building.
-        door_at = None
-        if front_w is not None:
-            wid, L, public, a, c = front_w
-            n = max(0, int((L - 0.6) // bay))
-            if n:
-                slots = [(k + 0.5) * L / n for k in range(n)]
-                k = min(n - 1, max(0, int(h01(bi, "door") * n))) if n > 2 else n // 2
-                ux, uy = (c[0] - a[0]) / L, (c[1] - a[1]) / L
-                nx, ny = (uy, -ux) if ccw else (-uy, ux)
-                for j in sorted(range(n), key=lambda j: abs(j - k)):
-                    steps = [Point(a[0] + ux * slots[j] + nx * o, a[1] + uy * slots[j] + ny * o) for o in (step_m, 2.2)]
-                    if not any(all_polys[q].contains(st) for st in steps for q in btree.query(st)):
-                        door_at = slots[j]
-                        break
-        # A courtyard door only with a shop behind it: a converted ground floor that has its street door.
-        if not (main_b and r.get("status") == "converted" and front_w and door_at is not None):
-            court_w = None
-        court_door = None
-        for w in wall_ids:
-            if not w:
-                continue
-            wid, L, public, a, c = w
-            n = max(0, int((L - 0.6) // bay))
-            if n == 0:
-                continue
-            slots = [(k + 0.5) * L / n for k in range(n)]
-            is_front = front_w is not None and wid == front_w[0]
-            if court_w is not None and wid == court_w[0]:
-                court_door = min(slots, key=lambda q: abs(q - L / 2))
-            for f in range(nf):
-                y0 = first + f * floor_m
-                for s in slots:
-                    if f == 0 and court_door is not None and court_w is not None and wid == court_w[0] and s == court_door:
-                        detail["openings"].append({"wall": wid, "kind": "door", "floor": 0, "along": s, "z": max(0.0, first - 0.15),
-                                                   "width": 1.0, "height": 2.2})
+        bstats["buildings"] += 1
+        bstats["roofs_measured"] += any(q["m"] & 1 for q in recs)
+        bstats["fronts_read"] += any(q["m"] & 2 for q in recs)
+        if main_b or (b["parcel"] and b["parcel"] not in measured_of):
+            measured_of[b["parcel"]], read_of[b["parcel"]] = any(q["m"] & 1 for q in recs), any(q["m"] & 2 for q in recs)
+        context = not b["in_area"]
+        # A slice of a footprint past every lot line is drawn as its own piece, but it's its neighbour's building (above).
+        of = S["buildings"][merged_into[bi]] if bi in merged_into else b
+        src = of.get("source") or (f"parcel:{of['parcel']}" if of["parcel"] else f"building:{merged_into.get(bi, bi)}")
+        # --- its converted ground floor, its front and its doors: worked out before the shell, as a door may be new
+        if not (context or b["type"] in ("garage", "water tower", "storage tank") or poly.area < 25 or bi in merged_into):
+            converted = main_b and r.get("status") == "converted"
+            typ = r.get("typology") if converted else None
+            opens_court = converted and bi in court_shop_buildings
+            wall_ids, court_face = [], {}  # court_face: walls that face a courtyard passage (-> which): a second shop opens there
+            for q in recs:
+                for w in standing.ground_walls(q):
+                    if w["L"] < 1.0:
                         continue
-                    if is_front and f == 0 and s == door_at:
-                        detail["openings"].append({"wall": wid, "kind": "door", "floor": 0, "along": s, "z": max(0.0, first - 0.15),
-                                                   "width": 1.0, "height": 2.2})
+                    a, c, n = w["a"], w["c"], w["n"]
+                    mid = Point((a[0] + c[0]) / 2 + n[0] * 3, (a[1] + c[1]) / 2 + n[1] * 3)
+                    hidden = blocked(bi, a, c, n)
+                    public = covered.distance(mid) < 22 and not hidden
+                    faces_court = opens_court and not hidden and court_all.buffer(1.5).contains(mid)
+                    wid = len(detail["walls"])
+                    detail["walls"].append({"ax": a[0], "ay": a[1], "dx": w["d"][0], "dy": w["d"][1], "nx": n[0], "ny": n[1], "length": w["L"],
+                                            "public": public or faces_court, "on_hole": False, "building": src})
+                    wall_ids.append((wid, w["L"], public, w, q))
+                    if faces_court and w["L"] >= 2.2:
+                        court_face[wid] = next((k for k, g in enumerate(court_near) if g.contains(mid)), 0)
+            # The front: where the City's photo shows the front door ("doors and windows stay where they are"). Where the photo
+            # doesn't show one, and for a store, which fronts its shopping street: the wall nearest the proposal's front edge,
+            # else the longest that faces a street.
+            front_w = door_at = None
+            q = recs[0]
+            o = standing.front_door(q)
+            if o and typ != "storefront" and (q["m"] & 2 or not (main_b and r.get("front"))):
+                front_w = next((w for w in wall_ids if w[4] is q and standing.on_wall(q, w[3], o) is not None), None)
+                door_at = standing.on_wall(q, front_w[3], o) if front_w else None
+            own_door = door_at is not None
+            front = r.get("front") if main_b else None
+            if not front_w and front:
+                fm = ((front["a"][0] + front["c"][0]) / 2, (front["a"][1] + front["c"][1]) / 2)
+                ok = [w for w in wall_ids if w[2] and w[1] >= 1.8 and w[3]["n"][0] * front["n"][0] + w[3]["n"][1] * front["n"][1] > 0.85]
+                near = lambda w: LineString([w[3]["a"], w[3]["c"]]).distance(Point(fm))
+                front_w = min((w for w in ok if near(w) < 5), key=lambda w: (round(near(w)), -w[1]), default=None)
+            if not front_w:
+                front_w = max((w for w in wall_ids if w[2] and w[1] >= 1.8), key=lambda w: w[1], default=None)
+            if front_w and door_at is None:
+                here = [t for t in (standing.on_wall(front_w[4], front_w[3], o) for o in front_w[4]["O"] if o[6] in standing.DOOR
+                                    and standing.floor_of(front_w[4], o) == 0) if t is not None]
+                door_at = min(here, key=lambda t: abs(t - front_w[1] / 2)) if here else front_w[1] / 2
+                if converted and not here:
+                    door_at = standing.make_door(front_w[4], front_w[3], door_at)
+            # The courtyard front: the longest wall facing a passage that isn't the street front, its middle window a door.
+            court_w = max((w for w in wall_ids if w[0] in court_face and (not front_w or w[0] != front_w[0])), key=lambda w: w[1], default=None) if front_w else None
+            court_door = standing.make_door(court_w[4], court_w[3], court_w[1] / 2) if court_w else None
+            # A store's new shopfront takes the place of the ground-floor windows it has on that wall.
+            if typ == "storefront" and front_w:
+                q, L = front_w[4], front_w[1]
+                span = max(1.8, min(L - 0.6, 12.5))
+                lo = max(0.3, min(door_at - span / 2, L - 0.3 - span))
+                q["O"] = [o for o in q["O"] if not (standing.floor_of(q, o) == 0 and (t := standing.on_wall(q, front_w[3], o)) is not None and lo - 0.2 < t < lo + span + 0.2)]
+                q["c"] = q["c"][:6] + [0]
+            for wid, L, public, w, q in wall_ids:
+                for o in q["O"]:
+                    if o[6] not in standing.DOOR + standing.WINDOW:
                         continue
-                    detail["openings"].append({"wall": wid, "kind": "window", "floor": f, "along": s, "z": y0 + 0.8,
-                                               "width": min(win_w, L / n - 0.5), "height": win_h})
-        # Where the lot's front door is, a step out (the everyday panel walks from it).
-        if main_b and front_w and door_at is not None:
-            w = detail["walls"][front_w[0]]
-            doors[b["parcel"]] = (w["ax"] + w["dx"] * door_at + w["nx"] * 1.6, w["ay"] + w["dy"] * door_at + w["ny"] * 1.6)
-            # The front yard: how deep it is from the wall to the lot's front line (out from the door), and how far the
-            # lot runs along the wall. The walk's yard grammar grows its porch, steps, walk, beds and edge in it.
-            lot = lot_of.get(b["parcel"])
-            form = YARD_FORM.get(p["use"]) if p else None
-            if lot is not None and form and b["type"] == "residential":
-                d0 = (w["ax"] + w["dx"] * door_at, w["ay"] + w["dy"] * door_at)
-                ray = LineString([(d0[0] + w["nx"] * 0.05, d0[1] + w["ny"] * 0.05), (d0[0] + w["nx"] * 30, d0[1] + w["ny"] * 30)])
-                hit = ray.intersection(lot)
-                first_piece = min(survey_lines(hit), key=lambda q: Point(d0).distance(q), default=None)
-                depth = 0.0 if first_piece is None or Point(d0).distance(first_piece) > 0.5 else \
-                    max(Point(d0).distance(Point(c)) for c in first_piece.coords)
-                along = [(x - w["ax"]) * w["dx"] + (y - w["ay"]) * w["dy"] for x, y in lot.exterior.coords] if lot.geom_type == "Polygon" \
-                    else [(x - w["ax"]) * w["dx"] + (y - w["ay"]) * w["dy"] for q in lot.geoms for x, y in q.exterior.coords]
-                yards.append([front_w[0], round(door_at, 2), round(min(depth, 14.0), 2), round(max(min(along), -3.0), 2),
-                              round(min(max(along), front_w[1] + 3.0), 2), form, round(first, 2), nf, p["built"] or 0,
-                              1 if r.get("status") == "converted" else 0, b["parcel"], 1 if upper_c else 0])
-        # The converted ground floor.
-        if main_b and r.get("status") == "converted" and front_w and door_at is not None:
-            wid, L = front_w[0], front_w[1]
-            typ = r["typology"]
-            span = {"house": L - 0.6, "flats": 9.0, "institution": 12.0, "storefront": min(L - 0.7, 12.5)}[typ]
-            span = max(2.4, min(span, L - 0.6, 12.5))
-            lo = max(0.3, min(door_at - span / 2, L - 0.3 - span))
-            detail["shops"].append({"wall": wid, "lo": lo, "hi": lo + span, "door": door_at, "door_width": 1.0, "door_height": 2.2,
-                                    "typology": typ, "business": r["business"], "source": src, "first": first})
-            # And its second front, onto the courtyard passage behind it.
-            if court_w is not None and court_door is not None:
-                cw, cL = court_w[0], court_w[1]
-                cspan = max(2.4, min(cL - 0.6, 9.0))
-                clo = max(0.3, min(court_door - cspan / 2, cL - 0.3 - cspan))
-                detail["shops"].append({"wall": cw, "lo": clo, "hi": clo + cspan, "door": court_door, "door_width": 1.0, "door_height": 2.2,
-                                        "typology": typ if typ != "storefront" else "house", "business": r["business"], "source": src,
-                                        "first": first, "court": True})
-                court_shops[court_face[cw]] += 1
+                    t = standing.on_wall(q, w, o)
+                    if t is not None:
+                        detail["openings"].append({"wall": wid, "kind": "door" if o[6] in standing.DOOR else "window", "floor": standing.floor_of(q, o),
+                                                   "along": max(0.0, t), "z": o[3] / 100, "width": o[4] / 100, "height": o[5] / 100})
+            if front_w:
+                wid, L, public, w, q = front_w
+                porch, foot, first = standing.porch_on(q, w, door_at), standing.steps_foot(q, w), q["b"] / 100
+                # Where the lot's front door is, a step out (the everyday panel walks from it).
+                if main_b:
+                    doors[b["parcel"]] = (w["a"][0] + w["d"][0] * door_at + w["n"][0] * 1.6, w["a"][1] + w["d"][1] * door_at + w["n"][1] * 1.6)
+                # The front yard: how deep it is from the wall to the lot's front line (out from the door), how far the lot runs
+                # along the wall, and what the record already has there: its porch and where its steps end.
+                lot = lot_of.get(b["parcel"]) if main_b else None
+                form = YARD_FORM.get(p["use"]) if p else None
+                if lot is not None and form and b["type"] == "residential":
+                    d0 = (w["a"][0] + w["d"][0] * door_at, w["a"][1] + w["d"][1] * door_at)
+                    ray = LineString([(d0[0] + w["n"][0] * 0.05, d0[1] + w["n"][1] * 0.05), (d0[0] + w["n"][0] * 30, d0[1] + w["n"][1] * 30)])
+                    first_piece = min(survey_lines(ray.intersection(lot)), key=lambda g: Point(d0).distance(g), default=None)
+                    depth = 0.0 if first_piece is None or Point(d0).distance(first_piece) > 0.5 else \
+                        max(Point(d0).distance(Point(c)) for c in first_piece.coords)
+                    along = [(x - w["a"][0]) * w["d"][0] + (y - w["a"][1]) * w["d"][1] for g in polys(lot) for x, y in g.exterior.coords]
+                    r2 = lambda v: round(v, 2)
+                    yards.append([wid, r2(door_at), r2(min(depth, 14.0)), r2(max(min(along), -3.0)), r2(min(max(along), L + 3.0)), form, r2(first),
+                                  q["fl"], p["built"] or 0, 1 if converted else 0, b["parcel"], 1 if q["g"][0] < 2 <= q["g"][1] else 0,
+                                  [r2(porch["lo"]), r2(porch["hi"]), r2(porch["out"]), r2(porch["top"]), porch["levels"]] if porch else None,
+                                  [r2(foot["along"]), r2(foot["out"]), r2(foot["w"])] if foot and own_door else None])
+                # The converted ground floor.
+                if converted:
+                    span = {"house": L - 0.6, "flats": 9.0, "institution": 12.0, "storefront": min(L - 0.6, 12.5)}[typ]
+                    span = max(1.2, min(span, L - 0.6, 12.5))
+                    lo = max(0.3, min(door_at - span / 2, L - 0.3 - span))
+                    detail["shops"].append({"wall": wid, "lo": lo, "hi": lo + span, "door": door_at, "door_width": 1.0, "door_height": 2.2,
+                                            "typology": typ, "business": r["business"], "source": src, "first": first})
+                    # And its second front, onto the courtyard passage behind it.
+                    if court_w:
+                        cw, cL = court_w[0], court_w[1]
+                        cspan = max(1.2, min(cL - 0.6, 9.0))
+                        clo = max(0.3, min(court_door - cspan / 2, cL - 0.3 - cspan))
+                        detail["shops"].append({"wall": cw, "lo": clo, "hi": clo + cspan, "door": court_door, "door_width": 1.0, "door_height": 2.2,
+                                                "typology": typ if typ != "storefront" else "house", "business": r["business"], "source": src,
+                                                "first": first, "court": True})
+                        court_shops[court_face[cw]] += 1
+        # --- its mass, in the record's colours: the footprint raised to the eave. The walk puts the record in its place.
+        q, wg, rg = max(recs, key=lambda q: len(q["W"])), Geo(), Geo()
+        eave = max(2.2, q["H"] / 100)
+        walls(wg, list(poly.exterior.coords)[:-1], 0.0, eave)
+        rg.flat(poly, eave)
+        for rec in recs:
+            element_of.append(n_elements)
+        n_elements += 1
+        U.node(f"building_{bi}", {"group": "buildings", "kind": "building_shaped" if not context else "context", "source": src,
+                                  "typology": b["type"], "floors": max(q["fl"] for q in recs), "area": round(poly.area, 1)},
+               {standing.nearest(q["c"][0], WALL_NAMES, COLORS): wg, standing.nearest(q["c"][3], ROOF_NAMES, COLORS): rg})
+        drawn_records += [standing.trim(rec) if context else rec for rec in recs]
 
     # Each courtyard's answer says how many shopfronts the loop above actually opened onto it.
     for k, n_sh in enumerate(court_shops):
@@ -1418,23 +1331,32 @@ def main(check=False):
     # --- the trees
     trees = []
     crown_low = float(pack_glb.unit_crown()[0][:, 1].min()) * pack_glb.CROWN_SQUASH  # the crown's lowest point, per unit radius
-    trees_measured = 0
-    for k, (x, y, form, dbh, name, *measured) in enumerate(S["trees"]):
-        (ha, hb, hc), (ra, rb, rc) = TREE_FORMS.get(form, TREE_FORMS["round"])
-        cm = (dbh or TREE_UNKNOWN_DBH) * 2.54
-        j = 0.9 + 0.2 * h01(x, y, "j")
-        drawn = min(ha + hb * cm, hc)
-        # A LiDAR top more than 1.8 times what the diameter gives is most likely a neighbour's crown over a young tree
-        # (trunks under 8 in read a median 1.5-1.7 times taller, those over 8 in about as tall): the diameter's height stays.
-        lidar_ok = bool(measured and measured[0] and measured[0] <= 1.8 * drawn)
-        th = measured[0] if lidar_ok else round(drawn * j, 2)
-        cr = min(ra + rb * cm, rc) * (0.9 + 0.2 * h01(x, y, "r"))
-        if lidar_ok:
-            trees_measured += 1
-            # A crown drawn from the diameter under a measured top: no lower than 1.5 m off the ground.
-            cr = min(cr, max(0.6, (th - 1.5) / (pack_glb.CROWN_SQUASH - crown_low)))
-        trees.append({"x": x, "y": y, "form": form, "id": f"tree:{k}", "height_m": th,
-                      "crown_radius_m": round(cr, 2), "typology": name or None, "floors": dbh or None})
+    new_foot = unary_union([all_polys[bi] for bi in job_of]).buffer(0.5) if job_of else Polygon()
+    passages = unary_union([c["passage"] for c in courts]).buffer(-0.3) if courts else Polygon()
+    tcount = {"listed": 0, "found": 0, "for_buildings": 0, "for_passages": 0}
+    for k, (x, y, form, dbh, name, top, crown, base) in enumerate(S["trees"]):
+        # A tree where a new building or a passage's paving would go comes down in this change, and is counted.
+        for key, area in (("for_buildings", new_foot), ("for_passages", passages)):
+            if area.contains(Point(x, y)):
+                tcount[key] += 1
+                break
+        else:
+            (ha, hb, hc), (ra, rb, rc) = TREE_FORMS.get(form, TREE_FORMS["round"])
+            cm = (dbh or TREE_UNKNOWN_DBH) * 2.54
+            th = top or round(min(ha + hb * cm, hc) * (0.9 + 0.2 * h01(x, y, "j")), 2)
+            cr = crown or min(ra + rb * cm, rc) * (0.9 + 0.2 * h01(x, y, "r"))
+            if base is None:
+                # A crown under its top: no lower than 2.2 m off the ground, where people walk under it (0.6 m for a small tree),
+                # and shallower than it is wide rather than narrower than the laser saw it.
+                low = 2.2 if th > 5 else 0.6
+                if crown:
+                    base = max(low, th - (pack_glb.CROWN_SQUASH - crown_low) * cr)
+                else:
+                    cr = min(cr, max(0.6, (th - low) / (pack_glb.CROWN_SQUASH - crown_low)))
+            tcount["found" if form == "found" else "listed"] += 1
+            trees.append({"x": x, "y": y, "form": form, "id": f"tree:{k}", "height_m": th,
+                          "crown_radius_m": round(cr, 2), "typology": name or None, "floors": dbh or None,
+                          **({"crown_base_m": base} if base is not None else {})})
     # And the trees this change plants along its streets: drawn at about ten years' growth, species not chosen (ours), each
     # pruned up so that its crown clears the street by 13 ft 6 in (4.115 m), the vertical clearance IFC 2021 §503.2.1 sets
     # over a fire apparatus access road. pack_glb's crown hangs about 1.58 crown radii below the tree's top.
@@ -1460,9 +1382,14 @@ def main(check=False):
         "them and aren't pruned to that height; some stand in the 20 ft path."]}
     # One sentence for every tree, filled from its element (typology: the species; floors: the trunk's diameter).
     facts["group:trees"] = {"name": "{typology|a tree}", "answer": [
-        "{typology|A tree}{floors?, # inches across the trunk}: where the City's tree inventory puts it. "
-        f"Its height is the LiDAR's, flown in February 2024, where its crown stands over it ({trees_measured:,} of the City's "
-        f"{len(S['trees']):,} trees here); otherwise it's drawn from that diameter, as its crown's spread always is."]}
+        "{typology|A tree}{floors?, # inches across the trunk}: in the City's tree inventory, with a crown the laser survey of "
+        f"February 2024 saw standing over it. Its height is the survey's, and so are its spread and how low its branches hang, "
+        f"where its crown stands clear of its neighbours'. Of the inventory's {n_listed:,} trees here, {len(gone):,} are left out: they fall on a roof, "
+        "share one point with other trees, or have no crown over them."]}
+    facts["group:trees:found"] = {"name": "a tree", "answer": [
+        "A tree the laser survey of February 2024 saw and the City's inventory doesn't list, most often because it stands in a "
+        "private yard. Its height, its spread and how low its branches hang are the survey's; its species isn't known, and its trunk is drawn under its "
+        "crown's middle."]}
 
     # --- facts for every parcel
     rules = PR["rules"]
@@ -1528,6 +1455,10 @@ def main(check=False):
                          "photograph (NAIP, 20 June 2025) agree it isn't grass, and, under and near the trees, where that paving runs "
                          "on into ground the laser alone reads as asphalt. The laser tells asphalt from concrete. The rest is drawn "
                          "as a lawn.")
+        if gpin in measured_of:
+            roof = "Its roof is the shape the laser survey of February 2024 measured" if measured_of[gpin] else "Its roof's shape is a guess: the laser survey couldn't measure it"
+            lines.append(roof + ("; its front was read from the City assessor's photo by an AI model, which will have made mistakes." if read_of[gpin]
+                                 else "; its front is drawn in the manner of its neighbours, because no photo shows it."))
         rec = {"name": name, "prompt": f"Read {name}", "answer": lines, "status": st}
         if p.get("photo"):
             rec["photo"] = p["photo"]
@@ -1543,9 +1474,9 @@ def main(check=False):
             rec["typology"] = r["typology"]
         facts[f"parcel:{gpin}"] = rec
     facts["group:buildings"] = {"name": "a building", "prompt": "Look at the building", "answer": [
-        "A building (the City's type: {typology|not given}), from the City's building footprints. Its height is the LiDAR's, "
-        "flown in February 2024, where it measured the roof (most buildings), else the City's; its roof's shape and windows "
-        "are inferred."]}
+        "A building (the City's type: {typology|not given}). Its roof is the shape the USGS laser survey measured in February 2024 "
+        "(all but a few); its front is read from the City assessor's photo where there is one, and drawn like its neighbours' where "
+        "there isn't."]}
 
     # --- car-free: the new buildings' facts, and a shelter at each bus stop
     stop_xy = []
@@ -1603,11 +1534,25 @@ def main(check=False):
 
     gltf, binc = U.packed()
     gltf, binc = pack_glb.add_trees(gltf, binc, trees, colors=TREE_COLORS)
-    gltf, binc = pack_glb.add_detail(gltf, binc, detail)
+    # The page's own table of walls and windows is only those a shop or a front walk needs: the buildings' windows come with
+    # their records (tiles, below).
+    shop_walls = {sh["wall"] for sh in detail["shops"]}
+    renumber = {w: k for k, w in enumerate(sorted(shop_walls | {y[0] for y in yards}))}
+    gltf, binc = pack_glb.add_detail(gltf, binc, {
+        "walls": [detail["walls"][w] for w in renumber],
+        "openings": [{**o, "wall": renumber[o["wall"]]} for o in detail["openings"] if o["wall"] in shop_walls],
+        "shops": [{**sh, "wall": renumber[sh["wall"]]} for sh in detail["shops"]]})
+    yards = [[renumber[y[0]], *y[1:]] for y in yards]
     table = gltf["nodes"][0]["extras"]["streetSmarts"]
+    if baseline:  # the proposal before the changes to its streets, on the same survey: what diorama.mjs sets this build beside
+        os.makedirs(os.path.dirname(os.path.abspath(baseline)), exist_ok=True)
+        pack_glb.write_glb(baseline, gltf, binc)
+        json.dump({"recs": drawn_records}, open(baseline.replace(".glb", "") + "-buildings.json", "w"), separators=(",", ":"))
+        return
     table["facts"] = facts
     # [front wall, door along, yard depth, lot from, lot to (along the wall), form, first floor, floors, built, converted, gpin,
-    #  two-tone walls]
+    #  two-tone walls, its porch [from, to (along the wall), out from it, the underside of its roof, storeys] or null, where its
+    #  front steps end [along, out, width] or null]
     table["yards"] = {"version": 1, "rows": yards}
     # The streetlights, where Dominion's data puts them (tools/ghent/lights.py): [x, z (glTF), family, pole, yaw]. A light
     # that falls inside a footprint (a geocoding slip) steps out of it; an arm-mounted head faces its nearest street.
@@ -1636,8 +1581,8 @@ def main(check=False):
         [c for x, y in list(orient(q, 1.0).exterior.coords)[:-1] for c in (round(x, 2), round(-y, 2))]
         for _, g in water_bodies for q in polys(g)]}
     table["site"] = {"id": "ghent-streets", "pipeline": "adaptive reuse (tools/ghent)", "inferred": [
-        "building heights the LiDAR didn't measure and the City's field lacks", "roof shapes", "windows and doors", "sidewalks",
-        "tree heights the LiDAR didn't measure", "tree crowns"]}
+        "the roofs the laser survey couldn't measure", "the sides and backs of buildings, and the fronts no photo shows", "sidewalks",
+        "front walks", "the species and trunks of trees the City's inventory doesn't list"]}
 
     # What the map draws over the plan, at map scale (a line 0.8 m wide on the ground is lost at 1.7 m a pixel):
     # glTF x/z, so the walk needs no conversion.
@@ -1696,6 +1641,38 @@ def main(check=False):
         return {"element": f"parcel:{g}", "label": label, "street": street, "note": note}
 
     conv = [r for r in plan.values() if r["status"] == "converted"]
+    # What the walk draws (public/sparrow/measured.js): the buildings, and the shrubs and hedges where the laser saw them,
+    # but for those where this change builds, paves or plants.
+    built_on = unary_union([new_foot, court_all, open_streets] + cf_beds + court_beds)
+    shapely.prepare(built_on)
+    shrubs = [q for q in PL["shrubs"] if not built_on.contains(Point(q[0], q[1]))]
+    hedges = [q for q in PL["hedges"] if not built_on.intersects(LineString([q[:2], q[2:4]]))]
+    # The tiles the walk streams (public/sparrow/measured.js): each a square of the survey, TILE_M on a side, holding the records of
+    # the buildings that start in it and what grows there. buildings.json is their index, with the model's elements each one
+    # draws; a tile's name carries its contents' hash, so a browser can keep it for good.
+    els = [k for k, e in enumerate(table["elements"]) if table["strings"][e[0]] == "buildings"]
+    assert len(els) == n_elements, (len(els), n_elements)
+    tiles, tile_of = {}, {}
+    tile_at = lambda x, y: tiles.setdefault((math.floor(x / TILE_M), math.floor(y / TILE_M)), {"recs": [], "of": [], "shrubs": [], "hedges": []})
+    for rec, e in zip(drawn_records, element_of):
+        t = tile_of.setdefault(e, rec["o"])  # every part of a building goes where its first part does
+        t = tile_at(*t)
+        t["recs"].append({k: v for k, v in rec.items() if k not in ("i", "m") and v not in ([], None)})
+        t["of"].append(els[e])
+    for q in shrubs:
+        tile_at(q[0], q[1])["shrubs"].append(q)
+    for q in hedges:
+        tile_at(q[0], q[1])["hedges"].append(q)
+    tile_files, index = {}, []
+    for (tx, ty), t in sorted(tiles.items()):
+        text = json.dumps({k: v for k, v in t.items() if v}, separators=(",", ":"))
+        name = f"{tx}_{ty}.{hashlib.sha256(text.encode()).hexdigest()[:10]}.json"
+        tile_files[name] = text
+        xs = [r["o"][0] + v / 100 for r in t["recs"] for w in r["W"] for v in (w[0], w[2])] + [q[0] for q in t["shrubs"] + t["hedges"]]
+        ys = [r["o"][1] + v / 100 for r in t["recs"] for w in r["W"] for v in (w[1], w[3])] + [q[1] for q in t["shrubs"] + t["hedges"]]
+        index.append({"file": f"tiles/{name}", "box": [round(v, 1) for v in (min(xs), min(ys), max(xs), max(ys))],
+                      "els": sorted(set(t["of"])), "bytes": len(text)})
+    buildings_text = json.dumps({"version": 1, "source": REC["source"], "tile_m": TILE_M, "tiles": index}, separators=(",", ":")) + "\n"
     numbers = {
         "version": 1,
         "parcels": len(parcels),
@@ -1706,9 +1683,10 @@ def main(check=False):
         "converted_by_typology": {k: sum(r["typology"] == k for r in conv) for k in ("house", "flats", "institution", "storefront")},
         "converted_by_business": {k: sum(r["business"] == k for r in conv) for k in sorted({r["business"] for r in conv})},
         "unit_sqft_total": sum(r["unit_sqft"] for r in conv),
-        "buildings": bstats["buildings"], "roofs_inferred": bstats["roofs_inferred"],
-        "heights_measured": bstats["heights_measured"], "trees_measured": trees_measured,
-        "trees": len(trees), "corners": len(PR["corners"]),
+        "buildings": bstats["buildings"], "roofs_measured": bstats["roofs_measured"], "fronts_read": bstats["fronts_read"],
+        "trees": len(trees), "trees_inventory": tcount["listed"], "trees_inventory_left_out": len(gone), "trees_found": tcount["found"],
+        "trees_down_for_buildings": tcount["for_buildings"], "trees_down_for_passages": tcount["for_passages"],
+        "shrubs": len(shrubs), "hedges": len(hedges), "corners": len(PR["corners"]),
         # The first change to the baseline (streets.py's rule): each treatment's street length, and what it remakes.
         "streets": {
             # (the lines drawn, each measured as far as it's drawn: within 7 m of the League)
@@ -1752,6 +1730,7 @@ def main(check=False):
         "place": "the Ghent Neighborhood League's area, Norfolk, Virginia",
         "pipeline": "adaptive reuse",
         "model": "model.glb",
+        "buildings": "buildings.json",
         "numbers": "numbers.json",
         "renderers": {"money": "money.js", "corners": "corners.js", "place": "place.js", "everyday": "everyday.js",
                       "gallery": "/sparrow/gallery.js", "closeup": "closeup.js"},
@@ -1819,7 +1798,7 @@ def main(check=False):
     if check:
         bad = []
         for fn, text in (("site.json", site_text), ("numbers.json", numbers_text), ("chorus.json", chorus_text),
-                         ("everyday.json", everyday_text), ("changes.json", changes_text)):
+                         ("everyday.json", everyday_text), ("changes.json", changes_text), ("buildings.json", buildings_text)):
             path = os.path.join(SITE_DIR, fn)
             if not os.path.exists(path) or open(path).read() != text:
                 bad.append(fn)
@@ -1828,22 +1807,31 @@ def main(check=False):
             bad.append("walkmask.bin")
         if bad:
             sys.exit(f"stale: {', '.join(bad)} (run tools/ghent/build.py and commit)")
-        print("site.json, numbers.json, chorus.json, everyday.json, changes.json and walkmask.bin are current")
+        print("site.json, numbers.json, chorus.json, everyday.json, changes.json, buildings.json and walkmask.bin are current")
     os.makedirs(SITE_DIR, exist_ok=True)
     pack_glb.write_glb(os.path.join(SITE_DIR, "model.glb"), gltf, binc)
+    tile_dir = os.path.join(SITE_DIR, "tiles")
+    os.makedirs(tile_dir, exist_ok=True)
+    for name in os.listdir(tile_dir):
+        if name.endswith(".json") and name not in tile_files:
+            os.remove(os.path.join(tile_dir, name))
+    for name, text in tile_files.items():
+        open(os.path.join(tile_dir, name), "w").write(text)
     if not check:
         open(os.path.join(SITE_DIR, "site.json"), "w").write(site_text)
         open(os.path.join(SITE_DIR, "numbers.json"), "w").write(numbers_text)
         open(os.path.join(SITE_DIR, "chorus.json"), "w").write(chorus_text)
         open(os.path.join(SITE_DIR, "everyday.json"), "w").write(everyday_text)
         open(os.path.join(SITE_DIR, "changes.json"), "w").write(changes_text)
+        open(os.path.join(SITE_DIR, "buildings.json"), "w").write(buildings_text)
         open(os.path.join(SITE_DIR, "walkmask.bin"), "wb").write(mask_bytes)
     size = os.path.getsize(os.path.join(SITE_DIR, "model.glb"))
     print(f"model.glb {size / 1e6:.2f} MB: {len(table['elements'])} elements, {len(gltf['meshes'])} meshes, "
-          f"{len(detail['walls'])} walls, {len(detail['openings'])} openings, {len(detail['shops'])} shops, {len(trees)} trees, "
-          f"{len(PR['waypoints'])} waypoints; {bstats['roofs_inferred']} roofs and {bstats['heights_inferred']} heights inferred, "
-          f"{bstats['heights_measured']} heights and {trees_measured} trees measured")
+          f"{len(renumber)} of {len(detail['walls'])} walls, {len(detail['openings'])} openings, {len(detail['shops'])} shops, {len(trees)} trees, "
+          f"{len(PR['waypoints'])} waypoints; {bstats['roofs_measured']} of {bstats['buildings']} roofs measured, "
+          f"{bstats['fronts_read']} fronts read, {sum(len(q) for q in dressed)} new fronts; trees {tcount}; {len(tile_files)} tiles, {sum(map(len, tile_files.values())) / 1e6:.1f} MB")
 
 
 if __name__ == "__main__":
-    main(check="--check" in sys.argv)
+    # --baseline out.glb: only that file (and its buildings' records beside it), the proposal without the changes to its streets
+    main(check="--check" in sys.argv, baseline=sys.argv[sys.argv.index("--baseline") + 1] if "--baseline" in sys.argv else None)

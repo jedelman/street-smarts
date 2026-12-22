@@ -371,10 +371,13 @@ def unit_trunk(sides=5):
     return np.array(pos), np.array(nrm)
 
 
+CROWN_DEPTH = 1.0 - float(unit_crown()[0][:, 1].min())  # the unit crown's own depth, from its centre's 1 up to its underside
+
+
 def tree_instances(trees, colors=None):
     """Per-tree transforms for `unit_crown` and `unit_trunk`, glTF axes (Y up,
     -Z north). `trees` are dicts with local metres `x`, `y` (east, north),
-    `height_m`, `crown_radius_m`, `form`, `id`. Returns a dict of float32
+    `height_m`, `crown_radius_m`, `form`, `id`, and `crown_base_m` where it's known (else the form's own depth). Returns a dict of float32
     arrays: crown_t, crown_s, trunk_t, trunk_s (n, 3), rot (n, 4), color (n, 3,
     linear). `colors` maps a form to its sRGB crown colour, over TREE_CROWN_COLORS."""
     palette = {**TREE_CROWN_COLORS, **(colors or {})}
@@ -384,6 +387,8 @@ def tree_instances(trees, colors=None):
     for i, t in enumerate(trees):
         r, h = t["crown_radius_m"], t["height_m"]
         wide, tall = FORM_CROWN.get(t["form"], (1.0, CROWN_SQUASH))
+        if t.get("crown_base_m") is not None:  # measured: from the tree's top down to where its branches start
+            tall = (h - t["crown_base_m"]) / CROWN_DEPTH / r
         cy = h - tall * r
         out["crown_t"][i] = (t["x"], cy, -t["y"])
         out["crown_s"][i] = (wide * r, tall * r, wide * r)

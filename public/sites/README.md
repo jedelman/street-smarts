@@ -6,7 +6,7 @@ each site is a bundle: a page, a `site.json`, and the modules that render its ow
 | Site | Page | Pipeline | Money |
 |---|---|---|---|
 | Eastside Commons (Military Circle) | `/` (`public/index.html`) | patterns: the Rust pipeline invents the plan; `tools/vibe-render` renders it | greenfield: who pays to build it (`eastside-commons/economics.js`) |
-| Ghent Streets (the Ghent Neighborhood League's area) | `/ghent/` | adaptive reuse: `tools/ghent` surveys the City's GIS (`survey.py`), measures roofs and trees from the USGS LiDAR (`lidar.py`) and the ground's paving from that LiDAR and USDA's summer photograph (`surfaces.py`), proposes which ground floors open and what they hold (`propose.py`), and builds the model (`build.py`) | reuse: what opening ground floors brings the city (`ghent-streets/money.js`, quoting Policy Brief No. 2) |
+| Ghent Streets (the Ghent Neighborhood League's area) | `/ghent/` | adaptive reuse: `tools/ghent` surveys the City's GIS (`survey.py`), takes the buildings and plants as measured and read in jason-edelman.org's `ghent-streets/data/scripts/buildings` (`standing.py`), measures the ground's paving from the USGS LiDAR and USDA's summer photograph (`surfaces.py`), proposes which ground floors open and what they hold (`propose.py`), and builds the model (`build.py`) | reuse: what opening ground floors brings the city (`ghent-streets/money.js`, quoting Policy Brief No. 2) |
 | Downtown, Unsprawled (downtown Norfolk, Ghent and the blocks round them, by 2100) | `/downtown/` | massing: `tools/downtown` surveys the City's GIS and OpenStreetMap's parks (`survey.py`), takes where Upcycle the Suburbs' Unsprawled model puts people (`squares.py` writes `data/downtown/squares.json` from the model's own code), takes the assessor's floor areas (`survey.py`), fills every block by adaptive reuse, the least-changing room first, up to four floors (`mass.py`), and builds the model in two eras, 2100 and today (`build.py`) | none yet |
 
 ## The contract
@@ -30,11 +30,19 @@ each site is a bundle: a page, a `site.json`, and the modules that render its ow
   may be packed without normals (`pack_glb.pack(..., normals=False)`): the walk computes them, flat, from each
   face's own vertices;
 - `yards` (Ghent): one row per house front, `[front wall, door along, yard depth, lot from, lot to, form, first
-  floor, floors, built, converted, gpin, two-tone]`. The walk's yard grammar (`public/sparrow/yards.js`) grows each one's
-  porch, steps, walk, beds, edge and tree from it, with weights from `tools/ghent/yard-photos.md`.
+  floor, floors, built, converted, gpin, two-tone, porch, steps]`: its porch, `[from, to, out, top, storeys]`, and its
+  steps, `[along, out, width]`, as measured, or null. The walk lays the path from the steps to the sidewalk. In an
+  archived build, whose rows stop at two-tone, the yard grammar (`public/sparrow/yards.js`) grows each front's porch,
+  steps, walk, beds, edge and tree, with weights from `tools/ghent/yard-photos.md`.
 
 **`site.json`** holds what the walk reads but isn't a place:
 - `model`, and what's published beside it: `numbers` (a pipeline's measurements), `chorus`, `archive`;
+- `buildings` (optional): the index of the buildings the walk streams, for a site whose model holds them only as plain
+  masses. `{ tile_m, tiles: [{ file, box, els, bytes }] }`: each tile a square of the site, its `box` in survey metres
+  (x0, y0, x1, y1), `els` the model's elements it draws. The walk (`public/sparrow/measured.js`) fetches tiles nearest
+  first and ahead of where you're going, draws each in place of its masses, and gives it frames, railings and steps
+  close up. A tile's file name carries its contents' hash, so it can be cached for good (`public/_headers`). A tile
+  that won't load leaves its masses standing;
 - `tours`: each a title, a note and stops. A stop is `{ "pattern": n }` (the nearest place that pattern made, for
   a generated plan whose elements change every render), `{ "element": "<source id>" }`, or
   `{ "waypoint": "<id>" }` (a waypoint the model carries: where to stand, what to look at). One tour starts from

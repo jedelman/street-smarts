@@ -15,6 +15,7 @@ public/vibe-render/*.svg
 public/vibe-render/*.glb
 # Built from data/ghent/*.json on every deploy (tools/ghent/build.py)
 public/sites/ghent-streets/model.glb
+public/sites/ghent-streets/tiles/
 # Built from data/downtown/*.json on every deploy (tools/downtown/build.py)
 public/sites/downtown-2100/model.glb
 

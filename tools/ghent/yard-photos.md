@@ -1,7 +1,8 @@
 # How Ghent's fronts look: the assessor's photos, tallied
 
-The yard and porch grammar (`public/sparrow/yards.js`) and the house wall palette (`tools/ghent/build.py`) draw
-their weights from this tally. The source is the City of Norfolk Real Estate Assessor's own street photos of the
+The yard and porch grammar (`public/sparrow/yards.js`), which the archived builds use, drew its weights from this tally, and
+so did those builds' wall palette. Since December 2026 every front with a readable photo is drawn from its own photo instead
+(`standing.py`). The source is the City of Norfolk Real Estate Assessor's own street photos of the
 neighborhood (gisshare.norfolk.gov), the same photos the Lot panel shows. Most are dated 2025–2026.
 
 ## The photos (2026-11-28)

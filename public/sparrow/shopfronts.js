@@ -449,7 +449,7 @@ function keepParts(t, v, P) {
   }
 }
 
-export function growKeep({ biz, L, door, windows, rng, flip = 1, yard = 1.4, boxes = true }) {
+export function growKeep({ biz, L, door, windows, rng, flip = 1, yard = 1.4, boxes = true, porch = null }) {
   const paint = pick(rng, biz.paints);
   const trim = pick(rng, GHENT_TRIMS);
   const parts = [];
@@ -461,6 +461,9 @@ export function growKeep({ biz, L, door, windows, rng, flip = 1, yard = 1.4, box
   // What stands in the yard stands a yard's depth out: everything at the wall's foot or on the pavement.
   const yardP = (k, x, y, out, ...rest) => P(k, x, y, out + yard, ...rest);
   const YARD = new Set(["Crate", "Bucket", "Barrel", "Rack", "Bike", "Scooter", "BookTable", "Table", "Bench", "AFrame", "Planter", "Mats", "Plinth"]);
-  for (const t of word) keepParts(t, v, YARD.has(t.s) ? yardP : P);
+  // Under a real porch (its beam's height and how far out it stands) the sign hangs from the beam, where the street sees it.
+  const lift = porch ? { Board: porch.top + 0.2 - (door.top + 0.42), Blade: porch.top - 0.4 - door.top, Shingle: porch.top - 0.55 - door.top } : {};
+  const hung = (s) => (k, x, y, out, ...rest) => P(k, x, y + lift[s], out + porch.out + 0.04, ...rest);
+  for (const t of word) keepParts(t, v, YARD.has(t.s) ? yardP : t.s in lift ? hung(t.s) : P);
   return { parts, paint, trim, word };
 }

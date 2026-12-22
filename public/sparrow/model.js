@@ -19,7 +19,9 @@ const NAME = /^(.*?)_(\d+)_(.*)$/; // render.py's f"{group}_{n}_{kind}"
 // solid: you walk around it.
 const SEE_THROUGH = new Set(["undecided", "building_unshaped"]);
 
-export async function loadSite(url, onProgress) {
+/** `apart` (a promise of buildings.json, or of null): the elements it lists are kept out of the meshes and the collider,
+ *  and handed over as `masses`, for measured.js to stand up and then replace, tile by tile. */
+export async function loadSite(url, onProgress, apart = null) {
   const gltf = await new GLTFLoader().loadAsync(url, (e) => {
     if (onProgress) onProgress(e.lengthComputable && e.total ? e.loaded / e.total : null);
   });
@@ -42,7 +44,8 @@ export async function loadSite(url, onProgress) {
   });
   // Open water's outlines (Ghent's Hague), for a hole in the walk's ground disc where the water lies below it.
   const water = table && table.water && table.water.version === 1 ? table.water : null;
-  return { ...assemble(parts), trees, detail, transit: (table && table.transit) || [], facts: (table && table.facts) || null, waypoints, overlays: (table && table.overlays) || [], water };
+  const index = await apart;
+  return { ...assemble(parts, index ? new Set(index.tiles.flatMap((t) => t.els)) : null), trees, detail, transit: (table && table.transit) || [], facts: (table && table.facts) || null, waypoints, overlays: (table && table.overlays) || [], water };
 }
 
 // -> { elements, pieces: [{ geometry (world space, position+normal, indexed), ranges, source material }] }
@@ -136,12 +139,40 @@ function waterMaterial(color) {
   return m;
 }
 
-function assemble({ elements, pieces }) {
+/** Take the triangles of the elements in `apart` out of a piece: into `masses`, by element, each with the piece's colour. */
+function takeApart(piece, apart, masses) {
+  const g = piece.geometry, pos = g.attributes.position, idx = g.index, r = piece.ranges, kept = [], ranges = [];
+  let any = false;
+  for (let k = 0; k < r.length; k += 3) if (apart.has(r[k])) any = true;
+  if (!any) return piece;
+  const color = piece.material && piece.material.color ? piece.material.color : new THREE.Color("#999999");
+  for (let k = 0; k < r.length; k += 3) {
+    const at = r[k + 1] * 3, n = r[k + 2] * 3;
+    if (!apart.has(r[k])) {
+      ranges.push(r[k], kept.length / 3, r[k + 2]);
+      for (let t = at; t < at + n; t++) kept.push(idx ? idx.getX(t) : t);
+      continue;
+    }
+    const p = new Float32Array(n * 3);
+    for (let t = 0; t < n; t++) { const v = idx ? idx.getX(at + t) : at + t; p[t * 3] = pos.getX(v); p[t * 3 + 1] = pos.getY(v); p[t * 3 + 2] = pos.getZ(v); }
+    if (!masses.has(r[k])) masses.set(r[k], []);
+    masses.get(r[k]).push({ pos: p, color });
+  }
+  if (!kept.length) return null;
+  g.setIndex(kept);
+  return { ...piece, ranges };
+}
+
+function assemble({ elements, pieces }, apart = null) {
+  const masses = new Map();
+  if (apart) pieces = pieces.map((p) => takeApart(p, apart, masses)).filter(Boolean);
   const bounds = new THREE.Box3();
   const boxes = elements.map(() => new THREE.Box3());
   const meshes = [];
   const colliderGeos = [];
   const v = new THREE.Vector3();
+  for (const [e, parts] of masses) for (const { pos } of parts) for (let i = 0; i < pos.length; i += 3) boxes[e].expandByPoint(v.fromArray(pos, i));
+  for (const e of masses.keys()) bounds.union(boxes[e]);
 
   for (const piece of pieces) {
     const g = piece.geometry;
@@ -217,12 +248,29 @@ function assemble({ elements, pieces }) {
     el.box = boxes[i];
     el.center = boxes[i].isEmpty() ? null : boxes[i].getCenter(new THREE.Vector3());
   }
+  const at = new THREE.Vector3();
   return {
-    meshes, elements, bounds, bvh, bvhs,
-    /** The element a raycastFirst hit on the current collider (`this.bvh`) landed on, or null. */
+    meshes, elements, bounds, bvh, bvhs, masses,
+    /** Colliders that come and go (measured.js: one for each tile of buildings): { bvh, box }. */
+    solids: [],
+    /** The nearest thing of the model along a ray: the current collider's, or one of the solids'. */
+    raycastFirst(ray, far) {
+      let best = this.bvh.raycastFirst(ray, THREE.DoubleSide, 0, far);
+      if (best) best.of = this.bvh;
+      for (const s of this.solids) {
+        if (!s.box.containsPoint(ray.origin)) {
+          const p = ray.intersectBox(s.box, at);
+          if (!p || p.distanceTo(ray.origin) > (best ? best.distance : far)) continue;
+        }
+        const h = s.bvh.raycastFirst(ray, THREE.DoubleSide, 0, far);
+        if (h && (!best || h.distance < best.distance)) { h.of = s.bvh; best = h; }
+      }
+      return best;
+    },
+    /** The element a raycastFirst hit landed on, or null. */
     elementOfHit(hit) {
       if (!hit || !hit.face) return null;
-      const e = this.bvh.geometry.attributes.element.getX(hit.face.a);
+      const e = (hit.of || this.bvh).geometry.attributes.element.getX(hit.face.a);
       return e >= 0 ? elements[e] : null;
     },
   };
