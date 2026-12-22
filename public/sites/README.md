@@ -46,7 +46,10 @@ each site is a bundle: a page, a `site.json`, and the modules that render its ow
 - `crowns` (optional): each tree's clumps of branches, one entry for each of the model's trees, in its order: a count,
   then for each clump five bytes, east and north of the trunk (signed) and up, in 0.2 m, and half its width and height,
   in 0.05 m. The walk grows each tree's trunk and limbs out to them (`public/sparrow/grove.js`, the same file as the
-  Ghent Streets explorer's); a tree with none grows by its kind's habit. A site without `crowns` has round ones;
+  Ghent Streets explorer's); a tree with none grows by its kind's habit. A site without `crowns` has round ones, unless
+  it asks for grown ones;
+- `trees` (optional): `"grown"` grows every tree by its kind's habit, for a site nobody has scanned because it isn't built.
+  Archived iterations keep the round trees they were made with;
 - `tours`: each a title, a note and stops. A stop is `{ "pattern": n }` (the nearest place that pattern made, for
   a generated plan whose elements change every render), `{ "element": "<source id>" }`, or
   `{ "waypoint": "<id>" }` (a waypoint the model carries: where to stand, what to look at). One tour starts from

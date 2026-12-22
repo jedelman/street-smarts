@@ -120,6 +120,11 @@ export function buildWetland(scene, site, trees, drop, { coarse = false } = {}) 
   for (const t of mossy) {
     const h = Math.max(0.5, t.top - t.cy);
     for (let k = 0, n = 6 + Math.floor(rng() * 7); k < n; k++) {
+      if (t.grown) { // from the underside of one of its clumps of branches
+        const u = t.grown.clumps[Math.floor(rng() * t.grown.clumps.length)], a = rng() * 6.28, d = 0.85 * Math.sqrt(rng());
+        moss.push({ x: u.x + Math.cos(a) * d * u.w, y: u.z - u.v * 0.8 * Math.sqrt(1 - d * d), z: -u.y + Math.sin(a) * d * u.w, len: 0.8 + rng() * 1.6, yaw: rng() * 6.28 });
+        continue;
+      }
       const a = rng() * 6.28, d = t.r * (0.45 + rng() * 0.5);
       moss.push({ x: t.x + Math.cos(a) * d, y: t.cy - h * (0.15 + rng() * 0.45), z: t.z + Math.sin(a) * d, len: 0.8 + rng() * 1.6, yaw: rng() * 6.28 });
     }

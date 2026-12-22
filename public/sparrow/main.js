@@ -201,7 +201,7 @@ let present = [];
     trees = buildTrees(scene, site.trees, site.elements, (x, z, fromY) => {
       const hit = castDownModel(x, fromY, z, fromY + 5);
       return hit ? hit.point.y : world.floorY;
-    }, blobTexture(), { clumps: await crownsReady, coarse: COARSE });
+    }, blobTexture(), { clumps: await crownsReady, grown: SITE.trees === "grown" && !ARCHIVED, coarse: COARSE });
     for (const tr of trees.list) {
       if (!tr.el) continue;
       tr.el.center = new THREE.Vector3(tr.x, tr.cy, tr.z);

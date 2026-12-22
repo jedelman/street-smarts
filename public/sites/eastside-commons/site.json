@@ -8,6 +8,7 @@
   "numbers": "/vibe-render/clean_baseline_numbers.json",
   "chorus": "/vibe-render/clean_baseline_chorus.json",
   "archive": "/archive/index.json",
+  "trees": "grown",
   "renderers": { "money": "/sites/eastside-commons/money.js" },
   "tours": [
     {

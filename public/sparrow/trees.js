@@ -75,12 +75,14 @@ function softShadows(scene, list, groundAt, map, at) {
 /**
  * Trees ready to draw and touch: { meshes, list, raycastFirst(ray, far) (with the tree's `el`), update(t, camera) }, and
  * either `bvh` or `pushOut(segment, radius)` for what bumps into them. `groundAt(x, z)` gives the ground's height under a
- * trunk, for its shadow. `clumps`: the site's crowns file, if it has one; `coarse`: a phone, which draws less of them.
+ * trunk, for its shadow. `clumps`: the site's crowns file, if it has one; `grown`: grow them by their habits without one;
+ * `coarse`: a phone, which draws less of them.
  */
-export function buildTrees(scene, packed, elements, groundAt, shadowTexture, { clumps = null, coarse = false } = {}) {
+export function buildTrees(scene, packed, elements, groundAt, shadowTexture, { clumps = null, grown = false, coarse = false } = {}) {
   let shapes = null;
   try { shapes = clumps && unpackClumps(clumps); } catch { /* not a crowns file */ }
   if (shapes && shapes.length === packed.crowns.count) return plantGrove(scene, packed, elements, groundAt, shadowTexture, shapes, coarse);
+  if (grown) return plantGrove(scene, packed, elements, groundAt, shadowTexture, [], coarse);
   return roundTrees(scene, packed, elements, groundAt, shadowTexture);
 }
 
