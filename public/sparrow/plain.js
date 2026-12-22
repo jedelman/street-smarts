@@ -32,7 +32,7 @@ const PLAIN = {
   p106_positive_outdoor_space: ({ n }) => `All ${n("n_open_space")} outdoor spaces here are proper shapes, not scraps left over between buildings.`,
   p21_four_story_limit: ({ n, m }) => {
     const low = +m(/(\d+)% of floor area/)[1];
-    if (low >= 50) return `Almost everything's four stories or less, ${low}% of the floor space, and the ${n("n_exceptions_over_4_stories")} taller ones keep their distance from each other.`;
+    if (low >= 50) return `${low >= 90 ? "Almost everything's" : low >= 60 ? "Most of it's" : "About half of it's"} four stories or less, ${low}% of the floor space, and the ${n("n_exceptions_over_4_stories")} taller ones keep their distance from each other.`;
     const over = n("n_exceptions_over_4_stories"), all = +m(/^(\d+) building/)[1];
     return `Alexander said four stories, tops. ${over === all ? `All ${over}` : `${over} of the ${all}`} buildings here go over. The tall ones at least keep their distance, ${m(/(\d+)% of exception pairs/)[1]}% of them ${m(/>= (\d+)m apart/)[1]} metres apart.`;
   },
@@ -42,22 +42,24 @@ const PLAIN = {
   p129_common_areas_at_the_heart: ({ n }) => `Every one of the ${n("n_on_path")} buildings puts its common room where people pass through, not off down a dead end.`,
   p131_the_flow_through_rooms: ({ n }) => `Not one of the ${n("n_buildings_evaluated")} buildings lets you walk a loop through its rooms. Every way through ends in a dead end.`,
   p159_light_on_two_sides: ({ m }) => `Most rooms here get light from two sides. ${m(/(\d+)% of window-bearing wall/)[1]}% of the windows count.`,
-  p61_small_public_squares: ({ n }) =>
-    `Too many big empty squares. ${n("n_oversized")} of the ${n("n_plazas")} are wider than ${n("max_diameter_m")} metres, and Alexander says past that a square feels deserted.`,
+  p61_small_public_squares: ({ n }) => n("n_oversized") === 0
+    ? `The squares are the right size, all ${n("n_plazas")} of them. Not one's more than ${n("max_width_m")} metres across the short way, the most Alexander allows.`
+    : `Some of the squares are too big. ${n("n_oversized")} of the ${n("n_plazas")} are wider than ${n("max_width_m")} metres, and Alexander says past that a square feels deserted.`,
   p108_connected_buildings: ({ n }) => `The buildings that touch are actually joined up. Only ${n("n_apparently_unmerged_touching_pairs")} pairs just stand there pressed together.`,
   p221_natural_doors_and_windows: ({ n }) => `All ${n("n_with_door")} buildings have doors and windows. Every single one.`,
   p130_entrance_room: ({ n }) => `All ${n("n_correct")} buildings have a proper entrance hall, right inside the front door.`,
   p133_staircase_as_a_stage: ({ n }) => `All ${n("n_with_stair")} buildings with an upstairs have a proper staircase in them.`,
   p22_nine_per_cent_parking: ({ m }) => `No parking lots. None. Alexander's limit is ${m(/cap: (\d+)%/)[1]}%, and this uses zero.`,
-  p36_degrees_of_publicness: ({ n }) =>
-    `Nothing here's busy. ${n("n_in_between")} buildings are in-between, ${n("n_quiet")} are quiet, and not one is a real bustling spot.`,
+  p36_degrees_of_publicness: ({ n }) => n("n_busy") > 0
+    ? `If you want bustle, there isn't much: ${n("n_busy")} buildings on a busy street, ${n("n_in_between")} in-between, and ${n("n_quiet")} quiet. Alexander wants an even split.`
+    : `Nothing here's busy. ${n("n_in_between")} buildings are in-between, ${n("n_quiet")} are quiet, and not one is a real bustling spot.`,
   p38_row_houses: ({ m }) => {
     const near = +m(/^(\d+) building/)[1], long = m(/mean aspect ratio ([\d.]+)/)[1], want = m(/([\d.]+)x long-frontage/)[1];
     if (near === 1) return `The only building on a pedestrian street is too boxy for row houses: ${long} long for every 1 wide, and it wants ${want}.`;
     return `Row houses want a front ${want} times as long as the house is deep. The ${near} by the pedestrian streets average ${long}.`;
   },
-  p100_pedestrian_street: ({ value, n }) => value >= 1
-    ? `The ${n("n_pedestrian_streets")} pedestrian streets have doors all along them, at least the ${n("min_entrances_per_100m")} every 100 metres Alexander asks for.`
+  p100_pedestrian_street: ({ value, n }) => value >= 0.95
+    ? `The ${n("n_pedestrian_streets")} pedestrian streets have doors all along them, about the ${n("min_entrances_per_100m")} every 100 metres Alexander asks for.`
     : `The ${n("n_pedestrian_streets")} pedestrian streets don't have enough doors on them. Alexander wants ${n("min_entrances_per_100m")} every 100 metres.`,
   p112_entrance_transition: ({ m }) => {
     const some = +m(/(\d+)% fall in/)[1];
@@ -69,7 +71,7 @@ const PLAIN = {
   p122_building_fronts: ({ m }) => {
     const up = +m(/(\d+)% build right up/)[1];
     if (up >= 80) return `Nearly all the buildings come right up to the path, ${up}% of them.`;
-    return `${up >= 50 ? "A bit more than half" : "Less than half"} the buildings come right up to a street or a square, ${up}%. The rest look across a gap.`;
+    return `${up >= 65 ? "Most of" : up >= 50 ? "A bit more than half" : "Less than half"} the buildings come right up to a street or a square, ${up}%. The rest look across a gap.`;
   },
   p163_outdoor_room: ({ m }) => {
     const e = +m(/mean enclosure (\d+)%/)[1];
@@ -103,9 +105,12 @@ const PLAIN = {
   },
   p30_activity_nodes: ({ n, m }) => `The squares aren't where the paths meet. Only ${m(/(\d+)% sit where/)[1]}% of the ${n("n_plazas")} are at a crossroads.`,
   p49_looped_local_roads: ({ m }) => `The little local roads loop around, and they're the right width, ${m(/(\d+-\d+)ft width/)[1].replace("-", " to ")} feet.`,
-  p50_t_junctions: ({ n }) => `All ${n("n_three_way")} crossings are T-junctions, which is good, though they're not very square.`,
-  p60_accessible_green: ({ n, m }) =>
-    `There are ${n("n_qualifying_greens")} proper big greens, and ${m(/(\d+)% of buildings are within/)[1]}% of the buildings are within ${m(/within (\d+)m \(/)[1]} metres of one.`,
+  p50_t_junctions: ({ n }) => n("n_three_way") === n("n_intersections")
+    ? `All ${n("n_three_way")} crossings are T-junctions, which is good, though they're not very square.`
+    : `${n("n_three_way")} of the ${n("n_intersections")} crossings are T-junctions, which is good, though they're not very square.`,
+  p60_accessible_green: ({ n, m }) => n("n_qualifying_greens") === 0
+    ? `Not one proper big green. The parks here are long and thin, like Ghent's, and Alexander wants a green at least ${n("min_width_m")} metres across.`
+    : `There are ${n("n_qualifying_greens")} proper big greens, and ${m(/(\d+)% of buildings are within/)[1]}% of the buildings are within ${m(/within (\d+)m \(/)[1]} metres of one.`,
   p99_main_building: ({ n }) =>
     `There's one building that's clearly the big one, ${n("tallest_height_m")} metres tall and right near the middle. Everything else averages ${n("mean_other_height_m")}.`,
   p105_south_facing_outdoors: ({ m }) => {
@@ -114,7 +119,9 @@ const PLAIN = {
       ? `Most of the outdoor spaces sit on the sunny side of their building, ${sunny}% of them.`
       : `Only about half the outdoor spaces sit on the sunny side of their building. ${sunny}%.`;
   },
-  p121_path_shape: ({ n }) => `Every one of the ${n("n_streets")} paths widens out in the middle, like a place to linger.`,
+  p121_path_shape: ({ n }) => n("n_two_point_straight_lines") > 0
+    ? `Most of these streets run dead straight, ${n("n_two_point_straight_lines")} of the ${n("n_streets")}. The ones worth lingering in open out into a square, ${n("n_opening_into_a_square")} of them.`
+    : `Every one of the ${n("n_streets")} paths widens out in the middle, like a place to linger.`,
   p160_building_edge: ({ n }) => `The buildings have interesting edges. ${n("n_buildings_with_real_wall_niches")} of the ${n("n_buildings")} even have a little nook in the wall.`,
   p52_network_of_paths_and_cars: () => `Where the footpaths cross the roads, they cross at odd angles. You'd want them square.`,
   p107_wings_of_light: ({ n }) => {
@@ -177,12 +184,12 @@ const PLAIN = {
     : `${m(/(\d+)% have a real ground-floor window/)[1]}% of the ${n("n_street_adjacent_buildings")} buildings along a street have a window looking onto it.`,
   p197_thick_walls: ({ n }) => `Thick walls on all ${n("n_thick")} buildings. None of that flimsy stuff.`,
   p31_promenade: ({ n }) => `There's nowhere to promenade. None of the ${n("n_activity_nodes")} busy spots are strung together along a street.`,
-  p59_quiet_backs: ({ n }) => `Most of the ${n("n_arterial_fronting_buildings")} buildings on the main road have a quiet side out back.`,
+  p59_quiet_backs: ({ value, n }) => `${value >= 1 ? "Every one" : "Most"} of the ${n("n_arterial_fronting_buildings")} buildings on the main road ${value >= 1 ? "has" : "have"} a quiet side out back.`,
   p68_connected_play: ({ m }) => `Kids can get from one green to the next without crossing a big road. ${m(/(\d+)% connect without/)[1]}% of the time, anyway.`,
 
   // ---- abstentions: why they can't say
-  p29_density_rings: () => `Does it get less crowded toward the edges? Can't tell. The blocks I'd measure got merged away.`,
-  p37_house_cluster: () => `Do the houses cluster? Can't tell. The blocks they'd cluster in got merged away.`,
+  p29_density_rings: () => `Does it get less crowded toward the edges? Can't tell. The blocks I'd measure have been built on.`,
+  p37_house_cluster: () => `Do the houses cluster? Can't tell. The blocks they'd cluster in have been built on.`,
   p28_eccentric_nucleus: () => `Where's the middle of it all? Can't say. There are no blocks left to measure.`,
   p67_common_land: () => `Does each cluster get its own common land? No blocks left to check.`,
   // These seven abstained until P9 Scattered Work gave floors their uses; each keeps its shrug for a plan without them.
@@ -194,16 +201,20 @@ const PLAIN = {
     : `The little shop buildings are too spread out to make a market. ${m(/; (\d+)% belong to/)[1] === "0" ? "None" : m(/; (\d+)% belong to/)[1] + "%"} of the ${n("n_small_commercial_parcels")} sit in a cluster of ${n("min_cluster_size")}.`,
   p89_corner_grocery: ({ value, m }) => value == null
     ? `A corner shop nearby? Nothing's marked for business, so I can't say.`
-    : `Hardly any of the shops sit on a corner, ${m(/(\d+)% sit at a real corner/)[1]}%. But ${m(/(\d+)% have a real second floor/)[1] === "100" ? "every one" : m(/(\d+)% have a real second floor/)[1] + "%"} has a floor above to live over the shop.`,
+    : `${+m(/(\d+)% sit at a real corner/)[1] >= 25 ? "Plenty" : "Hardly any"} of the shops sit on a corner, ${m(/(\d+)% sit at a real corner/)[1]}%. ${+m(/(\d+)% sit at a real corner/)[1] >= 25 ? "And" : "But"} ${m(/(\d+)% have a real second floor/)[1] === "100" ? "every one" : m(/(\d+)% have a real second floor/)[1] + "%"} has a floor above to live over the shop.`,
   p33_night_life: ({ value, n }) => value == null
     ? `Night life? Nothing's marked for business yet.`
-    : `${n("n_clustered")} of the ${n("n_commercial_parcels")} shop buildings are close enough together to make a night of it.`,
+    : n("n_clustered") === n("n_shops")
+    ? `Every one of the ${fmt(n("n_shops"))} shops and workshops has another one close by, so you could make a night of it.`
+    : `${fmt(n("n_clustered"))} of the ${fmt(n("n_shops"))} shops are close enough together to make a night of it.`,
   p88_street_cafe: ({ value, m }) => value == null
     ? `Street cafés? Nobody's marked any land for business, so I couldn't tell you.`
-    : `Only ${m(/(\d+)% sit within/)[1]}% of the shop buildings are on a local or pedestrian street, where a café could spill out onto the pavement.`,
+    : `${+m(/(\d+)% sit within/)[1] >= 75 ? "" : "Only "}${m(/(\d+)% sit within/)[1]}% of the shops are on a local or pedestrian street, where a café could spill out onto the pavement.`,
   p93_food_stands: ({ value, n }) => value == null
     ? `Food stands? Nothing's marked for business yet.`
-    : `Only ${n("n_with_commercial_nearby")} of the ${n("n_intersections")} crossroads has shops near it. Not much for a food stand to work with.`,
+    : value >= 0.75
+    ? `${n("n_with_commercial_nearby")} of the ${n("n_intersections")} places where streets meet have a shop nearby. Good spots for a food stand.`
+    : `Only ${n("n_with_commercial_nearby")} of the ${n("n_intersections")} places where streets meet have a shop nearby. Not much for a food stand to work with.`,
   p48_housing_in_between: ({ value, n }) => value == null
     ? `Housing mixed in with everything else? Nobody's marked anywhere as housing yet.`
     : `Every one of the ${n("n_residential_parcels")} buildings with homes has shops or work right there. That's housing in between.`,

@@ -790,7 +790,7 @@ function indexTouchables() {
   }
 }
 const REACH = { open: [0.6, 1.2], marker: [1.8, 3.2], canopy: [1.3, 3.4], garden: [0.9, 1.5], nook: [1.1, 2.6] };
-const reachOf = (el) => (el.kind === "bench" ? [0.9, 0.6] : /^(plaza|common|pocket|undecided)$/.test(el.kind) ? REACH.open
+const reachOf = (el) => (el.kind === "bench" ? [0.9, 0.6] : /^(plaza|common|pocket|park|undecided)$/.test(el.kind) ? REACH.open
   : el.kind === "roof_garden" ? REACH.garden : el.kind === "wall_niche" ? REACH.nook
   : el.kind.startsWith("canopy") ? REACH.canopy : REACH.marker);
 const PERSON_REACH = 3;
@@ -827,7 +827,7 @@ function nearestOn(el, p, out) {
 function anchorOf(el, out) {
   if (el.kind === "person") return people.headOf(el.person, out).add(_tmp2.set(0, 0.3, 0));
   const b = el.box;
-  if (/^(plaza|common|pocket|undecided)$/.test(el.kind)) {
+  if (/^(plaza|common|pocket|park|undecided)$/.test(el.kind)) {
     // A big space: glint where you are in it, near you.
     out.set(clamp(bird.pos.x, b.min.x + 0.3, b.max.x - 0.3), b.max.y + 0.35, clamp(bird.pos.z, b.min.z + 0.3, b.max.z - 0.3));
     if (out.distanceTo(bird.pos) < 0.6) out.copy(el.center).setY(b.max.y + 0.35);
@@ -853,7 +853,7 @@ function reachScan() {
       if (el.kind === "bench" && bird.onBench) continue;
       _tmp.subVectors(el.center, bird.pos).setY(0);
       const facing = _tmp.lengthSq() > 0.01 ? _tmp.normalize().dot(_fwd) : 1;
-      const big = /^(plaza|common|pocket|undecided)$/.test(el.kind) ? 0.9 : 0;
+      const big = /^(plaza|common|pocket|park|undecided)$/.test(el.kind) ? 0.9 : 0;
       found.push({ el, score: dh + dy * 0.3 + big - facing * 0.3 });
     }
   }
@@ -937,7 +937,7 @@ function touch(el, { look = true } = {}) {
   }
   meet(el);
   const k = el.kind;
-  if (/^(plaza|common|pocket|undecided)$/.test(k) || k === "wall_niche") {
+  if (/^(plaza|common|pocket|park|undecided)$/.test(k) || k === "wall_niche") {
     sparrow.sit(true); sound.sit();
     setTimeout(() => { sparrow.chirp(); sound.chirp(); }, 700);
   } else if (k === "roof_garden") {
@@ -1041,7 +1041,7 @@ function tapAt(x, y) {
   const hit = firstHit(2500);
   // A person under the tap (people aren't in the model's collider): go to them and eavesdrop.
   // A tap squarely on something to touch (a sculpture, a shop) wants that, unless it's right on someone.
-  const OPEN = /^(plaza|common|pocket|undecided|local|pedestrian|arterial|street|meadow|track_bed|rail|marsh|pond|stream|boardwalk|bridge|walkway|shared_lane)(_grass)?$/;
+  const OPEN = /^(plaza|common|pocket|park|undecided|local|pedestrian|arterial|street|meadow|track_bed|rail|marsh|pond|stream|boardwalk|bridge|walkway|shared_lane)(_grass)?$/;
   const onThing = !!(hit && hit.el && !OPEN.test(hit.el.kind || ""));
   const who = pickPerson(x, y, hit ? hit.distance : Infinity, onThing ? 14 : null);
   if (who >= 0) {
@@ -1073,7 +1073,7 @@ function tapAt(x, y) {
   if (tour) endTour("You take it from here.");
   lastInputT = t;
   // Open ground (a square, a street) is somewhere to go; anything else is something to go and touch.
-  const isOpen = !el || /^(plaza|common|pocket|undecided|local|pedestrian|arterial|street|meadow|track_bed|rail|bridge|walkway|shared_lane)(_grass)?$/.test(el.kind);
+  const isOpen = !el || /^(plaza|common|pocket|park|undecided|local|pedestrian|arterial|street|meadow|track_bed|rail|bridge|walkway|shared_lane)(_grass)?$/.test(el.kind);
   if (el && el.tree) {
     // A tree: fly up and perch on top of its crown, then say what it is.
     const tr = el.tree;
@@ -1501,7 +1501,7 @@ const director = (() => {
 function placeBenches() {
   const out = [];
   const max = COARSE ? 36 : 70;
-  const open = /^(plaza|common|pocket)$/;
+  const open = /^(plaza|common|pocket|park)$/;
   const groundOf = (x, z) => {
     const hit = castDownModel(x, site.bounds.max.y + 20, z, site.bounds.max.y + 60);
     const top = hit && site.elementOfHit(hit);
@@ -1546,7 +1546,7 @@ function placeBenches() {
     tryBench(sp.center.x, sp.center.z, facing(SUN_DIR.x, SUN_DIR.z)); // facing the sun
   }
   const area = (e) => (e.box.max.x - e.box.min.x) * (e.box.max.z - e.box.min.z);
-  for (const e of els.filter((e) => e.group === "plazas" && /^(plaza|common)$/.test(e.kind) && area(e) > 120).sort((a, b) => area(b) - area(a))) {
+  for (const e of els.filter((e) => e.group === "plazas" && /^(plaza|common|park)$/.test(e.kind) && area(e) > 120).sort((a, b) => area(b) - area(a))) {
     const a = (e.index * 1.7) % (Math.PI * 2);
     tryBench(e.center.x + Math.sin(a) * 2, e.center.z + Math.cos(a) * 2, a);
   }
@@ -1560,7 +1560,7 @@ function populate() {
   const spots = [], groups = [];
   for (const e of site.elements) {
     if (!e.center) continue;
-    if (e.group === "plazas" && /^(plaza|common|pocket)$/.test(e.kind) && openSky(e)) {
+    if (e.group === "plazas" && /^(plaza|common|pocket|park)$/.test(e.kind) && openSky(e)) {
       spots.push({ x: e.center.x, y: e.box.max.y, z: e.center.z });
       // A square gets a group or two standing about in it.
       const sx = e.box.max.x - e.box.min.x, sz = e.box.max.z - e.box.min.z;

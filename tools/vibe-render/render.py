@@ -94,6 +94,8 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import Patch
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 import numpy as np
+from shapely.geometry import Polygon as ShapelyPolygon
+from shapely.ops import unary_union
 
 import pack_glb
 
@@ -412,6 +414,22 @@ def extrude_polygon(outer_ring, holes, height, origin_lng, origin_lat):
         return None
 
 
+def lawn_without_water(part, water):
+    """A park's ground with P64's ponds, marsh and streams cut out of it: a park
+    slab is drawn above the ground cover, so it would hide them. Returns parts
+    ({"outer", "holes"}, lng/lat rings) for `extrude_polygon`; the park as it
+    was if no water reaches it."""
+    ring = lambda r: [(p["lng"], p["lat"]) for p in r]
+    park = ShapelyPolygon(ring(part["outer"]), [ring(h) for h in part.get("holes", [])]).buffer(0)
+    wet = [w for w in water if w.intersects(park)]
+    if not wet:
+        return [part]
+    left = park.difference(unary_union(wet))
+    back = lambda r: [{"lng": x, "lat": y} for x, y in r.coords]
+    pieces = [g for g in getattr(left, "geoms", [left]) if g.geom_type == "Polygon" and g.area > park.area * 1e-3]
+    return [{"outer": back(g.exterior), "holes": [back(h) for h in g.interiors]} for g in pieces]
+
+
 def find_pocket_refill(building_outer_xy, pocket_outer_xy):
     """Join a P124 Activity Pockets `open_space` entry (`kind: "pocket"`)
     back to the real building it bumps out from -- purely from geometry
@@ -582,6 +600,8 @@ def polygon_signed_area2_m2(ring_xy):
 SHOP_MAX_M = 12.5  # the longest single storefront run, after the Ghent Streets explorer's own cap
 SHOP_MIN_M = 3.0  # shorter than this and a door's share of a wall isn't a shop front
 HOUSE_DOOR_CLEAR_M = 0.6  # wall left either side of a row house's own door before a shop front starts
+MIN_WINDOW_M = 0.6  # a window cut back to less than this isn't drawn (P87's own figure)
+WINDOW_CLEAR_M = 0.15  # wall between a shop front and the window beside it
 SHOP_END_MARGIN_M = 0.35  # a storefront stops this short of a wall's corner (the explorer's margin)
 FRONTAGE_PROBE_M = (1.5, 3.0, 4.5, 6.0, 8.0, 10.0, 12.0)  # how far out a wall looks for a street or square
 
@@ -642,7 +662,7 @@ def frontage_detail(nbhd, origin_lng, origin_lat):
         holes = [ring_xy(h) for h in b["polygon"].get("holes") or []]
         footprints.append((with_bbox(ring_xy(b["polygon"]["outer"])), holes))
     squares = [with_bbox(ring_xy(o["polygon"]["outer"])) for o in nbhd.get("open_space", [])
-               if o.get("kind") in ("plaza", "common", "pocket") and len(o["polygon"]["outer"]) >= 4]
+               if o.get("kind") in ("plaza", "common", "pocket", "park") and len(o["polygon"]["outer"]) >= 4]
     streets = []
     for st in nbhd.get("streets", []):
         pts = [project(p["lng"], p["lat"], origin_lng, origin_lat) for p in st.get("centerline", [])]
@@ -744,8 +764,35 @@ def frontage_detail(nbhd, origin_lng, origin_lat):
             shops.append({"id": f"{walls[w]['building']}:{w}:{k}", "wall": w, "lo": lo, "hi": hi,
                           "door": door["along"], "door_width": door["width"], "door_height": door["height"],
                           "arcade": covered > 0.5 * (hi - lo), "p87": door["kind"] == "shop_door"})
+    openings = clear_of_shops(openings, shops)
     doors = {b["id"]: b["finish"]["door"] for b in nbhd.get("buildings", []) if (b.get("finish") or {}).get("door")}
     return {"walls": walls, "openings": openings, "shops": shops, "doors": doors}
+
+
+def clear_of_shops(openings, shops):
+    """A window beside a shop front stops where the front starts. The walk drops
+    the windows a front stands in for (the ones whose middle it covers); this
+    cuts back the ones that only reach into it, to the wall they have left, and
+    drops one with under `MIN_WINDOW_M` of it."""
+    fronts = {}
+    for s in shops:
+        fronts.setdefault(s["wall"], []).append((s["lo"], s["hi"]))
+    out = []
+    for o in openings:
+        if o["floor"] == 0 and o["kind"] == "window" and o["wall"] in fronts:
+            a, b = o["along"] - o["width"] / 2, o["along"] + o["width"] / 2
+            spans = fronts[o["wall"]]
+            if not any(lo - 0.1 < o["along"] < hi + 0.1 for lo, hi in spans):
+                for lo, hi in spans:
+                    if hi <= o["along"]:
+                        a = max(a, hi + WINDOW_CLEAR_M)
+                    elif lo >= o["along"]:
+                        b = min(b, lo - WINDOW_CLEAR_M)
+                if b - a < MIN_WINDOW_M:
+                    continue
+                o = {**o, "along": (a + b) / 2, "width": b - a}
+        out.append(o)
+    return out
 
 
 def opening_placement(ring_xy, ring_sign, o):
@@ -1693,13 +1740,17 @@ def build_scene(nbhd, context_path=None, include_interior_walls=False, punch_rea
     # intact mass instead of a floor-to-roof slot.
     plaza_solids = []
     plaza_prov = Provenance(plaza_solids)
+    water = [ShapelyPolygon([(p["lng"], p["lat"]) for p in g["polygon"]["outer"]]).buffer(0)
+             for g in nbhd.get("ground_cover", []) if g.get("kind") in ("marsh", "stream")]  # a marsh's outline covers its pond
     for o in nbhd.get("open_space", []):
         plaza_prov.mark(o)
         parts = o["polygon"].get("parts") or [{"outer": o["polygon"]["outer"], "holes": o["polygon"].get("holes", [])}]
+        if o.get("kind") == "park":
+            parts = [q for part in parts for q in lawn_without_water(part, water)]
         for part in parts:
             solid = extrude_polygon(part["outer"], part.get("holes", []), PLAZA_THICKNESS_M, origin_lng, origin_lat)
             if solid is not None:
-                kind = o.get("kind") if o.get("kind") in ("undecided", "common", "pocket") else "plaza"
+                kind = o.get("kind") if o.get("kind") in ("undecided", "common", "pocket", "park") else "plaza"
                 plaza_solids.append((solid, kind))
     plaza_prov.close()
 
@@ -1951,6 +2002,8 @@ COLORS = {
     # reads as related to both (it's carved from the one, opens onto the
     # other) rather than a third unrelated hue.
     "common": "#a3b18a",
+    "park": "#86a35c",  # mown grass (local pattern G4): greener than "common",
+    # so a long park reads as lawn between two paved streets
     "undecided": "#b8602a",
     "track_bed": "#6f8a52",  # P34's green track: grass between the rails
     "rail": "#8d939a",
