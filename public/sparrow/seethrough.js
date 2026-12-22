@@ -33,7 +33,7 @@ if (uSeeOn > 0.5) {
   vec3 seeDir = uSeeAt / max(seeTz, 1e-4);
   float seeAlong = dot(vSeeView, seeDir);
   float seePerp = length(vSeeView - seeDir * seeAlong);
-  float seeR = max(seeAlong, 0.0) * uSeeR;
+  float seeR = min(max(seeAlong, 0.0) * uSeeR, 12.0); // meters: from high up, a clear path to you and not half the site
   float seeFade = (1.0 - smoothstep(seeR * 0.7, seeR, seePerp)) * (1.0 - smoothstep(seeTz - 0.55, seeTz - 0.25, seeAlong)) * step(0.0, seeAlong);
   seeFade = max(seeFade, 1.0 - smoothstep(0.35, 0.9, seeD));
   float seeFlatBelow = step(0.75, abs(dot(seeN, uSeeUp))) * step(dot(vSeeView - uSeeAt, uSeeUp), 0.2);
