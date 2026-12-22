@@ -120,7 +120,8 @@ every gap a street. The blocks are about 70 m across, and inside the site the ho
 10 m apart across a street. About half the street length is for walking only, paved in stone
 from wall to wall. The rest has a 20-foot roadway in grass pavers, for the few wheels that
 need one. Along the walking streets runs a chain of 24 small squares, so a walk goes street,
-square, street.
+square, street. Each square is one floor from wall to wall, level with the street, with no
+curb between them.
 
 The size and spacing of the squares were checked against El Born, measured on
 OpenStreetMap (© OpenStreetMap contributors, ODbL, read 2026-12-22):
