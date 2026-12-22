@@ -13,10 +13,12 @@
 
 pub mod block_grouping;
 pub mod building_shape;
+pub mod convex_fill;
 pub mod field;
 pub mod g01_a_front_of_its_own;
 pub mod g02_brick_no_two_alike;
 pub mod g03_flat_roof_behind_a_cornice;
+pub mod g04_a_long_park_with_houses_on_both_sides;
 pub mod language_graph;
 pub mod parameters;
 pub mod path_network;
@@ -37,6 +39,7 @@ pub mod p131_the_flow_through_rooms;
 pub mod p133_staircase_as_a_stage;
 pub mod p221_natural_doors_and_windows;
 pub mod p53_main_gateways;
+pub mod p61_chain;
 pub mod p61_small_public_squares;
 pub mod p197_thick_walls;
 pub mod p124_activity_pockets;
@@ -65,6 +68,7 @@ pub mod pipeline;
 pub mod registry;
 pub mod subdivision;
 pub mod system;
+pub mod walking_streets;
 
 pub use parameters::{NoParams, ParamSpec, Parameters};
 pub use registry::{available_operators, run_operator, OperatorInfo};

@@ -26,18 +26,18 @@
 //! own connector links are unaffected and still bare 2-point lines -- see
 //! that operator's own module doc for why it wasn't in scope here.
 //!
-//! # One real, checkable metric
+//! # One checkable metric
 //!
-//! `bulge_fraction`: fraction of streets with 3+ centerline points (a
-//! bulge is geometrically possible at all) whose maximum perpendicular
-//! deviation of an interior point from the straight line between its
-//! endpoints is at least the street's own `row_width_m` -- a real bulge
-//! you'd notice, not rounding noise, scaled to the path's own width
-//! rather than an arbitrary absolute distance.
+//! `bulge_fraction`: the fraction of streets that open out in the middle, one of two
+//! ways. Either the line itself bows aside by at least the street's own `row_width_m`,
+//! or (since 2026-12-22) a public square opens off the middle half of the street: the
+//! bulge the pattern describes, "an enclosure which is a place to stay", with the
+//! narrower ends either side.
 
 use std::collections::BTreeMap;
 use street_smarts_core::geometry::LngLat;
-use street_smarts_core::nir::Neighborhood;
+use crate::courts::{distance_to, is_court};
+use street_smarts_core::nir::{Neighborhood, OpenSpace, OpenSpaceKind};
 use street_smarts_core::opinion::{Opinion, OpinionFamily, OpinionOutput, SourceCitation};
 use street_smarts_core::timer::Timer;
 
@@ -61,6 +61,10 @@ fn perp_distance_m(p: &LngLat, a: &LngLat, b: &LngLat) -> f64 {
     }
     ((dy * (px - ax) - dx * (py - ay)).abs()) / len2.sqrt()
 }
+
+/// How far from a street's middle line a square can start and still be part of the
+/// street: half of a 10 m walking street, and a step.
+const OPENS_WITHIN_M: f64 = 5.5;
 
 impl Opinion for P121PathShape {
     fn name(&self) -> &'static str {
@@ -95,7 +99,18 @@ impl Opinion for P121PathShape {
         let mut details: BTreeMap<String, String> = BTreeMap::new();
         let mut n_two_point = 0;
 
+        let squares: Vec<_> = n.open_space.iter().filter(|o| o.kind == OpenSpaceKind::Plaza && !is_court(o)).collect();
+        let mut n_squares = 0;
         for s in &n.streets {
+            if let (Some(a), Some(b)) = (s.centerline.first(), s.centerline.last()) {
+                let at = |t: f64| LngLat::new(a.lng + (b.lng - a.lng) * t, a.lat + (b.lat - a.lat) * t);
+                let opens = |q: &&OpenSpace| (0..=20).any(|i| distance_to(q, &at(0.25 + 0.025 * i as f64)) <= OPENS_WITHIN_M);
+                if squares.iter().any(opens) {
+                    n_squares += 1;
+                    bulging.push(true);
+                    continue;
+                }
+            }
             if s.centerline.len() < 3 {
                 n_two_point += 1;
                 bulging.push(false);
@@ -123,13 +138,14 @@ impl Opinion for P121PathShape {
 
         details.insert("n_streets".into(), n.streets.len().to_string());
         details.insert("n_two_point_straight_lines".into(), n_two_point.to_string());
+        details.insert("n_opening_into_a_square".into(), n_squares.to_string());
 
         OpinionOutput::Value {
             value,
             method_summary: format!(
-                "{} street(s); {:.0}% have a real midpoint bulge (>= their own row width). {} \
-                 street(s) are bare 2-point straight lines with no midpoint to bulge at all.",
-                n.streets.len(), value * 100.0, n_two_point
+                "{} street(s); {:.0}% open out in the middle, {} of them into a public square. {} \
+                 run dead straight.",
+                n.streets.len(), value * 100.0, n_squares, n_two_point
             ),
             sub_scores,
             details,
@@ -172,6 +188,26 @@ mod tests {
     fn pt(x_m: f64, y_m: f64) -> LngLat {
         let m = 1.0 / 111_320.0;
         LngLat::new(x_m * m, y_m * m)
+    }
+
+    #[test]
+    fn a_square_off_the_middle_is_a_bulge_and_one_at_the_end_is_not() {
+        let mut n = nbhd(vec![Street {
+            id: "S".into(), centerline: vec![pt(0.0, 0.0), pt(100.0, 0.0)],
+            row_width_m: Some(10.0), classification: None, surface: None,
+        }]);
+        let square = |x: f64| OpenSpace {
+            id: "SQ".into(),
+            polygon: street_smarts_core::geometry::Polygon::from_ring(vec![pt(x, 5.0), pt(x + 20.0, 5.0), pt(x + 20.0, 20.0), pt(x, 20.0)]),
+            kind: OpenSpaceKind::Plaza,
+        };
+        for (x, want) in [(40.0, 1.0), (95.0, 0.0)] {
+            n.open_space = vec![square(x)];
+            match P121PathShape.evaluate(&n) {
+                OpinionOutput::Value { value, .. } => assert!((value - want).abs() < 1e-9, "square at {x}: {value}"),
+                other => panic!("expected Value, got {other:?}"),
+            }
+        }
     }
 
     #[test]

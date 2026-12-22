@@ -60,7 +60,7 @@ impl Opinion for P88StreetCafe {
     fn evaluate(&self, n: &Neighborhood) -> OpinionOutput {
         let timer = Timer::start();
 
-        let commercial: Vec<_> = { let uses = crate::uses::Uses::of(n); n.parcels.iter().filter(|p| uses.is_commercial(p)).collect() };
+        let commercial = crate::uses::shops(n);
         if commercial.is_empty() {
             return OpinionOutput::NoView {
                 reason: "No commercial-use parcels to check street-cafe frontage against yet.".into(),
@@ -80,8 +80,7 @@ impl Opinion for P88StreetCafe {
         let mut fronting: Vec<bool> = Vec::new();
         let mut weak: Vec<String> = Vec::new();
         for p in &commercial {
-            let centroid = p.polygon.centroid();
-            let has_frontage = streets.iter().any(|s| point_to_polyline_m(&centroid, &s.centerline) <= ADJACENCY_THRESHOLD_M);
+            let has_frontage = streets.iter().any(|s| point_to_polyline_m(&p.at, &s.centerline) <= ADJACENCY_THRESHOLD_M);
             fronting.push(has_frontage);
             if !has_frontage {
                 weak.push(p.id.clone());
@@ -93,21 +92,19 @@ impl Opinion for P88StreetCafe {
         sub_scores.insert("street_frontage_fraction".into(), value);
 
         let mut details: BTreeMap<String, String> = BTreeMap::new();
-        details.insert("n_commercial_parcels".into(), commercial.len().to_string());
+        details.insert("n_shops".into(), commercial.len().to_string());
         details.insert("adjacency_threshold_m".into(), format!("{ADJACENCY_THRESHOLD_M:.0}"));
 
         OpinionOutput::Value {
             value,
             method_summary: format!(
-                "{} commercial parcel(s); {:.0}% sit within {:.0}m of a Local or Pedestrian street.",
+                "{} shop(s); {:.0}% sit within {:.0}m of a Local or Pedestrian street.",
                 commercial.len(), value * 100.0, ADJACENCY_THRESHOLD_M
             ),
             sub_scores,
             details,
             caveats: vec![
-                "No operator in this pipeline currently produces use_category: \"commercial\", so \
-                 this is NoView on every real pipeline output today -- same real gap \
-                 p32_shopping_street.rs already documents.".into(),
+                "A shop is any shop door on the plan. Nothing here knows what it sells or its hours.".into(),
                 "Cannot check 'intimate multi-room' interior layout (no interior partition data \
                  exists on Parcel, only on Building) or 'tables extending into the street' (no \
                  furniture/program-detail data at all).".into(),

@@ -5,7 +5,47 @@
 //! residential; a mixed building's parcel is both, which is what a ground
 //! floor of shops under homes is.
 use std::collections::HashSet;
-use street_smarts_core::nir::{Neighborhood, Parcel};
+use street_smarts_core::geometry::LngLat;
+use street_smarts_core::nir::{Neighborhood, OpeningKind, Parcel};
+
+/// A place people buy or work at street level, and where it meets the street.
+pub struct Shop {
+    pub id: String,
+    pub at: LngLat,
+    /// The building holding it has more than one floor.
+    pub floors_above: bool,
+}
+
+/// Every shop, at its own door (P87's `ShopDoor`). A building of shops or work with
+/// no shop doors counts once, at its middle; so does a parcel only tagged
+/// "commercial". Until 2026-12-22 these patterns were checked from the middle of the
+/// whole parcel, so shops round the edge of a block read as far from any street.
+pub fn shops(n: &Neighborhood) -> Vec<Shop> {
+    let mut out = Vec::new();
+    let mut counted: HashSet<&str> = HashSet::new();
+    for b in &n.buildings {
+        let ring = &b.polygon.outer;
+        let floors_above = b.floors.unwrap_or(1) >= 2;
+        let before = out.len();
+        for o in b.openings.iter().filter(|o| o.kind == OpeningKind::ShopDoor && !o.on_hole && o.ring_index < ring.len()) {
+            let (p, q) = (ring[o.ring_index], ring[(o.ring_index + 1) % ring.len()]);
+            let at = LngLat::new(p.lng + (q.lng - p.lng) * o.t, p.lat + (q.lat - p.lat) * o.t);
+            out.push(Shop { id: format!("{}_shop_{}", b.id, out.len() - before), at, floors_above });
+        }
+        let ground = matches!(b.floor_uses.first().map(String::as_str), Some("play") | Some("work"));
+        if ground && out.len() == before {
+            out.push(Shop { id: b.id.clone(), at: b.polygon.centroid(), floors_above });
+        }
+        if out.len() > before {
+            counted.extend(b.parcel_id.as_deref());
+        }
+    }
+    for p in n.parcels.iter().filter(|p| p.use_category.as_deref() == Some("commercial") && !counted.contains(p.id.as_str())) {
+        let floors_above = n.buildings.iter().any(|b| b.parcel_id.as_deref() == Some(p.id.as_str()) && b.floors.unwrap_or(1) >= 2);
+        out.push(Shop { id: p.id.clone(), at: p.polygon.centroid(), floors_above });
+    }
+    out
+}
 
 pub struct Uses {
     commercial: HashSet<String>,

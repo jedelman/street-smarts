@@ -22,12 +22,18 @@
 //! qualifier: "local roads, closed to through traffic" -- arterial
 //! streets are correctly NOT expected to be grass), whether
 //! `surface == Some("grass_pavers")`. `value` = fraction that clear this.
+//!
+//! A walking street paved in stone (`Pedestrian` + `"paving_stones"`) isn't
+//! judged: the pattern is about roads that "only give access to buildings"
+//! by car and need "a few stones for the wheels", and no wheels use this one.
+//! A walking street in asphalt still counts against the score.
+//!
 //! Cannot check "make no distinction between street and sidewalk" at all
 //! -- no sidewalk concept exists separately from the street itself in this
 //! schema.
 
 use std::collections::BTreeMap;
-use street_smarts_core::nir::Neighborhood;
+use street_smarts_core::nir::{Neighborhood, Street};
 use street_smarts_core::opinion::{Opinion, OpinionFamily, OpinionOutput, SourceCitation};
 use street_smarts_core::timer::Timer;
 
@@ -58,7 +64,8 @@ impl Opinion for P51GreenStreets {
     fn evaluate(&self, n: &Neighborhood) -> OpinionOutput {
         let timer = Timer::start();
 
-        let local_streets: Vec<_> = n.streets.iter().filter(|s| is_local_scope(&s.classification)).collect();
+        let paved_walk = |s: &Street| s.classification.as_deref() == Some("pedestrian") && s.surface.as_deref() == Some("paving_stones");
+        let local_streets: Vec<_> = n.streets.iter().filter(|s| is_local_scope(&s.classification) && !paved_walk(s)).collect();
         if local_streets.is_empty() {
             return OpinionOutput::NoView {
                 reason: "No Local- or Pedestrian-classified street in this neighborhood.".into(),
@@ -114,7 +121,7 @@ impl Opinion for P51GreenStreets {
 mod tests {
     use super::*;
     use street_smarts_core::geometry::LngLat;
-    use street_smarts_core::nir::{NeighborhoodMeta, Street};
+    use street_smarts_core::nir::NeighborhoodMeta;
 
     fn nbhd(streets: Vec<Street>) -> Neighborhood {
         Neighborhood {
@@ -166,6 +173,19 @@ mod tests {
             OpinionOutput::Value { value, contributing_features, .. } => {
                 assert!((value - 0.0).abs() < 1e-6, "got {value}");
                 assert!(contributing_features.contains(&"S1".to_string()));
+            }
+            other => panic!("expected Value, got {other:?}"),
+        }
+    }
+
+    /// Stone from wall to wall with no wheels on it isn't a road the pattern is about.
+    #[test]
+    fn a_walking_street_in_stone_is_not_judged() {
+        let n = nbhd(vec![street("S1", "local", Some("grass_pavers")), street("S2", "pedestrian", Some("paving_stones"))]);
+        match P51GreenStreets.evaluate(&n) {
+            OpinionOutput::Value { value, details, .. } => {
+                assert!((value - 1.0).abs() < 1e-6, "got {value}");
+                assert_eq!(details.get("n_local_streets"), Some(&"1".to_string()));
             }
             other => panic!("expected Value, got {other:?}"),
         }

@@ -113,7 +113,9 @@
 //!   `street_opening_width_frac` of its bay instead of staying a plain
 //!   `door_width_m` door -- "the wall opens fully onto the street," not
 //!   just a doorway, but only where there's a real street/open space to
-//!   open onto (the no-target fallback keeps an ordinary door).
+//!   open onto (the no-target fallback keeps an ordinary door). A house in
+//!   a row (local pattern G1) keeps an ordinary front door too: the shops
+//!   either side of it (P87) are what opens its ground floor to the street.
 //! - **P102 Family of Entrances**: buildings large enough to plausibly
 //!   need more than one entrance -- `p108_connected_buildings`-merged
 //!   courtyard buildings, or any building whose outer perimeter clears
@@ -450,7 +452,8 @@ impl PatternOperator for P221NaturalDoorsAndWindows {
 
             let mut door_edges: Vec<(usize, bool)> = Vec::new();
             if let Some(e) = door_edge {
-                door_edges.push((e, door_by_facing));
+                // A house in a row has shops beside its door to open its ground floor.
+                door_edges.push((e, door_by_facing && b.row.is_none()));
             }
             if let Some((Some(e), by_facing)) = second_door {
                 door_edges.push((e, by_facing));

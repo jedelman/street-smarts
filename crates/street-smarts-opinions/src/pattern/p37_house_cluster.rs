@@ -17,10 +17,13 @@
 //! when it succeeds (skipping only when the resulting patch would be
 //! smaller than `min_common_land_area_m2`, a legitimate "too small to be
 //! worth reserving" case, not a bug) -- so this opinion checks what
-//! fraction of blocks have that companion entity present.
+//! fraction of blocks have that companion entity present. Since 2026-12-22 the
+//! court inside a block counts too (`courts::common_land`): it's land the block's
+//! homes share, by whichever step made it.
 
 use std::collections::BTreeMap;
-use street_smarts_core::nir::{Neighborhood, OpenSpaceKind};
+use crate::courts::common_land;
+use street_smarts_core::nir::Neighborhood;
 use street_smarts_core::opinion::{Opinion, OpinionFamily, OpinionOutput, SourceCitation};
 use street_smarts_core::timer::Timer;
 use street_smarts_core::Scope;
@@ -56,18 +59,10 @@ impl Opinion for P37HouseCluster {
             };
         }
 
-        let common_land_ids: std::collections::HashSet<&str> = n
-            .open_space
-            .iter()
-            .filter(|o| o.kind == OpenSpaceKind::Common)
-            .map(|o| o.id.as_str())
-            .collect();
-
         let mut n_with_common_land = 0usize;
         let mut without: Vec<String> = Vec::new();
         for block in &blocks {
-            let expected_id = format!("{}_common", block.id);
-            if common_land_ids.contains(expected_id.as_str()) {
+            if !common_land(n, &block.id).is_empty() {
                 n_with_common_land += 1;
             } else {
                 without.push(block.id.clone());
@@ -86,12 +81,11 @@ impl Opinion for P37HouseCluster {
         let mut details: BTreeMap<String, String> = BTreeMap::new();
         details.insert("n_blocks".into(), blocks.len().to_string());
         details.insert("n_with_common_land".into(), n_with_common_land.to_string());
-        details.insert("n_common_land_entities_total".into(), common_land_ids.len().to_string());
 
         OpinionOutput::Value {
             value,
             method_summary: format!(
-                "{} block(s) carved; {}/{} have their own reserved common land.",
+                "{} block(s) carved; {}/{} have common land of their own.",
                 blocks.len(),
                 n_with_common_land,
                 blocks.len()
@@ -120,7 +114,7 @@ impl Opinion for P37HouseCluster {
 mod tests {
     use super::*;
     use street_smarts_core::geometry::Polygon;
-    use street_smarts_core::nir::{NeighborhoodMeta, OpenSpace, Parcel};
+    use street_smarts_core::nir::{NeighborhoodMeta, OpenSpace, Parcel, OpenSpaceKind};
 
     fn nbhd(parcels: Vec<Parcel>, open_space: Vec<OpenSpace>) -> Neighborhood {
         Neighborhood {

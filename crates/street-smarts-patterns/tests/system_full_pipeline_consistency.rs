@@ -11,9 +11,7 @@
 use street_smarts_core::components::{BuildingTypology, DensityTier, PadRole, StreetClassification};
 use street_smarts_core::nir::Neighborhood;
 use street_smarts_core::world::World;
-use street_smarts_patterns::p37_house_cluster::P37Params;
-use street_smarts_patterns::pipeline::run_corrected_pipeline_with_p37;
-use street_smarts_patterns::Parameters;
+use street_smarts_patterns::pipeline::{run_corrected_pipeline_with_p37, site_p37_params};
 
 fn eastside_baseline() -> Neighborhood {
     let raw = std::fs::read_to_string("../../data/eastside-baseline.json").expect("fixture present");
@@ -27,7 +25,7 @@ fn every_component_map_matches_the_real_full_pipeline_output() {
         &baseline,
         "MILITARY_CIRCLE_ASSEMBLED",
         42,
-        &P37Params::defaults(),
+        &site_p37_params(),
     );
     // Sanity: this really did run the full sequence, not a truncated one --
     // real blocks, pads, buildings, AND streets all present.
@@ -86,7 +84,7 @@ fn world_round_trips_the_real_full_pipeline_output_content_wise() {
         &baseline,
         "MILITARY_CIRCLE_ASSEMBLED",
         42,
-        &P37Params::defaults(),
+        &site_p37_params(),
     );
     let world = World::from_neighborhood(&final_nbhd);
     let round_tripped = world.to_neighborhood();

@@ -265,6 +265,10 @@ impl PatternOperator for P96NumberOfStories {
         let mut n_ordinary = 0;
         let mut steps: Vec<String> = Vec::new();
 
+        // Spaced over the whole site: kept across tiers, so two tiers that are both over
+        // the cap can't put their exceptions side by side. (Until 2026-12-22 each tier
+        // kept its own list.)
+        let mut chosen_tall: Vec<LngLat> = Vec::new();
         for (tier, mut idxs) in groups {
             idxs.sort_by(|&a, &b| pads[b].polygon.area_m2().partial_cmp(&pads[a].polygon.area_m2()).unwrap_or(std::cmp::Ordering::Equal));
 
@@ -297,7 +301,6 @@ impl PatternOperator for P96NumberOfStories {
             }
 
             let max_exceptions = ((idxs.len() as f64) * params.tall_exception_fraction).floor().max(1.0) as usize;
-            let mut chosen_tall: Vec<LngLat> = Vec::new();
             let mut n_tier_tall = 0;
             for &i in &idxs {
                 if n_tier_tall >= max_exceptions {

@@ -6,8 +6,8 @@
 //! P115 and P41 judge the same ground they judged before the cut.
 
 use std::collections::BTreeMap;
-use street_smarts_core::geometry::{haversine_m, LngLat};
-use street_smarts_core::nir::{Building, Neighborhood, OpenSpace, OpeningKind};
+use street_smarts_core::geometry::{haversine_m, point_to_polyline_m, LngLat};
+use street_smarts_core::nir::{Building, Neighborhood, OpenSpace, OpenSpaceKind, OpeningKind};
 
 /// One court and the houses round it.
 pub struct SharedCourt<'a> {
@@ -71,4 +71,32 @@ pub fn edge_len_m(b: &Building, i: usize) -> f64 {
 pub fn row_depth_m(b: &Building) -> Option<f64> {
     let row = b.row.as_ref()?;
     row.party_walls.iter().map(|i| edge_len_m(b, *i)).fold(None, |m: Option<f64>, x| Some(m.map_or(x, |m| m.max(x))))
+}
+
+/// Is this the court inside a block, rather than a square anyone crosses?
+pub fn is_court(o: &OpenSpace) -> bool {
+    o.id.ends_with("_P107_courtyard")
+}
+
+/// The land a block's homes share: what P37 set aside for them, or the courts
+/// inside the block.
+pub fn common_land<'a>(n: &'a Neighborhood, block_id: &str) -> Vec<&'a OpenSpace> {
+    let (own, inside) = (format!("{block_id}_common"), format!("{block_id}_"));
+    n.open_space
+        .iter()
+        .filter(|o| (o.kind == OpenSpaceKind::Common && o.id == own) || (is_court(o) && o.id.starts_with(&inside)))
+        .collect()
+}
+
+/// Metres from `p` to a piece of open ground: 0 on it.
+pub fn distance_to(o: &OpenSpace, p: &LngLat) -> f64 {
+    let r = &o.polygon.outer;
+    let mut inside = false;
+    for i in 0..r.len() {
+        let (a, b) = (&r[i], &r[(i + 1) % r.len()]);
+        if (a.lat > p.lat) != (b.lat > p.lat) && p.lng < (b.lng - a.lng) * (p.lat - a.lat) / (b.lat - a.lat) + a.lng {
+            inside = !inside;
+        }
+    }
+    if inside { 0.0 } else { point_to_polyline_m(p, r) }
 }

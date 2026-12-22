@@ -11,14 +11,18 @@
 //!
 //! For each street, this opinion checks whether BOTH of its endpoints sit
 //! within `goal_threshold_m` (default 15m) of a real "goal" -- a building
-//! centroid, or an open-space feature's centroid (a plaza, park, or
-//! common land). A path with a real goal at both ends is doing what
+//! centroid, or open ground (a plaza, park, or common land). A path with a real goal at both ends is doing what
 //! Alexander describes; one that dangles at either end (or both) is a
 //! path built without a goal to reach.
+//!
+//! Open ground counts from its edge, not its middle (since 2026-12-22): a park 150 m
+//! long is reached where the path meets it. Courts inside blocks aren't goals of
+//! a public path.
 //!
 //! `value` = fraction of streets with a real goal at BOTH ends.
 
 use std::collections::BTreeMap;
+use crate::courts::{distance_to, is_court};
 use street_smarts_core::geometry::{haversine_m, LngLat};
 use street_smarts_core::nir::Neighborhood;
 use street_smarts_core::opinion::{Opinion, OpinionFamily, OpinionOutput, SourceCitation};
@@ -57,9 +61,9 @@ impl Opinion for P120PathsAndGoals {
         }
 
         let goals: Vec<LngLat> = n.buildings.iter().map(|b| b.polygon.centroid())
-            .chain(n.open_space.iter().filter(|o| o.polygon.area_m2() > 0.0).map(|o| o.polygon.centroid()))
             .collect();
-        if goals.is_empty() {
+        let open: Vec<_> = n.open_space.iter().filter(|o| o.polygon.area_m2() > 0.0 && !is_court(o)).collect();
+        if goals.is_empty() && open.is_empty() {
             return OpinionOutput::NoView {
                 reason: "No real buildings or open space to serve as goals yet.".into(),
                 runtime_ms: timer.elapsed_ms(),
@@ -76,8 +80,8 @@ impl Opinion for P120PathsAndGoals {
             }
             let a = s.centerline.first().unwrap();
             let b = s.centerline.last().unwrap();
-            let a_has_goal = goals.iter().any(|g| haversine_m(a, g) <= GOAL_THRESHOLD_M);
-            let b_has_goal = goals.iter().any(|g| haversine_m(b, g) <= GOAL_THRESHOLD_M);
+            let at_a_goal = |p: &LngLat| goals.iter().any(|g| haversine_m(p, g) <= GOAL_THRESHOLD_M) || open.iter().any(|o| distance_to(o, p) <= GOAL_THRESHOLD_M);
+            let (a_has_goal, b_has_goal) = (at_a_goal(a), at_a_goal(b));
             let ok = a_has_goal && b_has_goal;
             both_ends.push(ok);
             details.insert(format!("{}.start_has_goal", s.id), a_has_goal.to_string());
@@ -110,7 +114,7 @@ impl Opinion for P120PathsAndGoals {
             sub_scores,
             details,
             caveats: vec![
-                "'Goal' is any nearby building or open-space centroid -- doesn't confirm the path \
+                "'Goal' is any nearby building's middle or open ground's edge -- doesn't confirm the path \
                  was actually laid out FROM that goal (Alexander's stated design sequence), only \
                  that one happens to be nearby now.".into(),
                 "A street connecting two block centroids (path_network's own real construction) \

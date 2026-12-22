@@ -79,7 +79,7 @@ impl Opinion for P93FoodStands {
                 runtime_ms: timer.elapsed_ms(),
             };
         }
-        let commercial: Vec<_> = { let uses = crate::uses::Uses::of(n); n.parcels.iter().filter(|p| uses.is_commercial(p)).collect() };
+        let commercial = crate::uses::shops(n);
         if commercial.is_empty() {
             return OpinionOutput::NoView {
                 reason: "No commercial-use parcels to check food-stand concentration against yet.".into(),
@@ -88,7 +88,7 @@ impl Opinion for P93FoodStands {
         }
 
         let n_with_stand = intersections.iter()
-            .filter(|node| commercial.iter().any(|p| haversine_m(&p.polygon.centroid(), node) <= ADJACENCY_THRESHOLD_M))
+            .filter(|node| commercial.iter().any(|p| haversine_m(&p.at, node) <= ADJACENCY_THRESHOLD_M))
             .count();
         let value = n_with_stand as f64 / intersections.len() as f64;
 
@@ -103,15 +103,13 @@ impl Opinion for P93FoodStands {
         OpinionOutput::Value {
             value,
             method_summary: format!(
-                "{} real intersection(s); {}/{} ({:.0}%) have a commercial parcel within {:.0}m.",
+                "{} real intersection(s); {}/{} ({:.0}%) have a shop within {:.0}m.",
                 intersections.len(), n_with_stand, intersections.len(), value * 100.0, ADJACENCY_THRESHOLD_M
             ),
             sub_scores,
             details,
             caveats: vec![
-                "No operator in this pipeline currently produces use_category: \"commercial\", so \
-                 this is NoView on every real pipeline output today -- same real gap \
-                 p32_shopping_street.rs already documents.".into(),
+                "A shop is any shop door on the plan. Nothing here knows what it sells or its hours.".into(),
                 "Cannot distinguish an actual food stand from any other commercial use -- checks \
                  real commercial-parcel presence near an intersection, not the specific vendor \
                  type Alexander describes.".into(),

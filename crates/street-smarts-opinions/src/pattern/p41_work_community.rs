@@ -30,13 +30,18 @@
 //! literal 10-20-cluster count (no per-building pad-count data survives
 //! into the plain `Neighborhood` schema).
 //!
+//! Since 2026-12-22 every row of houses round a shared court counts as a cluster,
+//! whichever step made it, and nearness is from the cluster's walls to the square's
+//! edge. It was from middle to middle, which a block 70 m across can't meet even
+//! with a square at its door.
+//!
 //! `value` = fraction of merged-cluster courtyard buildings with a real
 //! square nearby. `NoView` if no merged-cluster courtyard building
 //! exists at all.
 
-use crate::courts::shared_courts;
+use crate::courts::{distance_to, is_court, shared_courts};
 use std::collections::BTreeMap;
-use street_smarts_core::geometry::{haversine_m, LngLat};
+use street_smarts_core::geometry::LngLat;
 use street_smarts_core::nir::{Neighborhood, OpenSpaceKind};
 use street_smarts_core::opinion::{Opinion, OpinionFamily, OpinionOutput, SourceCitation};
 use street_smarts_core::timer::Timer;
@@ -70,22 +75,20 @@ impl Opinion for P41WorkCommunity {
             .filter(|b| b.parcel_id.as_deref().map(|id| id.starts_with("p108_merged_")).unwrap_or(false))
             .filter(|b| !b.polygon.holes.is_empty())
             .collect();
-        // The same clusters after g01 has cut them into houses round a shared court.
-        let mut courts: Vec<LngLat> = clustered_courtyards.iter().map(|b| b.polygon.centroid()).collect();
-        courts.extend(
-            shared_courts(n).iter()
-                .filter(|c| c.houses[0].parcel_id.as_deref().is_some_and(|id| id.starts_with("p108_merged_")))
-                .map(|c| c.center()),
-        );
+        // Each cluster as its walls' corners, and the houses round a shared court after
+        // g01 has cut a block up.
+        let mut courts: Vec<Vec<&LngLat>> = clustered_courtyards.iter().map(|b| b.polygon.outer.iter().collect()).collect();
+        let shared = shared_courts(n);
+        courts.extend(shared.iter().map(|c| c.houses.iter().flat_map(|b| &b.polygon.outer).collect::<Vec<_>>()));
         if courts.is_empty() {
             return OpinionOutput::NoView {
-                reason: "No real P108-merged courtyard buildings in this neighborhood yet.".into(),
+                reason: "No clusters of buildings round a court in this neighborhood yet.".into(),
                 runtime_ms: timer.elapsed_ms(),
             };
         }
         let squares: Vec<_> = n.open_space.iter()
             // A block's own court is a Plaza too, and it isn't the common square.
-            .filter(|o| o.kind == OpenSpaceKind::Plaza && !shared_courts(n).iter().any(|c| c.ground.is_some_and(|g| g.id == o.id)))
+            .filter(|o| o.kind == OpenSpaceKind::Plaza && !is_court(o))
             .collect();
         if squares.is_empty() {
             return OpinionOutput::NoView {
@@ -95,7 +98,7 @@ impl Opinion for P41WorkCommunity {
         }
 
         let n_near_square = courts.iter()
-            .filter(|c| squares.iter().any(|sq| haversine_m(c, &sq.polygon.centroid()) <= ADJACENCY_THRESHOLD_M))
+            .filter(|c| squares.iter().any(|sq| c.iter().any(|p| distance_to(sq, p) <= ADJACENCY_THRESHOLD_M)))
             .count();
         let value = n_near_square as f64 / courts.len() as f64;
 

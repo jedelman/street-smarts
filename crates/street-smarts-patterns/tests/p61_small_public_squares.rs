@@ -137,13 +137,14 @@ fn apply_subdivision_actually_removes_the_old_oversized_plaza() {
 
 #[test]
 fn params_roundtrip() {
-    let p = P61Params { max_dimension_m: 15.0, min_meaningful_area_m2: 10.0, connector_width_m: 2.5, max_squares: 6.0 };
+    let p = P61Params { max_dimension_m: 15.0, min_meaningful_area_m2: 10.0, connector_width_m: 2.5, max_squares: 6.0, chain_spacing_m: 80.0 };
     let v = p.as_vector();
     let back = P61Params::from_vector(&v);
     assert_eq!(back.max_dimension_m, 15.0);
     assert_eq!(back.min_meaningful_area_m2, 10.0);
     assert_eq!(back.connector_width_m, 2.5);
     assert_eq!(back.max_squares, 6.0);
+    assert_eq!(back.chain_spacing_m, 80.0);
 }
 
 #[test]

@@ -69,20 +69,24 @@ pub const LANGUAGE: &[PatternNode] = &[
         why: "computes a real density FIELD over the raw site parcel's own polygon -- Alexander's own true canonical position (29 < 37), needs nothing but the raw parcel every pipeline already starts with. See PATTERN_ORDERING_AUDIT.md for the real bug this closes (this used to run AFTER p37_house_cluster, tagging its blocks directly, purely because the old schema had nowhere else to attach an undivided-land value)",
     },
     PatternNode {
+        id: "g04_a_long_park_with_houses_on_both_sides", alexander_number: None, requires: &[], completes: &[],
+        why: "Local pattern G4, from Ghent: lays long parks 30 m wide across the raw site before anything else, so P37 can turn its blocks to face them from both sides. P37 works without it, on a site too small for a park.",
+    },
+    PatternNode {
         id: "p37_house_cluster", alexander_number: Some(37), requires: &[], completes: &[],
         why: "carves the raw parcel into human-scaled blocks; every later stage operates on P37's BLOCK_n parcels, not the raw site. Samples p29_density_rings's own field (if present) at each new block's centroid to set density_tier/target_stories directly -- not a hard requirement (works fine, just untagged, if P29 didn't run), so not listed as a `requires` entry",
     },
     PatternNode {
-        id: "path_network", alexander_number: Some(52), requires: &["p37_house_cluster"], completes: &[],
-        why: "connects P37's blocks to each other; needs real BLOCK_n parcels to route between",
+        id: "path_network", alexander_number: Some(52), requires: &["p37_house_cluster"], completes: &["p37_house_cluster"],
+        why: "makes a street of every gap P37 left between its blocks; needs real BLOCK_n parcels to run between",
     },
     PatternNode {
         id: "p53_main_gateways", alexander_number: Some(53), requires: &["path_network"], completes: &[],
         why: "marks the site's own real perimeter boundary with a real Gateway node at its nearest crossing street endpoint; needs path_network to have populated both Neighborhood.boundaries and .streets first. No real dependency on p61_small_public_squares/p95_building_complex either direction -- doesn't touch parcels/blocks at all, so its position relative to them is a free reorder, placed here to match Alexander's own ascending numbering (52 < 53 < 61) at zero cost",
     },
     PatternNode {
-        id: "p61_small_public_squares", alexander_number: Some(61), requires: &["p37_house_cluster"], completes: &[],
-        why: "seeds a site-wide budget of public squares across P37's blocks, before P95 builds pads around whatever land is left",
+        id: "p61_small_public_squares", alexander_number: Some(61), requires: &["p37_house_cluster", "path_network"], completes: &["path_network"],
+        why: "widens some of path_network's walking streets into squares by setting a block back, one short walk from the next, before P95 builds on what's left of the block",
     },
     PatternNode {
         id: "p95_building_complex", alexander_number: Some(95),
@@ -94,29 +98,25 @@ pub const LANGUAGE: &[PatternNode] = &[
         id: "p21_four_story_limit", alexander_number: Some(21),
         requires: &["p95_building_complex"],
         completes: &[],
-        why: "caps every pad's field-inherited target at the ordinary ceiling -- a pure per-pad read that needs nothing from p108_connected_buildings, so it runs right after p95_building_complex, before P108 merges any pads (PATTERN_ORDERING_AUDIT.md §4.2, splitting this half out of what used to be a single p96_number_of_stories pass)",
-    },
-    PatternNode {
-        id: "p108_connected_buildings", alexander_number: Some(108), requires: &["p95_building_complex"], completes: &["p95_building_complex"],
-        why: "merges P95 pads separated only by a construction joint into one footprint, before P96/P107 read pad geometry -- they'd see stale, about-to-be-merged boundaries otherwise",
+        why: "caps every pad's field-inherited target at the ordinary ceiling -- a pure per-pad read that runs right after p95_building_complex (PATTERN_ORDERING_AUDIT.md §4.2 split this half out of what used to be a single p96_number_of_stories pass)",
     },
     PatternNode {
         id: "p96_number_of_stories", alexander_number: Some(96),
-        requires: &["p95_building_complex", "p108_connected_buildings"],
+        requires: &["p95_building_complex"],
         completes: &[],
-        why: "picks the very few pads that get to exceed P21's ordinary cap, \"placed with great care... widely spaced\" -- genuinely needs P108's final merged footprint to rank and space them (PATTERN_ORDERING_AUDIT.md §4.2), unlike P21's own ordinary-cap half above. Doesn't strictly require p21_four_story_limit to have run (falls back to its own default_target_stories the same way it always has if P21 didn't), so not listed as a requires entry",
+        why: "picks the very few pads that get to exceed P21's ordinary cap, \"placed with great care... widely spaced\" -- ranks and spaces the finished pads, unlike P21's own ordinary-cap half above. Doesn't strictly require p21_four_story_limit to have run (falls back to its own default_target_stories the same way it always has if P21 didn't), so not listed as a requires entry",
     },
     PatternNode {
         id: "p107_wings_of_light", alexander_number: Some(107),
-        requires: &["p108_connected_buildings", "p96_number_of_stories"],
+        requires: &["p95_building_complex", "p96_number_of_stories"],
         completes: &[],
-        why: "shapes every pad for daylight depth using P96's story count for real height; needs P108's merged footprints and P96's story assignment",
+        why: "shapes every pad for daylight depth using P96's story count for real height; needs P95's pads and P96's story assignment",
     },
     PatternNode {
         id: "g01_a_front_of_its_own", alexander_number: None,
         requires: &["p107_wings_of_light", "p29_density_rings"],
-        completes: &["p95_building_complex", "p108_connected_buildings"],
-        why: "Local pattern G1, from Ghent (Norfolk), not Alexander: cuts each block P107 shaped into houses that share side walls, each with its own front, height and court side, so P108's connected buildings stay separate houses. Samples P29's field at each house. Before every stage that works per building (roofs, porches, rooms, doors), so each of those happens once per house.",
+        completes: &["p95_building_complex"],
+        why: "Local pattern G1, from Ghent (Norfolk), not Alexander: cuts each block P107 shaped into houses that share side walls, each with its own front, height and court side, which is what P108 Connected Buildings asks for, so P108 itself has nothing left to join. Samples P29's field at each house. Before every stage that works per building (roofs, porches, rooms, doors), so each of those happens once per house.",
     },
     PatternNode {
         id: "g02_brick_no_two_alike", alexander_number: None,
@@ -238,9 +238,9 @@ pub const LANGUAGE: &[PatternNode] = &[
     },
     PatternNode {
         id: "p87_individually_owned_shops", alexander_number: Some(87),
-        requires: &["p110_main_entrance", "p165_opening_to_the_street", "path_network", "p61_small_public_squares"],
+        requires: &["p110_main_entrance", "p221_natural_doors_and_windows", "path_network", "p61_small_public_squares"],
         completes: &[],
-        why: "divides every ground floor that faces a street or square into very small shop fronts, each with its own ShopDoor. After P110 (the building's own entrance settled) and P165 (its windows placed, so doors fit between them), and before P161, whose sunny places would otherwise count as squares to face. ShopDoor isn't Door, so P110 and P102 don't see these",
+        why: "divides every ground floor that faces a street or square into very small shop fronts, each with its own ShopDoor. After P110 (the building's own entrance settled) and P165 when it runs (every front may be open enough already), so doors fit between the windows, and before P161, whose sunny places would otherwise count as squares to face. ShopDoor isn't Door, so P110 and P102 don't see these",
     },
     PatternNode {
         id: "p9_scattered_work", alexander_number: Some(9),
@@ -363,9 +363,7 @@ pub fn render_arrow_chain() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::p37_house_cluster::P37Params;
-    use crate::pipeline::run_corrected_pipeline_with_p37_traced;
-    use crate::Parameters;
+    use crate::pipeline::{run_corrected_pipeline_with_p37_traced, site_p37_params};
 
     #[test]
     fn language_ids_match_real_operator_names() {
@@ -400,7 +398,7 @@ mod tests {
             &baseline,
             "MILITARY_CIRCLE_ASSEMBLED",
             42,
-            &P37Params::defaults(),
+            &site_p37_params(),
         );
         validate_order(&trace).unwrap_or_else(|violations| {
             panic!("real pipeline trace violates a declared pattern-language requirement: {violations:?}")
@@ -414,7 +412,7 @@ mod tests {
             &baseline,
             "MILITARY_CIRCLE_ASSEMBLED",
             42,
-            &P37Params::defaults(),
+            &site_p37_params(),
         );
         // p124_activity_pockets is a real, deliberate exception: after it
         // was rewritten to bump OUTWARD (matching Alexander's own literal
@@ -440,13 +438,16 @@ mod tests {
         // window AND door on each building's street-facing wall as part
         // of its own placement, so on THIS fixture there's genuinely
         // nothing left for either operator to fix -- not a stale LANGUAGE
-        // entry or a broken generator. (p165_opening_to_the_street,
-        // p192_windows_overlooking_life, and p161_sunny_place all DO
+        // entry or a broken generator. (p192_windows_overlooking_life, and p161_sunny_place all DO
         // produce real changes on this fixture and need no exception.)
         let allowed_absent: std::collections::HashSet<&str> = [
             "p124_activity_pockets",
             "p164_street_windows",
             "p100_pedestrian_street",
+            // Every front is already open over more than the share P165 asks for.
+            "p165_opening_to_the_street",
+            // Every door is already within its tolerance of the mean width.
+            "p102_family_of_entrances",
             // Nothing left to cascade: every house on this fixture has three
             // stories or more, so g03_flat_roof_behind_a_cornice gives it a flat
             // roof, and p116 only splits roofs that rise.
@@ -469,26 +470,20 @@ mod tests {
     }
 
     #[test]
-    fn reordering_p108_after_p96_p107_is_caught() {
-        // The exact bug class pipeline.rs's own prose describes having
-        // found and fixed by hand: P108 (which merges pads) must run
-        // BEFORE P96/P107 read pad geometry, or they see stale boundaries
-        // about to be erased. Confirm the graph would catch it if
-        // reintroduced.
+    fn a_stage_before_what_it_reads_is_caught() {
+        // P96 reads the pads P95 makes: moving P95 after it must fail.
         let bad_order = &[
             "p29_density_rings",
+            "g04_a_long_park_with_houses_on_both_sides",
             "p37_house_cluster",
             "path_network",
             "p61_small_public_squares",
-            "p95_building_complex",
             "p96_number_of_stories",
+            "p95_building_complex", // moved, wrong
             "p107_wings_of_light",
-            "p108_connected_buildings", // moved to the end, wrong
         ];
-        let result = validate_order(bad_order);
-        assert!(result.is_err(), "expected reordering P108 after P96/P107 to be caught");
-        let violations = result.unwrap_err();
-        assert!(violations.iter().any(|v| v.node == "p96_number_of_stories" && v.missing_requirement == "p108_connected_buildings"));
+        let violations = validate_order(bad_order).expect_err("P95 after P96 should be caught");
+        assert!(violations.iter().any(|v| v.node == "p96_number_of_stories" && v.missing_requirement == "p95_building_complex"));
     }
 
     #[test]

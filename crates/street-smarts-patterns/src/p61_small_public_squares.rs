@@ -167,7 +167,10 @@
 //! survive the `max_squares` cap by area alone, not position; that
 //! caveat (in `apply()`'s own trace) is still accurate for that path.
 
+use crate::g04_a_long_park_with_houses_on_both_sides::walks_across;
+use crate::p61_chain::chain;
 use crate::p95_building_complex::stratified_seeds;
+use crate::walking_streets::{between, blocks_of};
 use crate::parameters::{ParamSpec, Parameters};
 use crate::planar::{
     area, bbox, centroid, clip_to_polygon, clip_to_polygon_largest, kruskal_mst, local_to_lnglat,
@@ -178,7 +181,7 @@ use crate::prng::Prng;
 use crate::subdivision::{apply_subdivision, PatternOperator, Subdivision, SubdivisionTrace};
 use serde::{Deserialize, Serialize};
 use street_smarts_core::components::StreetClassification;
-use street_smarts_core::geometry::LngLat;
+use street_smarts_core::geometry::{LngLat, Polygon};
 use street_smarts_core::nir::{ActivityKind, ActivityNode, Neighborhood, OpenSpace, OpenSpaceKind, Parcel, Street};
 use street_smarts_core::opinion::SourceCitation;
 use street_smarts_core::world::World;
@@ -204,6 +207,10 @@ pub struct P61Params {
     /// courtyard into dozens of postage-stamp squares; excess candidate
     /// area is reported as uncovered, not fabricated or silently dropped.
     pub max_squares: f64,
+    /// 0 (the old behavior): squares inside blocks. More than 0: squares along the
+    /// walking streets P52 made between blocks, at least this far apart on foot. See
+    /// `p61_chain`.
+    pub chain_spacing_m: f64,
 }
 
 impl Parameters for P61Params {
@@ -227,15 +234,20 @@ impl Parameters for P61Params {
             ParamSpec::float(
                 "max_squares",
                 "Cap on squares per oversized plaza -- Alexander's 'a few,' not exhaustive tiling.",
-                1.0, 20.0, 4.0,
+                1.0, 60.0, 4.0,
             ),
+            ParamSpec::float(
+                "chain_spacing_m",
+                "Shortest walk between one square and the next along the walking streets. 0 = squares inside blocks instead.",
+                0.0, 300.0, 0.0,
+            ).with_unit("m"),
         ]
     }
     fn defaults() -> Self {
-        Self { max_dimension_m: 18.3, min_meaningful_area_m2: 20.0, connector_width_m: 3.0, max_squares: 4.0 }
+        Self { max_dimension_m: 18.3, min_meaningful_area_m2: 20.0, connector_width_m: 3.0, max_squares: 4.0, chain_spacing_m: 0.0 }
     }
     fn as_vector(&self) -> Vec<f64> {
-        vec![self.max_dimension_m, self.min_meaningful_area_m2, self.connector_width_m, self.max_squares]
+        vec![self.max_dimension_m, self.min_meaningful_area_m2, self.connector_width_m, self.max_squares, self.chain_spacing_m]
     }
     fn from_vector(v: &[f64]) -> Self {
         let schema = Self::schema();
@@ -244,6 +256,7 @@ impl Parameters for P61Params {
         if let (Some(s), Some(x)) = (schema.get(1), v.get(1)) { p.min_meaningful_area_m2 = s.clamp(*x); }
         if let (Some(s), Some(x)) = (schema.get(2), v.get(2)) { p.connector_width_m = s.clamp(*x); }
         if let (Some(s), Some(x)) = (schema.get(3), v.get(3)) { p.max_squares = s.clamp(*x); }
+        if let (Some(s), Some(x)) = (schema.get(4), v.get(4)) { p.chain_spacing_m = s.clamp(*x); }
         p
     }
 }
@@ -327,6 +340,93 @@ fn partition_plaza(local: &[Pt2], max_dimension_m: f64) -> Vec<Vec<Pt2>> {
     pieces
 }
 
+impl P61SmallPublicSquares {
+    /// The `chain_spacing_m` mode: see `p61_chain`.
+    fn chain_of_squares(&self, nbhd: &Neighborhood, params: &P61Params, seed: u64) -> Result<Subdivision, String> {
+        let first = nbhd
+            .parcels
+            .iter()
+            .find(|p| p.spec.as_deref().is_some_and(|s| s.starts_with("BLOCK_")))
+            .ok_or("p61_small_public_squares: no blocks to set back; run P37 first")?;
+        let width = nbhd
+            .streets
+            .iter()
+            .filter(|s| s.id.starts_with("lane_"))
+            .filter_map(|s| s.row_width_m)
+            // The widest is the ground from wall to wall: a lane that wheels use records
+            // only its roadway.
+            .max_by(f64::total_cmp)
+            .ok_or("p61_small_public_squares: no streets between blocks; run path_network with between_blocks_m first")?;
+        let origin = parcel_origin(first);
+        let (parcels, mut rings) = blocks_of(nbhd, &origin);
+        let net = between(&rings, &walks_across(nbhd, &origin, width / 2.0), width);
+        let squares = chain(&mut rings, &net, width, params.max_dimension_m, params.chain_spacing_m, params.max_squares.round() as usize);
+        if squares.is_empty() {
+            return Err("p61_small_public_squares: no walking street has a wall the right length to set back".into());
+        }
+
+        let mut prng = Prng::new(seed);
+        let mut set_back: Vec<usize> = squares.iter().map(|s| s.block).collect();
+        set_back.sort_unstable();
+        set_back.dedup();
+        let links: Vec<f64> = squares.iter().filter_map(|s| s.from.map(|f| f.1)).collect();
+        let mean = links.iter().sum::<f64>() / links.len().max(1) as f64;
+        let total: f64 = squares.iter().map(|s| area(&s.ring)).sum();
+        Ok(Subdivision {
+            new_parcels: set_back
+                .iter()
+                .map(|&k| {
+                    let polygon = Polygon::from_ring(local_to_ring(&rings[k], &origin));
+                    Parcel { area_acres: polygon.area_m2() / 4046.86, polygon, ..parcels[k].clone() }
+                })
+                .collect(),
+            new_open_space: squares
+                .iter()
+                .enumerate()
+                .map(|(i, s)| OpenSpace {
+                    id: format!("chain_square_{}", i + 1),
+                    polygon: Polygon::from_ring(local_to_ring(&s.ring, &origin)),
+                    kind: OpenSpaceKind::Plaza,
+                })
+                .collect(),
+            new_buildings: vec![],
+            new_streets: vec![],
+            new_activity_nodes: squares
+                .iter()
+                .enumerate()
+                .map(|(i, s)| activity_node_for_square(format!("chain_square_{}_activity", i + 1), &s.ring, &origin, &mut prng))
+                .collect(),
+            new_boundaries: vec![],
+            replaced_parcel_ids: set_back.iter().map(|&k| parcels[k].id.clone()).collect(),
+            replaced_open_space_ids: vec![],
+            replaced_building_ids: vec![],
+            entity_provenance: squares.iter().enumerate().map(|(i, s)| (format!("chain_square_{}", i + 1), vec![parcels[s.block].id.clone()])).collect(),
+            trace: SubdivisionTrace {
+                operator_name: "p61_small_public_squares".into(),
+                operator_source: self.source(),
+                headline: format!("{} squares on the walking streets, {total:.0} m² in all, about {mean:.0} m on foot from one to the next.", squares.len()),
+                steps: vec![
+                    format!(
+                        "{} where three walking streets meet, by cutting a block's corner; {} along a street, by setting a block back until it's {:.1} m from wall to wall",
+                        squares.iter().filter(|s| s.corner).count(), squares.iter().filter(|s| !s.corner).count(), params.max_dimension_m
+                    ),
+                    "each square was placed within a short walk of one before it, starting nearest the middle of the site".into(),
+                ],
+                caveats: vec![
+                    "How far apart is El Born's spacing (OpenStreetMap, © its contributors); how wide is Alexander's 60 feet. Which walls give way is our rule.".into(),
+                    "What happens in each square isn't decided here; its marker says only that something could.".into(),
+                ],
+                seed,
+                params: params.as_map(),
+            },
+            new_fields: vec![],
+            new_trees: vec![],
+            new_ground_cover: vec![],
+            new_transit: vec![],
+        })
+    }
+}
+
 impl PatternOperator for P61SmallPublicSquares {
     type Params = P61Params;
 
@@ -356,6 +456,9 @@ impl PatternOperator for P61SmallPublicSquares {
         params: &Self::Params,
         seed: u64,
     ) -> Result<Subdivision, String> {
+        if parcel_id == "*" && params.chain_spacing_m > 0.0 {
+            return self.chain_of_squares(nbhd, params, seed);
+        }
         let target_parcel: Option<&Parcel> = if parcel_id == "*" {
             None
         } else {

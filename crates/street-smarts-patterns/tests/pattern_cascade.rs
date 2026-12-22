@@ -16,9 +16,7 @@
 
 use street_smarts_core::nir::Neighborhood;
 use street_smarts_patterns::cascade_contracts::{CascadeCheck, CASCADE_CONTRACTS};
-use street_smarts_patterns::p37_house_cluster::P37Params;
-use street_smarts_patterns::pipeline::run_corrected_pipeline_with_p37;
-use street_smarts_patterns::Parameters;
+use street_smarts_patterns::pipeline::{run_corrected_pipeline_with_p37, site_p37_params};
 
 #[test]
 fn every_cascade_contract_holds_on_the_real_fixture() {
@@ -28,7 +26,7 @@ fn every_cascade_contract_holds_on_the_real_fixture() {
         &baseline,
         "MILITARY_CIRCLE_ASSEMBLED",
         42,
-        &P37Params::defaults(),
+        &site_p37_params(),
     );
 
     let evaluated = street_smarts_opinions::evaluate_all(&final_nbhd);

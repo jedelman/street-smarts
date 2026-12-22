@@ -61,7 +61,7 @@ impl Opinion for P89CornerGrocery {
     fn evaluate(&self, n: &Neighborhood) -> OpinionOutput {
         let timer = Timer::start();
 
-        let commercial: Vec<_> = { let uses = crate::uses::Uses::of(n); n.parcels.iter().filter(|p| uses.is_commercial(p)).collect() };
+        let commercial = crate::uses::shops(n);
         if commercial.is_empty() {
             return OpinionOutput::NoView {
                 reason: "No commercial-use parcels in this neighborhood yet.".into(),
@@ -81,14 +81,12 @@ impl Opinion for P89CornerGrocery {
         let mut details: BTreeMap<String, String> = BTreeMap::new();
 
         for p in &commercial {
-            let c = p.polygon.centroid();
+            let c = p.at;
             let n_nearby_streets = n.streets.iter().filter(|s| point_to_polyline_m(&c, &s.centerline) <= CORNER_THRESHOLD_M).count();
             let corner = n_nearby_streets >= 2;
             at_corner.push(corner);
 
-            let has_upper_floor = n.buildings.iter()
-                .filter(|b| b.parcel_id.as_deref() == Some(p.id.as_str()))
-                .any(|b| b.floors.unwrap_or(1) >= 2);
+            let has_upper_floor = p.floors_above;
             combined_with_housing.push(has_upper_floor);
 
             details.insert(format!("{}.n_nearby_streets", p.id), n_nearby_streets.to_string());
@@ -105,13 +103,13 @@ impl Opinion for P89CornerGrocery {
         let mut sub_scores: BTreeMap<String, f64> = BTreeMap::new();
         sub_scores.insert("at_a_real_corner_fraction".into(), corner_fraction);
         sub_scores.insert("combined_with_housing_fraction".into(), housing_fraction);
-        details.insert("n_commercial_parcels".into(), commercial.len().to_string());
+        details.insert("n_shops".into(), commercial.len().to_string());
         details.insert("corner_threshold_m".into(), format!("{CORNER_THRESHOLD_M:.0}"));
 
         OpinionOutput::Value {
             value,
             method_summary: format!(
-                "{} commercial parcel(s); {:.0}% sit at a real corner (>=2 streets within {:.0}m), \
+                "{} shop(s); {:.0}% sit at a real corner (>=2 streets within {:.0}m), \
                  {:.0}% have a real second floor to live over the shop.",
                 commercial.len(), corner_fraction * 100.0, CORNER_THRESHOLD_M, housing_fraction * 100.0
             ),

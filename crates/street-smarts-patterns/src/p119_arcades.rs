@@ -40,6 +40,23 @@
 //! `Building.floors` (only P221 sets it, from real height) for P166's
 //! own "at every story" claim.
 //!
+//! # Porches where they fit (`where_they_fit` = 1)
+//!
+//! Jason, 2026-12-22: "Let's go with porches where they fit." The rule, ours except
+//! where it's quoted:
+//! - **Deep enough to use.** Pattern 167, Six-Foot Balcony (patternlanguage.cc,
+//!   read 2026-12-22): "Balconies and porches which are less than six feet deep are
+//!   hardly ever used... always make it at least six feet deep."
+//! - **Room in front.** Two facing porches leave 20 feet between them, the width the
+//!   International Fire Code (503.2.1) asks of a fire lane.
+//! - **Something to sit out for.** The front faces the southern half of the sky, or
+//!   it looks onto a park or a square.
+//! - **The ground floor stays clear on a walking street**, for the shops; an arcade
+//!   goes on the ground floor only where the front looks onto a park or a square.
+//!
+//! For comparison, 56 of the 123 homes of three storeys or more read from photos in
+//! Ghent have a porch.
+//!
 //! Ground floor only when a building has no qualifying street/open-space
 //! target within `life_facing_threshold_m` (skipped, not fabricated).
 //! Depth/height figures (`arcade_depth_m` 1.8m, walkable; `gallery_depth_m`
@@ -53,7 +70,7 @@ use crate::planar::{centroid, lnglat_to_local, ring_to_local, Pt2};
 use crate::subdivision::{PatternOperator, Subdivision, SubdivisionTrace};
 use serde::{Deserialize, Serialize};
 use street_smarts_core::geometry::LngLat;
-use street_smarts_core::nir::{Building, Canopy, CanopyKind, Neighborhood};
+use street_smarts_core::nir::{Building, Canopy, CanopyKind, Neighborhood, OpenSpaceKind};
 use street_smarts_core::opinion::SourceCitation;
 
 pub struct P119Arcades;
@@ -72,7 +89,17 @@ pub struct P119Params {
     /// (a walkway you pass through vs. a balcony you step onto).
     pub gallery_depth_m: f64,
     pub clearance_height_m: f64,
+    /// 0 puts a canopy on every floor of every front; 1 only where a porch fits
+    /// (see the module doc).
+    pub where_they_fit: f64,
 }
+
+/// Pattern 167's six feet.
+pub const SIX_FEET_M: f64 = 1.83;
+/// The clear width left between two facing porches: 20 feet.
+const CLEAR_BETWEEN_M: f64 = 6.1;
+/// A front looks onto a park or a square if one starts within a street's width of it.
+const LOOKS_ONTO_M: f64 = 12.0;
 
 impl Parameters for P119Params {
     fn schema() -> Vec<ParamSpec> {
@@ -82,13 +109,14 @@ impl Parameters for P119Params {
             ParamSpec::float("arcade_depth_m", "How far a ground-floor P119 arcade projects from the wall.", 1.0, 3.0, 1.8).with_unit("m"),
             ParamSpec::float("gallery_depth_m", "How far an upper-story P166 gallery/balcony projects from the wall.", 0.6, 2.0, 1.2).with_unit("m"),
             ParamSpec::float("clearance_height_m", "Real clearance height under any canopy.", 2.0, 3.0, 2.4).with_unit("m"),
+            ParamSpec::float("where_they_fit", "0 = a canopy on every floor of every front; 1 = only where a six-foot porch has room and sun or a view.", 0.0, 1.0, 0.0),
         ]
     }
     fn defaults() -> Self {
-        Self { life_facing_threshold_m: 30.0, min_wall_len_m: 4.0, arcade_depth_m: 1.8, gallery_depth_m: 1.2, clearance_height_m: 2.4 }
+        Self { life_facing_threshold_m: 30.0, min_wall_len_m: 4.0, arcade_depth_m: 1.8, gallery_depth_m: 1.2, clearance_height_m: 2.4, where_they_fit: 0.0 }
     }
     fn as_vector(&self) -> Vec<f64> {
-        vec![self.life_facing_threshold_m, self.min_wall_len_m, self.arcade_depth_m, self.gallery_depth_m, self.clearance_height_m]
+        vec![self.life_facing_threshold_m, self.min_wall_len_m, self.arcade_depth_m, self.gallery_depth_m, self.clearance_height_m, self.where_they_fit]
     }
     fn from_vector(v: &[f64]) -> Self {
         let schema = Self::schema();
@@ -98,6 +126,7 @@ impl Parameters for P119Params {
         if let (Some(s), Some(x)) = (schema.get(2), v.get(2)) { p.arcade_depth_m = s.clamp(*x); }
         if let (Some(s), Some(x)) = (schema.get(3), v.get(3)) { p.gallery_depth_m = s.clamp(*x); }
         if let (Some(s), Some(x)) = (schema.get(4), v.get(4)) { p.clearance_height_m = s.clamp(*x); }
+        if let (Some(s), Some(x)) = (schema.get(5), v.get(5)) { p.where_they_fit = s.clamp(*x); }
         p
     }
 }
@@ -143,6 +172,55 @@ fn best_facing_edge(ring: &[Pt2], target: Pt2, min_len: f64) -> Option<(usize, f
         }
     }
     best.map(|(i, _, dist)| (i, dist))
+}
+
+/// Which floors of a front a porch fits on.
+struct Fit {
+    ground: bool,
+    upper: bool,
+}
+
+/// What a front has before it: other buildings' walls and the open ground, in local
+/// metres round the building.
+struct Outlook {
+    walls: Vec<(Pt2, Pt2)>,
+    open: Vec<Vec<Pt2>>,
+}
+
+impl Outlook {
+    fn new(nbhd: &Neighborhood, b: &Building, origin: &LngLat) -> Self {
+        const FAR_M: f64 = 90.0;
+        let near = |ring: &[Pt2]| ring.iter().any(|p| p.len() < FAR_M);
+        let edges = |r: Vec<Pt2>| (0..r.len()).map(|i| (r[i], r[(i + 1) % r.len()])).collect::<Vec<_>>();
+        Self {
+            walls: nbhd.buildings.iter().filter(|o| o.id != b.id).map(|o| ring_to_local(&o.polygon.outer, origin)).filter(|r| near(r)).flat_map(edges).collect(),
+            open: nbhd
+                .open_space
+                .iter()
+                .filter(|o| o.kind == OpenSpaceKind::Park || (o.kind == OpenSpaceKind::Plaza && !o.id.ends_with("_P107_courtyard")))
+                .map(|o| ring_to_local(&o.polygon.outer, origin))
+                .collect(),
+        }
+    }
+
+    fn fit(&self, a: Pt2, b: Pt2, outward: Pt2, porch_m: f64) -> Fit {
+        let at = |t: f64, d: f64| Pt2::new(a.x + (b.x - a.x) * t + outward.x * d, a.y + (b.y - a.y) * t + outward.y * d);
+        // Straight out from the middle and both ends of the porch.
+        let room = [0.15, 0.5, 0.85].iter().all(|&t| {
+            let (p, q) = (at(t, 0.05), at(t, 2.0 * porch_m + CLEAR_BETWEEN_M));
+            !self.walls.iter().any(|w| crosses(p, q, w.0, w.1))
+        });
+        let looks_onto = (1..=LOOKS_ONTO_M as usize).any(|d| {
+            let p = at(0.5, d as f64);
+            self.open.iter().any(|r| crate::planar::point_in_polygon(p, r))
+        });
+        Fit { ground: room && looks_onto, upper: room && (looks_onto || outward.y < 0.0) }
+    }
+}
+
+fn crosses(p: Pt2, q: Pt2, a: Pt2, b: Pt2) -> bool {
+    let side = |o: Pt2, u: Pt2, v: Pt2| (u.x - o.x) * (v.y - o.y) - (u.y - o.y) * (v.x - o.x);
+    side(p, q, a) * side(p, q, b) < 0.0 && side(a, b, p) * side(a, b, q) < 0.0
 }
 
 impl PatternOperator for P119Arcades {
@@ -205,9 +283,29 @@ impl PatternOperator for P119Arcades {
                 continue;
             }
 
-            let mut nb = b.clone();
+            let fit = if params.where_they_fit >= 0.5 {
+                let (p, q) = (ring_local[edge_idx], ring_local[(edge_idx + 1) % ring_local.len()]);
+                let l = p.dist(q).max(1e-9);
+                let mut out = Pt2::new((q.y - p.y) / l, -(q.x - p.x) / l);
+                // Outward is to the right of travel on a counter-clockwise ring.
+                let twice_area: f64 = (0..ring_local.len()).map(|i| { let (a, b) = (ring_local[i], ring_local[(i + 1) % ring_local.len()]); a.x * b.y - b.x * a.y }).sum();
+                if twice_area < 0.0 {
+                    out = Pt2::new(-out.x, -out.y);
+                }
+                Outlook::new(nbhd, b, &origin).fit(p, q, out, params.arcade_depth_m.max(params.gallery_depth_m))
+            } else {
+                Fit { ground: true, upper: true }
+            };
             let floors = b.floors.unwrap_or(1).max(1);
+            if !(fit.ground || (fit.upper && floors > 1)) {
+                continue;
+            }
+
+            let mut nb = b.clone();
             for floor in 0..floors {
+                if !(if floor == 0 { fit.ground } else { fit.upper }) {
+                    continue;
+                }
                 let (kind, depth_m) = if floor == 0 {
                     (CanopyKind::Arcade, params.arcade_depth_m)
                 } else {
@@ -239,8 +337,13 @@ impl PatternOperator for P119Arcades {
             operator_source: self.source(),
             headline: format!("Placed {n_canopies} real canopy(s) (arcades + galleries) on {n_arcaded} building(s)."),
             steps: vec![format!(
-                "{n_arcaded} of {} real building(s) had a real street/open-space target within {:.0}m of a qualifying wall edge; each got a ground-floor P119 arcade plus a P166 gallery at every real upper story.",
-                nbhd.buildings.len(), params.life_facing_threshold_m
+                "{n_arcaded} of {} real building(s) had a real street/open-space target within {:.0}m of a qualifying wall edge{}",
+                nbhd.buildings.len(), params.life_facing_threshold_m,
+                if params.where_they_fit >= 0.5 {
+                    ", room in front for a six-foot porch, and sun or a park or square to look at. The ground floor gets one only on a park or a square."
+                } else {
+                    "; each got a ground-floor P119 arcade plus a P166 gallery at every real upper story."
+                }
             )],
             caveats: vec![
                 "Only checks the single BEST-facing wall edge per building, not real inter-building \
@@ -378,11 +481,46 @@ mod tests {
     }
 
     #[test]
+    fn porches_go_only_where_they_fit() {
+        let fit = P119Params { where_they_fit: 1.0, arcade_depth_m: SIX_FEET_M, gallery_depth_m: SIX_FEET_M, ..P119Params::defaults() };
+        let mm = m();
+        let at = |id: &str, y: f64| {
+            let mut b = square_building(id, 20.0, 3);
+            for p in b.polygon.outer.iter_mut() {
+                p.lat += y * mm;
+            }
+            b
+        };
+        let floors = |n: &Neighborhood, id: &str| -> Vec<u32> {
+            P119Arcades.apply(n, "*", &fit, 0).map(|s| s.new_buildings.iter().filter(|b| b.id == id).flat_map(|b| b.canopies.iter().map(|c| c.floor)).collect()).unwrap_or_default()
+        };
+        // A 10 m walking street: the house facing south across it gets balconies over
+        // the shops, the one facing north gets nothing.
+        let lane = nbhd(vec![at("north side", 0.0), at("south side", -30.0)], vec![south_street(-15.0)]);
+        assert_eq!(floors(&lane, "north side"), vec![1, 2]);
+        assert_eq!(floors(&lane, "south side"), Vec::<u32>::new());
+        // An 8 m one: no room for two porches and a fire engine.
+        let narrow = nbhd(vec![at("north side", 0.0), at("south side", -28.0)], vec![south_street(-14.0)]);
+        assert_eq!(floors(&narrow, "north side"), Vec::<u32>::new());
+        // Facing north onto a square: every floor, the ground's too.
+        let mut square = nbhd(vec![at("house", 0.0)], vec![south_street(15.0)]);
+        square.open_space.push(street_smarts_core::nir::OpenSpace {
+            id: "chain_square_0".into(),
+            polygon: Polygon::from_ring(vec![
+                LngLat::new(-10.0 * mm, 11.0 * mm), LngLat::new(10.0 * mm, 11.0 * mm), LngLat::new(10.0 * mm, 29.0 * mm), LngLat::new(-10.0 * mm, 29.0 * mm), LngLat::new(-10.0 * mm, 11.0 * mm),
+            ]),
+            kind: OpenSpaceKind::Plaza,
+        });
+        assert_eq!(floors(&square, "house"), vec![0, 1, 2]);
+    }
+
+    #[test]
     fn params_roundtrip() {
-        let p = P119Params { life_facing_threshold_m: 25.0, min_wall_len_m: 5.0, arcade_depth_m: 2.0, gallery_depth_m: 1.5, clearance_height_m: 2.5 };
+        let p = P119Params { life_facing_threshold_m: 25.0, min_wall_len_m: 5.0, arcade_depth_m: 2.0, gallery_depth_m: 1.5, clearance_height_m: 2.5, where_they_fit: 1.0 };
         let v = p.as_vector();
         let back = P119Params::from_vector(&v);
         assert_eq!(back.arcade_depth_m, 2.0);
         assert_eq!(back.gallery_depth_m, 1.5);
+        assert_eq!(back.where_they_fit, 1.0);
     }
 }

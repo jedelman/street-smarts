@@ -13,8 +13,7 @@
 use std::path::Path;
 use street_smarts_core::nir::Neighborhood;
 use street_smarts_patterns::p37_house_cluster::P37Params;
-use street_smarts_patterns::pipeline::run_corrected_pipeline_with_p37;
-use street_smarts_patterns::Parameters;
+use street_smarts_patterns::pipeline::{run_corrected_pipeline_with_p37, site_p37_params};
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
@@ -37,8 +36,8 @@ fn main() {
     }
 
     for (label, params) in [
-        ("stratified", P37Params::defaults()),
-        ("fieldguided", P37Params { seeding_mode: 1.0, ..P37Params::defaults() }),
+        ("stratified", site_p37_params()),
+        ("fieldguided", P37Params { seeding_mode: 1.0, ..site_p37_params() }),
     ] {
         let result = run_corrected_pipeline_with_p37(&baseline, parcel_id, seed, &params);
         let out_path = format!("{out_prefix}_{label}.json");
