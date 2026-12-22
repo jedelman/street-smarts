@@ -97,7 +97,6 @@ mod tests {
     }
 
     fn test_neighborhood(buildings: Vec<Building>) -> Neighborhood {
-        use std::collections::HashMap;
         use street_smarts_core::nir::NeighborhoodMeta;
         Neighborhood {
             id: "test".into(),
@@ -116,7 +115,7 @@ mod tests {
                 source: "test".into(),
                 fetched_at: "2026-01-01".into(),
                 license: "test".into(),
-                layer_provenance: HashMap::new(),
+                layer_provenance: Default::default(),
                 label: "test fixture".into(),
             },
         }
