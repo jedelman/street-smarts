@@ -272,16 +272,18 @@ impl PatternOperator for P96NumberOfStories {
             // overwrote every over-cap pad's own target_stories down to
             // the ordinary cap, so trusting the pad's current value here
             // would always read "already at the cap" and never find a
-            // real exception. One resample of P29's field, at the
-            // group's own largest pad's centroid (a single representative
-            // point for the whole group, not per pad -- see above),
-            // recovers what the field actually asked for. Falls back to
+            // real exception. Resampling P29's field at each pad and taking
+            // the group's highest recovers what the field actually asked for,
+            // and only a pad the field itself puts over the cap can be the
+            // exception (below). It used to sample the group's largest pad
+            // alone: that pad could sit outside the ring and hide every
+            // exception inside it. Falls back to
             // whatever's still on the pad if no field is attached, same
             // as a pipeline that never ran P29/P21.
             let tier_target = if tier == "unspecified" {
                 params.default_target_stories
             } else if let Some(field) = density_field {
-                sample_density_field(field, pad_centroid(pads[idxs[0]])).1
+                idxs.iter().map(|&i| sample_density_field(field, pad_centroid(pads[i])).1).fold(f64::MIN, f64::max)
             } else {
                 pads[idxs[0]].target_stories.unwrap_or(params.default_target_stories)
             };
@@ -304,7 +306,8 @@ impl PatternOperator for P96NumberOfStories {
                     continue;
                 }
                 let c = pad_centroid(pads[i]);
-                let too_close = chosen_tall.iter().any(|&other| dist_m(c, other) < params.min_tall_spacing_m);
+                let asked_for = density_field.is_none_or(|f| tier == "unspecified" || sample_density_field(f, c).1 > params.max_ordinary_stories);
+                let too_close = !asked_for || chosen_tall.iter().any(|&other| dist_m(c, other) < params.min_tall_spacing_m);
                 if too_close {
                     assigned_stories[i] = params.max_ordinary_stories;
                     n_ordinary += 1;

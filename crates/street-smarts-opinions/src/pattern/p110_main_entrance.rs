@@ -77,7 +77,9 @@ impl Opinion for P110MainEntrance {
 
         for b in &n.buildings {
             let doors: Vec<_> = b.openings.iter()
-                .filter(|o| o.kind == OpeningKind::Door && !o.on_hole && o.floor == 0)
+                // A door onto a court is a back door, whether the court is this
+                // building's own hole or one its row shares.
+                .filter(|o| o.kind == OpeningKind::Door && !o.on_hole && !b.is_court_wall(o.ring_index) && o.floor == 0)
                 .collect();
             if doors.is_empty() {
                 singularity_scores.push(0.0);
@@ -208,7 +210,7 @@ mod tests {
             interior_cells: vec![],
             wall_thickness_m: None,
             roof: None,
-        canopies: vec![], roof_segments: vec![], wall_niches: vec![], floor_uses: vec![], }
+        canopies: vec![], roof_segments: vec![], wall_niches: vec![], floor_uses: vec![], row: None, finish: None, }
     }
 
     fn door() -> Opening {

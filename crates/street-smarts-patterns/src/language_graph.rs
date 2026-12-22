@@ -113,10 +113,26 @@ pub const LANGUAGE: &[PatternNode] = &[
         why: "shapes every pad for daylight depth using P96's story count for real height; needs P108's merged footprints and P96's story assignment",
     },
     PatternNode {
+        id: "g01_a_front_of_its_own", alexander_number: None,
+        requires: &["p107_wings_of_light", "p29_density_rings"],
+        completes: &["p95_building_complex", "p108_connected_buildings"],
+        why: "Local pattern G1, from Ghent (Norfolk), not Alexander: cuts each block P107 shaped into houses that share side walls, each with its own front, height and court side, so P108's connected buildings stay separate houses. Samples P29's field at each house. Before every stage that works per building (roofs, porches, rooms, doors), so each of those happens once per house.",
+    },
+    PatternNode {
+        id: "g02_brick_no_two_alike", alexander_number: None,
+        requires: &["g01_a_front_of_its_own"], completes: &["g01_a_front_of_its_own"],
+        why: "Local pattern G2, from Ghent: gives each of G1's houses a wall of its own, mostly brick, never its neighbor's, so a row reads as houses.",
+    },
+    PatternNode {
         id: "p117_sheltering_roof", alexander_number: Some(117),
         requires: &["p107_wings_of_light"],
         completes: &[],
         why: "assigns every real P107/P96 building with a real height_m a real shed roof sloped to true north; also closes P162 North Face's own specifically-north claim by the same geometry (P162 has no separate generator of its own to list here) -- needs real height_m, which P107 already guarantees (via P96's story count or its own assumed_height_m fallback). No real dependency on P124/P127/P197 either direction (PATTERN_ORDERING_AUDIT.md §4.3/§4.4: a free reorder) -- placed here to match Alexander's own ascending numbering (117 < 124) at zero cost",
+    },
+    PatternNode {
+        id: "g03_flat_roof_behind_a_cornice", alexander_number: None,
+        requires: &["g01_a_front_of_its_own", "p117_sheltering_roof"], completes: &["g01_a_front_of_its_own"],
+        why: "Local pattern G3, from Ghent: houses of three stories or more get a flat roof behind a cornice. It overrides P117's slope on them, so it runs right after P117, and before P118, which turns a few of the flat roofs into gardens.",
     },
     PatternNode {
         id: "p118_roof_garden", alexander_number: Some(118),
@@ -264,6 +280,15 @@ pub const LANGUAGE: &[PatternNode] = &[
     },
 ];
 
+/// "P107" for one of Alexander's patterns, "G1" for one of this place's own.
+fn short_name(node: &PatternNode) -> String {
+    if let Some(n) = node.alexander_number {
+        return format!("P{n}");
+    }
+    let local = node.id.strip_prefix('g').and_then(|r| r.split('_').next()).and_then(|n| n.parse::<u32>().ok());
+    local.map(|n| format!("G{n}")).unwrap_or_else(|| node.id.to_string())
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OrderViolation {
     pub node: &'static str,
@@ -330,7 +355,7 @@ pub fn render_language_doc() -> String {
 pub fn render_arrow_chain() -> String {
     LANGUAGE
         .iter()
-        .map(|node| node.alexander_number.map(|n| format!("P{n}")).unwrap_or_else(|| node.id.to_string()))
+        .map(short_name)
         .collect::<Vec<_>>()
         .join(" \u{2192} ")
 }
@@ -422,6 +447,10 @@ mod tests {
             "p124_activity_pockets",
             "p164_street_windows",
             "p100_pedestrian_street",
+            // Nothing left to cascade: every house on this fixture has three
+            // stories or more, so g03_flat_roof_behind_a_cornice gives it a flat
+            // roof, and p116 only splits roofs that rise.
+            "p116_cascade_of_roofs",
         ]
         .into_iter()
         .collect();
@@ -468,7 +497,7 @@ mod tests {
         let parts: Vec<&str> = chain.split(" \u{2192} ").collect();
         assert_eq!(parts.len(), LANGUAGE.len(), "arrow chain should have exactly one entry per LANGUAGE node, got: {chain}");
         for (part, node) in parts.iter().zip(LANGUAGE) {
-            let expected = node.alexander_number.map(|n| format!("P{n}")).unwrap_or_else(|| node.id.to_string());
+            let expected = short_name(node);
             assert_eq!(*part, expected, "arrow chain entry doesn't match LANGUAGE's own real order");
         }
     }

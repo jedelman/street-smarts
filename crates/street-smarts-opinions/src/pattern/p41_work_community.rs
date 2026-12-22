@@ -34,8 +34,9 @@
 //! square nearby. `NoView` if no merged-cluster courtyard building
 //! exists at all.
 
+use crate::courts::shared_courts;
 use std::collections::BTreeMap;
-use street_smarts_core::geometry::haversine_m;
+use street_smarts_core::geometry::{haversine_m, LngLat};
 use street_smarts_core::nir::{Neighborhood, OpenSpaceKind};
 use street_smarts_core::opinion::{Opinion, OpinionFamily, OpinionOutput, SourceCitation};
 use street_smarts_core::timer::Timer;
@@ -69,13 +70,23 @@ impl Opinion for P41WorkCommunity {
             .filter(|b| b.parcel_id.as_deref().map(|id| id.starts_with("p108_merged_")).unwrap_or(false))
             .filter(|b| !b.polygon.holes.is_empty())
             .collect();
-        if clustered_courtyards.is_empty() {
+        // The same clusters after g01 has cut them into houses round a shared court.
+        let mut courts: Vec<LngLat> = clustered_courtyards.iter().map(|b| b.polygon.centroid()).collect();
+        courts.extend(
+            shared_courts(n).iter()
+                .filter(|c| c.houses[0].parcel_id.as_deref().is_some_and(|id| id.starts_with("p108_merged_")))
+                .map(|c| c.center()),
+        );
+        if courts.is_empty() {
             return OpinionOutput::NoView {
                 reason: "No real P108-merged courtyard buildings in this neighborhood yet.".into(),
                 runtime_ms: timer.elapsed_ms(),
             };
         }
-        let squares: Vec<_> = n.open_space.iter().filter(|o| o.kind == OpenSpaceKind::Plaza).collect();
+        let squares: Vec<_> = n.open_space.iter()
+            // A block's own court is a Plaza too, and it isn't the common square.
+            .filter(|o| o.kind == OpenSpaceKind::Plaza && !shared_courts(n).iter().any(|c| c.ground.is_some_and(|g| g.id == o.id)))
+            .collect();
         if squares.is_empty() {
             return OpinionOutput::NoView {
                 reason: "No real public squares (OpenSpaceKind::Plaza) to check work-community centering against yet.".into(),
@@ -83,16 +94,16 @@ impl Opinion for P41WorkCommunity {
             };
         }
 
-        let n_near_square = clustered_courtyards.iter()
-            .filter(|b| squares.iter().any(|sq| haversine_m(&b.polygon.centroid(), &sq.polygon.centroid()) <= ADJACENCY_THRESHOLD_M))
+        let n_near_square = courts.iter()
+            .filter(|c| squares.iter().any(|sq| haversine_m(c, &sq.polygon.centroid()) <= ADJACENCY_THRESHOLD_M))
             .count();
-        let value = n_near_square as f64 / clustered_courtyards.len() as f64;
+        let value = n_near_square as f64 / courts.len() as f64;
 
         let mut sub_scores: BTreeMap<String, f64> = BTreeMap::new();
         sub_scores.insert("near_common_square_fraction".into(), value);
 
         let mut details: BTreeMap<String, String> = BTreeMap::new();
-        details.insert("n_merged_courtyard_buildings".into(), clustered_courtyards.len().to_string());
+        details.insert("n_merged_courtyard_buildings".into(), courts.len().to_string());
         details.insert("n_near_square".into(), n_near_square.to_string());
         details.insert("adjacency_threshold_m".into(), format!("{ADJACENCY_THRESHOLD_M:.0}"));
 
@@ -101,7 +112,7 @@ impl Opinion for P41WorkCommunity {
             method_summary: format!(
                 "{} real party-wall-clustered courtyard building(s); {}/{} ({:.0}%) sit within \
                  {:.0}m of a real public square.",
-                clustered_courtyards.len(), n_near_square, clustered_courtyards.len(), value * 100.0, ADJACENCY_THRESHOLD_M
+                courts.len(), n_near_square, courts.len(), value * 100.0, ADJACENCY_THRESHOLD_M
             ),
             sub_scores,
             details,
@@ -164,7 +175,7 @@ mod tests {
             floors: None, openings: vec![], interior_cells: vec![],
             wall_thickness_m: None,
             roof: None,
-        canopies: vec![], roof_segments: vec![], wall_niches: vec![], floor_uses: vec![], }
+        canopies: vec![], roof_segments: vec![], wall_niches: vec![], floor_uses: vec![], row: None, finish: None, }
     }
 
     fn square(id: &str, cx: f64, cy: f64) -> OpenSpace {

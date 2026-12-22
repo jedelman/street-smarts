@@ -10,25 +10,16 @@
 //! > gardens... always make it possible to walk directly out onto the
 //! > roof garden from some lived-in part of the building.
 //!
-//! # A real check, now that the schema supports it -- no generator yet
+//! # What it checks
 //!
-//! `RoofForm.occupiable` now exists specifically for this pattern's own
-//! core claim ("usable as roof gardens"). `p117_sheltering_roof` still
-//! only ever assigns a sloped `RoofShape::Shed` (never `Flat`, never
-//! `occupiable: true`) -- so on every real fixture this pipeline ships
-//! today, no roof qualifies, and this opinion still returns `NoView`.
-//! What changed: the reason is now "no generator produces one yet", not
-//! "the schema can't represent this at all" -- and the check below is
-//! REAL, not a placeholder, verified against synthetic fixtures in this
-//! file's own tests. Checks both the whole-building `roof` field AND any
-//! real `roof_segments` (a flat, occupiable segment counts too, e.g. a
-//! P116 cascade's own lowest step).
+//! The share of roof systems with at least one flat roof, or flat part of a
+//! roof (`roof_segments`), that people can use (`RoofForm.occupiable`). A
+//! building standing alone is one roof system. Houses joined in a row round a
+//! block (`Building.row`) are one together: the text asks for "parts of almost
+//! every roof system," not a garden on every house.
 //!
-//! Still can't check "always make it possible to walk directly out onto
-//! the roof garden from some lived-in part of the building" -- a real
-//! access point (stair/hatch from an `InteriorCell` up to the roof) is a
-//! separate, still-unbuilt concept `occupiable` doesn't attempt to solve.
-//! Treated honestly as a caveat, not silently assumed satisfied.
+//! It can't check "always make it possible to walk directly out onto the roof
+//! garden": the schema has no door or stair onto a roof.
 
 use std::collections::BTreeMap;
 use street_smarts_core::nir::{Building, Neighborhood, RoofShape};
@@ -80,21 +71,17 @@ impl Opinion for P118RoofGarden {
             };
         }
 
-        let mut n_gardened = 0usize;
-        let mut ungardened: Vec<String> = Vec::new();
+        let mut systems: BTreeMap<&str, bool> = BTreeMap::new();
         let mut details: BTreeMap<String, String> = BTreeMap::new();
 
         for b in &roofed {
             let ok = has_occupiable_flat_roof(b);
             details.insert(format!("{}.has_occupiable_flat_roof", b.id), ok.to_string());
-            if ok {
-                n_gardened += 1;
-            } else {
-                ungardened.push(b.id.clone());
-            }
+            *systems.entry(b.row.as_ref().map_or(b.id.as_str(), |r| r.block.as_str())).or_default() |= ok;
         }
-
-        let value = n_gardened as f64 / roofed.len() as f64;
+        let n_gardened = systems.values().filter(|ok| **ok).count();
+        let ungardened: Vec<String> = systems.iter().filter(|(_, ok)| !**ok).map(|(id, _)| id.to_string()).collect();
+        let value = n_gardened as f64 / systems.len() as f64;
         let mut sub_scores: BTreeMap<String, f64> = BTreeMap::new();
         sub_scores.insert("occupiable_flat_roof_fraction".into(), value);
         details.insert("n_roofed_buildings".into(), roofed.len().to_string());
@@ -102,9 +89,9 @@ impl Opinion for P118RoofGarden {
         OpinionOutput::Value {
             value,
             method_summary: format!(
-                "{} real roofed building(s) checked; {} ({:.0}%) have at least one real, flat, \
-                 occupiable roof plane.",
-                roofed.len(), n_gardened, value * 100.0
+                "{} roof system(s) on {} building(s) checked; {} ({:.0}%) have at least one flat, \
+                 occupiable roof.",
+                systems.len(), roofed.len(), n_gardened, value * 100.0
             ),
             sub_scores,
             details,
@@ -113,9 +100,6 @@ impl Opinion for P118RoofGarden {
                  some lived-in part of the building' -- a real access point (stair/hatch from an \
                  InteriorCell up to the roof) is a separate, still-unbuilt schema concept. \
                  `occupiable: true` alone doesn't confirm real reachability.".into(),
-                "No real fixture this pipeline ships today produces an occupiable flat roof -- \
-                 p117_sheltering_roof only ever assigns a sloped Shed. This opinion returns NoView \
-                 in practice until a real generator exists.".into(),
             ],
             contributing_features: ungardened,
             runtime_ms: timer.elapsed_ms(),
@@ -146,7 +130,7 @@ mod tests {
             polygon: Polygon::from_ring(square_ring(10.0)),
             height_m: Some(9.0), typology: None, year_built: None, parcel_id: None, floors: None,
             openings: vec![], interior_cells: vec![], wall_thickness_m: None, roof,
-            roof_segments, canopies: vec![], wall_niches: vec![], floor_uses: vec![],
+            roof_segments, canopies: vec![], wall_niches: vec![], floor_uses: vec![], row: None, finish: None,
         }
     }
 

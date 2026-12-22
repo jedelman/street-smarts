@@ -270,7 +270,7 @@ mod tests {
         Building {
             id: id.into(), polygon: Polygon::from_ring(ring), height_m: Some(floors as f64 * 3.2), typology: None, year_built: None,
             parcel_id: None, floors: Some(floors), openings, interior_cells: vec![], wall_thickness_m: None, roof: None,
-            roof_segments: vec![], canopies: vec![], wall_niches: vec![], floor_uses: vec![],
+            roof_segments: vec![], canopies: vec![], wall_niches: vec![], floor_uses: vec![], row: None, finish: None,
         }
     }
 

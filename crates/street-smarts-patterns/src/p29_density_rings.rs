@@ -108,6 +108,11 @@ pub struct P29Params {
     /// `0.0` is dead-center (the old behavior), higher values push the
     /// density peak measurably off-center (P28 Eccentric Nucleus).
     pub eccentricity_frac: f64,
+    /// How far out the rings reach, as a fraction of the distance to the
+    /// site's farthest corner. `1.0` is that corner itself. On a site with one
+    /// long corner, everything built can then sit inside the inner rings and the
+    /// edge height never happens; Eastside's did (see `site_p29_params`).
+    pub reach_frac: f64,
 }
 
 impl Parameters for P29Params {
@@ -133,13 +138,18 @@ impl Parameters for P29Params {
                 "Fraction of the way the field center shifts from the plain vertex centroid toward the farthest vertex (P28 Eccentric Nucleus).",
                 0.0, 0.8, 0.35,
             ),
+            ParamSpec::float(
+                "reach_frac",
+                "How far out the rings reach, as a fraction of the distance to the site's farthest corner.",
+                0.3, 1.0, 1.0,
+            ),
         ]
     }
     fn defaults() -> Self {
-        Self { n_rings: 3.0, core_target_stories: 6.0, edge_target_stories: 2.0, eccentricity_frac: 0.35 }
+        Self { n_rings: 3.0, core_target_stories: 6.0, edge_target_stories: 2.0, eccentricity_frac: 0.35, reach_frac: 1.0 }
     }
     fn as_vector(&self) -> Vec<f64> {
-        vec![self.n_rings, self.core_target_stories, self.edge_target_stories, self.eccentricity_frac]
+        vec![self.n_rings, self.core_target_stories, self.edge_target_stories, self.eccentricity_frac, self.reach_frac]
     }
     fn from_vector(v: &[f64]) -> Self {
         let schema = Self::schema();
@@ -148,6 +158,7 @@ impl Parameters for P29Params {
         if let (Some(s), Some(x)) = (schema.get(1), v.get(1)) { p.core_target_stories = s.clamp(*x); }
         if let (Some(s), Some(x)) = (schema.get(2), v.get(2)) { p.edge_target_stories = s.clamp(*x); }
         if let (Some(s), Some(x)) = (schema.get(3), v.get(3)) { p.eccentricity_frac = s.clamp(*x); }
+        if let (Some(s), Some(x)) = (schema.get(4), v.get(4)) { p.reach_frac = s.clamp(*x); }
         p
     }
 }
@@ -232,7 +243,7 @@ impl PatternOperator for P29DensityRings {
         let radius_m = ring.iter().copied()
             .map(|v| dist_m(center, v))
             .fold(0.0_f64, f64::max)
-            .max(1.0);
+            .max(1.0) * params.reach_frac;
 
         let n_rings = params.n_rings.round().max(1.0) as u32;
         let field = DensityField {

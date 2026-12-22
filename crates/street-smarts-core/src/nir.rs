@@ -354,6 +354,60 @@ pub struct Building {
     /// any particular use).
     #[serde(default)]
     pub floor_uses: Vec<String>,
+    /// Set when this building is one house in a row that shares walls with
+    /// its neighbours (`g01_a_front_of_its_own`). `None` for a building that
+    /// stands alone, which is every building that operator hasn't cut.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub row: Option<RowHouse>,
+    /// What its walls are, when a pattern has chosen (`g02_brick_no_two_alike`).
+    /// `None` leaves the wall to whoever draws it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub finish: Option<Finish>,
+}
+
+impl Building {
+    /// Is outer-ring edge `i` a wall shared with the house next door? Nothing
+    /// can open through one: no door, window, porch or shop.
+    pub fn is_party_wall(&self, i: usize) -> bool {
+        self.row.as_ref().is_some_and(|r| r.party_walls.contains(&i))
+    }
+    /// Is outer-ring edge `i` on the court the block shares? It has windows and
+    /// a back door, and it isn't the street.
+    pub fn is_court_wall(&self, i: usize) -> bool {
+        self.row.as_ref().is_some_and(|r| r.court_walls.contains(&i))
+    }
+    /// Does outer-ring edge `i` face out of the block? True of every edge of a
+    /// building that isn't in a row.
+    pub fn is_street_wall(&self, i: usize) -> bool {
+        !self.is_party_wall(i) && !self.is_court_wall(i)
+    }
+}
+
+/// A house's walls: what they're made of, and three colors as `#rrggbb`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Finish {
+    /// "brick", "painted brick" or "stone".
+    pub material: String,
+    pub wall: String,
+    /// Cornice, porch and window trim.
+    pub trim: String,
+    /// Its own front door.
+    pub door: String,
+}
+
+/// How one house sits in its row. Edge numbers index `Building.polygon.outer`
+/// the way `Opening.ring_index` does.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RowHouse {
+    /// Id of the block building this house was cut from.
+    pub block: String,
+    /// Edges shared with the houses either side.
+    pub party_walls: Vec<usize>,
+    /// Edges on the block's shared court; empty where the house runs through
+    /// from one street to the other.
+    pub court_walls: Vec<usize>,
+    /// The edge its front door is on.
+    pub front: usize,
 }
 
 /// The real geometric family a roof belongs to. Only `Shed` is generated
@@ -751,7 +805,7 @@ mod building_wall_thickness_tests {
             roof: None,
             roof_segments: vec![],
             canopies: vec![],
-            wall_niches: vec![], floor_uses: vec![],
+            wall_niches: vec![], floor_uses: vec![], row: None, finish: None,
         };
         let json = serde_json::to_string(&b).unwrap();
         let back: Building = serde_json::from_str(&json).unwrap();
@@ -778,7 +832,7 @@ mod roof_segment_canopy_niche_tests {
             height_m: None, typology: None, year_built: None, parcel_id: None,
             floors: None, openings: vec![], interior_cells: vec![],
             wall_thickness_m: None, roof: None,
-            roof_segments: vec![], canopies: vec![], wall_niches: vec![], floor_uses: vec![],
+            roof_segments: vec![], canopies: vec![], wall_niches: vec![], floor_uses: vec![], row: None, finish: None,
         }
     }
 

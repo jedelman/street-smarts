@@ -330,6 +330,10 @@
 //! rather than only at the end.
 
 use crate::p21_four_story_limit::{P21FourStoryLimit, P21Params};
+use crate::g01_a_front_of_its_own::{G1AFrontOfItsOwn, G1Params};
+use crate::g02_brick_no_two_alike::G2BrickNoTwoAlike;
+use crate::g03_flat_roof_behind_a_cornice::{G3FlatRoofBehindACornice, G3Params};
+use crate::parameters::NoParams;
 use crate::p107_wings_of_light::{P107Params, P107WingsOfLight};
 use crate::p108_connected_buildings::{P108ConnectedBuildings, P108Params};
 use crate::p116_cascade_of_roofs::{P116CascadeOfRoofs, P116Params};
@@ -403,7 +407,7 @@ use street_smarts_core::Scope;
 /// the pipeline's choice against them, and the P21 opinion says so. Both
 /// this pipeline and the ledger's corrected pipeline read these.
 pub fn site_p29_params() -> P29Params {
-    P29Params { core_target_stories: 8.0, edge_target_stories: 4.0, ..P29Params::defaults() }
+    P29Params { core_target_stories: 8.0, edge_target_stories: 4.0, reach_frac: 0.7, ..P29Params::defaults() }
 }
 /// The ordinary cap P21 applies, raised to 6 for El Born. See `site_p29_params`.
 pub fn site_p21_params() -> P21Params {
@@ -412,6 +416,11 @@ pub fn site_p21_params() -> P21Params {
 /// P96's cap matches P21's; its exceptions take the core ring's 8. See `site_p29_params`.
 pub fn site_p96_params() -> P96Params {
     P96Params { max_ordinary_stories: 6.0, ..P96Params::defaults() }
+}
+
+/// G1's houses keep P21's cap; one house in a block may keep P96's exception.
+pub fn site_g1_params() -> G1Params {
+    G1Params { max_stories: site_p21_params().max_ordinary_stories, ..G1Params::defaults() }
 }
 
 pub fn run_per_block<F>(
@@ -618,6 +627,18 @@ pub fn run_corrected_pipeline_with_p37_traced(
         trace.push(P107WingsOfLight.name());
     }
 
+    // Local pattern G1, from Ghent: cut each block into houses with their own
+    // fronts, before any stage that works once per building.
+    if let Ok(g1) = G1AFrontOfItsOwn.apply(&nbhd, "*", &site_g1_params(), seed) {
+        nbhd = apply_subdivision(&nbhd, &g1);
+        trace.push(G1AFrontOfItsOwn.name());
+    }
+    // Local pattern G2: a wall of its own for each.
+    if let Ok(g2) = G2BrickNoTwoAlike.apply(&nbhd, "*", &NoParams, seed) {
+        nbhd = apply_subdivision(&nbhd, &g2);
+        trace.push(G2BrickNoTwoAlike.name());
+    }
+
     // P124 Activity Pockets (once, site-scale): bumps a real, small
     // pocket out from up to max_pockets_per_plaza buildings bordering each
     // real Plaza. Runs right after P107 (needs real final building
@@ -642,6 +663,11 @@ pub fn run_corrected_pipeline_with_p37_traced(
     if let Ok(sub117) = P117ShelteringRoof.apply(&nbhd, "*", &P117Params::defaults(), seed) {
         nbhd = apply_subdivision(&nbhd, &sub117);
         trace.push(P117ShelteringRoof.name());
+    }
+    // Local pattern G3: three stories and up, a flat roof behind a cornice.
+    if let Ok(g3) = G3FlatRoofBehindACornice.apply(&nbhd, "*", &G3Params::defaults(), seed) {
+        nbhd = apply_subdivision(&nbhd, &g3);
+        trace.push(G3FlatRoofBehindACornice.name());
     }
 
     // P118 Roof Garden (once, site-scale): overwrites the site's own

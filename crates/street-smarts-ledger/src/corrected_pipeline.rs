@@ -43,7 +43,10 @@ use street_smarts_patterns::p160_building_edge::{P160BuildingEdge, P160Params};
 use street_smarts_patterns::p87_individually_owned_shops::{P87IndividuallyOwnedShops, P87Params};
 use street_smarts_patterns::p9_scattered_work::{P9ScatteredWork, P9Params};
 use street_smarts_patterns::p64_pools_and_streams::{P64Params, P64PoolsAndStreams};
-use street_smarts_patterns::pipeline::{site_p21_params, site_p29_params, site_p96_params};
+use street_smarts_patterns::g01_a_front_of_its_own::G1AFrontOfItsOwn;
+use street_smarts_patterns::g02_brick_no_two_alike::G2BrickNoTwoAlike;
+use street_smarts_patterns::g03_flat_roof_behind_a_cornice::{G3FlatRoofBehindACornice, G3Params};
+use street_smarts_patterns::pipeline::{site_g1_params, site_p21_params, site_p29_params, site_p96_params};
 use street_smarts_patterns::p34_interchange::{P34Interchange, P34Params};
 use street_smarts_patterns::p161_sunny_place::{P161Params, P161SunnyPlace};
 use street_smarts_patterns::p164_street_windows::{P164Params, P164StreetWindows};
@@ -147,11 +150,17 @@ pub fn run_corrected_pipeline_via_ledger(
     // genuinely needs P108's final merged footprint to rank and space them.
     try_run(store, &P96NumberOfStories, "*", &site_p96_params().as_map(), seed, &mut cur, &mut commits);
     try_run(store, &P107WingsOfLight, "*", &P107Params::defaults().as_map(), seed, &mut cur, &mut commits);
+    // Local pattern G1: each block into houses with their own fronts. See pipeline.rs.
+    try_run(store, &G1AFrontOfItsOwn, "*", &site_g1_params().as_map(), seed, &mut cur, &mut commits);
+    // Local pattern G2: a wall of its own for each.
+    try_run(store, &G2BrickNoTwoAlike, "*", &Default::default(), seed, &mut cur, &mut commits);
     // No real dependency on P124/P127/P197 either direction (PATTERN_
     // ORDERING_AUDIT.md §4.3/§4.4: a free reorder) -- ordered here to
     // match Alexander's own ascending numbering. See pipeline.rs's own
     // step 9 doc.
     try_run(store, &P117ShelteringRoof, "*", &P117Params::defaults().as_map(), seed, &mut cur, &mut commits);
+    // Local pattern G3: three stories and up, a flat roof behind a cornice.
+    try_run(store, &G3FlatRoofBehindACornice, "*", &G3Params::defaults().as_map(), seed, &mut cur, &mut commits);
     // Building.floors no longer waits for P221 (P107 derives it itself now
     // -- PATTERN_ORDERING_AUDIT.md §4.7), so P118/P119/P133 all moved to
     // their own real earliest valid positions. See pipeline.rs's own

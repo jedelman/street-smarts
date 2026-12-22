@@ -48,11 +48,18 @@
 //! Ties at the count boundary are broken by building id, ascending, for
 //! determinism.
 //!
-//! **Still can't check** "always make it possible to walk directly out
-//! onto the roof garden from some lived-in part of the building" -- no
-//! real access point (stair/hatch from an `InteriorCell` up to the roof)
-//! exists in this schema. `occupiable: true` here is a real, honest claim
-//! about the roof PLANE, not a claim that it's reachable.
+//! **Where houses stand in a row** (`g01_a_front_of_its_own`) with flat roofs
+//! (`g03_flat_roof_behind_a_cornice`), the count above stops mattering: a flat
+//! roof is already there, so a garden costs P117 nothing. There, every flat roof
+//! at least a story below the next house's is a garden, because that neighbor has
+//! a lived-in floor level with it. That is the text's own rule: "Place the roof
+//! gardens at various stories, and always make it possible to walk directly out
+//! onto the roof garden from some lived-in part of the building." The door from
+//! the neighbor's floor isn't drawn, and whose garden it is isn't decided here.
+//!
+//! **Still can't check** that rule for the tallest buildings: no access point
+//! (a stair or hatch from an `InteriorCell` up to the roof) exists in this
+//! schema, so there `occupiable: true` is a claim about the roof plane only.
 
 use crate::parameters::{ParamSpec, Parameters};
 use crate::subdivision::{PatternOperator, Subdivision, SubdivisionTrace};
@@ -105,6 +112,28 @@ fn tallest_building_ids(nbhd: &Neighborhood, max_gardens: u32) -> Vec<String> {
     ranked.into_iter().take(max_gardens as usize).map(|b| b.id.clone()).collect()
 }
 
+/// Flat-roofed houses in a row with a next-door house at least a story taller.
+/// A block's houses come in order, each sharing a wall with the one before; where
+/// they close a ring, the first and last share one too (each then has two).
+fn lower_neighbor_ids(nbhd: &Neighborhood) -> Vec<String> {
+    let houses: Vec<(&Building, &str, usize)> =
+        nbhd.buildings.iter().filter_map(|b| b.row.as_ref().map(|r| (b, r.block.as_str(), r.party_walls.len()))).collect();
+    let mut out = Vec::new();
+    for row in houses.chunk_by(|a, b| a.1 == b.1) {
+        let closed = row.len() > 2 && row.iter().all(|h| h.2 >= 2);
+        let floors = |i: usize| row[i].0.floors.unwrap_or(1);
+        for i in 0..row.len() {
+            let before = if i > 0 { Some(i - 1) } else { closed.then(|| row.len() - 1) };
+            let after = if i + 1 < row.len() { Some(i + 1) } else { closed.then_some(0) };
+            let flat = row[i].0.roof.as_ref().is_some_and(|r| r.shape == RoofShape::Flat);
+            if flat && [before, after].into_iter().flatten().any(|j| floors(j) > floors(i)) {
+                out.push(row[i].0.id.clone());
+            }
+        }
+    }
+    out
+}
+
 impl PatternOperator for P118RoofGarden {
     type Params = P118Params;
 
@@ -136,7 +165,10 @@ impl PatternOperator for P118RoofGarden {
             return Err("p118_roof_garden: no buildings found.".into());
         }
 
-        let gardened_ids = tallest_building_ids(nbhd, params.max_gardens);
+        let beside_taller = lower_neighbor_ids(nbhd);
+        let n_beside_taller = beside_taller.len();
+        let mut gardened_ids = tallest_building_ids(nbhd, params.max_gardens);
+        gardened_ids.extend(beside_taller);
         let mut new_buildings: Vec<Building> = Vec::new();
         let mut replaced_building_ids: Vec<String> = Vec::new();
 
@@ -168,7 +200,11 @@ impl PatternOperator for P118RoofGarden {
         let trace = SubdivisionTrace {
             operator_name: self.name().into(),
             operator_source: self.source(),
-            headline: format!("Gave the site's {n_gardened} tallest real building(s) a real flat, occupiable roof garden."),
+            headline: if n_beside_taller == 0 {
+                format!("Gave the site's {n_gardened} tallest real building(s) a real flat, occupiable roof garden.")
+            } else {
+                format!("Made {n_gardened} flat roofs gardens, {n_beside_taller} of them level with a next-door house's upper floor.")
+            },
             steps: vec![format!(
                 "{n_gardened} of {} real building(s) (the site's own tallest, up to max_gardens={}) had their roof overwritten from a sloped shed to a flat, occupiable plane.",
                 nbhd.buildings.len(), params.max_gardens
@@ -225,7 +261,7 @@ mod tests {
             typology: Some("p107_solid_v01".into()),
             year_built: None, parcel_id: None, floors: Some(floors),
             openings: vec![], interior_cells: vec![], wall_thickness_m: None,
-            roof, roof_segments: vec![], canopies: vec![], wall_niches: vec![], floor_uses: vec![],
+            roof, roof_segments: vec![], canopies: vec![], wall_niches: vec![], floor_uses: vec![], row: None, finish: None,
         }
     }
 
@@ -288,6 +324,31 @@ mod tests {
         let mut ids = sub.replaced_building_ids.clone();
         ids.sort();
         assert_eq!(ids, vec!["D".to_string(), "E".to_string()], "the two real tallest buildings should be gardened");
+    }
+
+    /// Houses of these heights in one row, each sharing walls with its neighbors.
+    fn row(floors: &[u32], closed: bool, shape: RoofShape) -> Neighborhood {
+        let last = floors.len() - 1;
+        nbhd(floors.iter().enumerate().map(|(i, &f)| {
+            let h = f as f64 * 3.0;
+            let mut b = building(&format!("H{i}"), f, Some(RoofForm { shape, ..shed_roof(h, h) }));
+            let n_party = if closed || (i > 0 && i < last) { 2 } else { 1 };
+            b.row = Some(street_smarts_core::nir::RowHouse { block: "B".into(), party_walls: (0..n_party).collect(), court_walls: vec![], front: 2 });
+            b
+        }).collect())
+    }
+
+    #[test]
+    fn a_flat_roof_below_the_next_house_is_a_garden() {
+        assert_eq!(lower_neighbor_ids(&row(&[4, 6, 6, 5, 6], false, RoofShape::Flat)), ["H0", "H3"]);
+        assert!(lower_neighbor_ids(&row(&[4, 6, 6, 5, 6], false, RoofShape::Shed)).is_empty(), "a sloped roof isn't a garden");
+        assert!(lower_neighbor_ids(&row(&[6, 6, 6], true, RoofShape::Flat)).is_empty(), "nothing opens onto a roof with no taller neighbor");
+    }
+
+    #[test]
+    fn only_a_closed_ring_makes_the_first_and_last_neighbors() {
+        assert_eq!(lower_neighbor_ids(&row(&[4, 4, 6], true, RoofShape::Flat)), ["H0", "H1"]);
+        assert_eq!(lower_neighbor_ids(&row(&[4, 4, 6], false, RoofShape::Flat)), ["H1"]);
     }
 
     #[test]

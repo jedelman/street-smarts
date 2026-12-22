@@ -288,7 +288,7 @@ impl PatternOperator for P100PedestrianStreet {
                 let mut nearest_dist = f64::MAX;
                 let mut nearest_edge_idx: Option<usize> = None;
 
-                for edge_idx in 0..b.polygon.outer.len() {
+                for edge_idx in (0..b.polygon.outer.len()).filter(|i| b.is_street_wall(*i)) {
                     let a = b.polygon.outer[edge_idx];
                     let c = b.polygon.outer[(edge_idx + 1) % b.polygon.outer.len()];
                     let midpoint = LngLat::new(
@@ -514,7 +514,7 @@ mod tests {
             roof: None,
             canopies: vec![],
             roof_segments: vec![],
-            wall_niches: vec![], floor_uses: vec![],
+            wall_niches: vec![], floor_uses: vec![], row: None, finish: None,
         }
     }
 

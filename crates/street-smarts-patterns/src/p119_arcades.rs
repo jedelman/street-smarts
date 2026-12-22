@@ -190,7 +190,15 @@ impl PatternOperator for P119Arcades {
             let ring_local = ring_to_local(&b.polygon.outer, &origin);
             let target_local = lnglat_to_local(&target, &origin);
 
-            let Some((edge_idx, dist)) = best_facing_edge(&ring_local, target_local, params.min_wall_len_m) else {
+            let best = match &b.row {
+                // On a house in a row, the porch goes on its front.
+                Some(row) if row.front < ring_local.len() => {
+                    let len = ring_local[row.front].dist(ring_local[(row.front + 1) % ring_local.len()]);
+                    (len >= params.min_wall_len_m).then_some((row.front, 0.0))
+                }
+                _ => best_facing_edge(&ring_local, target_local, params.min_wall_len_m),
+            };
+            let Some((edge_idx, dist)) = best else {
                 continue;
             };
             if dist > params.life_facing_threshold_m {
@@ -285,7 +293,7 @@ mod tests {
             typology: Some("p107_solid_v01".into()),
             year_built: None, parcel_id: None, floors: Some(floors),
             openings: vec![], interior_cells: vec![], wall_thickness_m: None, roof: None,
-            roof_segments: vec![], canopies: vec![], wall_niches: vec![], floor_uses: vec![],
+            roof_segments: vec![], canopies: vec![], wall_niches: vec![], floor_uses: vec![], row: None, finish: None,
         }
     }
 

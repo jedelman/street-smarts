@@ -294,8 +294,9 @@ impl PatternOperator for P192WindowsOverlookingLife {
                 // Try each ring edge (in order) as a candidate relocation target.
                 let n_edges = b.polygon.outer.len().saturating_sub(1); // Exclude the closing repeat.
                 for candidate_ring_index in 0..n_edges {
-                    if candidate_ring_index == original_ring_index {
-                        // Skip the original edge (already failed).
+                    if candidate_ring_index == original_ring_index || b.is_party_wall(candidate_ring_index) {
+                        // Skip the original edge (already failed), and any wall
+                        // shared with the house next door.
                         continue;
                     }
 
@@ -541,7 +542,7 @@ mod tests {
             roof: None,
             canopies: vec![],
             roof_segments: vec![],
-            wall_niches: vec![], floor_uses: vec![],
+            wall_niches: vec![], floor_uses: vec![], row: None, finish: None,
         }
     }
 
@@ -593,7 +594,7 @@ mod tests {
             roof: None,
             canopies: vec![],
             roof_segments: vec![],
-            wall_niches: vec![], floor_uses: vec![],
+            wall_niches: vec![], floor_uses: vec![], row: None, finish: None,
         };
         let n = nbhd(vec![b], vec![]);
         let err = P192WindowsOverlookingLife
@@ -653,7 +654,7 @@ mod tests {
             roof: None,
             canopies: vec![],
             roof_segments: vec![],
-            wall_niches: vec![], floor_uses: vec![],
+            wall_niches: vec![], floor_uses: vec![], row: None, finish: None,
         };
 
         // Street at y=10, about 10m north. This is within 25m, so it provides "life".
@@ -706,7 +707,7 @@ mod tests {
             roof: None,
             canopies: vec![],
             roof_segments: vec![],
-            wall_niches: vec![], floor_uses: vec![],
+            wall_niches: vec![], floor_uses: vec![], row: None, finish: None,
         };
 
         let b3 = Building {
@@ -729,7 +730,7 @@ mod tests {
             roof: None,
             canopies: vec![],
             roof_segments: vec![],
-            wall_niches: vec![], floor_uses: vec![],
+            wall_niches: vec![], floor_uses: vec![], row: None, finish: None,
         };
 
         // Street far away.

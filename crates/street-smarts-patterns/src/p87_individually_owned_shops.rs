@@ -252,8 +252,8 @@ impl PatternOperator for P87IndividuallyOwnedShops {
             for i in 0..n {
                 let (a, c) = (ring[i], ring[(i + 1) % n]);
                 let len = a.dist(c);
-                if len < 2.0 * END_MARGIN_M + sw * 0.6 {
-                    continue;
+                if len < 2.0 * END_MARGIN_M + sw * 0.6 || !b.is_street_wall(i) {
+                    continue; // too short, or a wall the street never sees
                 }
                 let d = Pt2::new((c.x - a.x) / len, (c.y - a.y) / len);
                 let normal = if ccw { Pt2::new(d.y, -d.x) } else { Pt2::new(-d.y, d.x) };

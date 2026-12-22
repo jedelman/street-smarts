@@ -66,7 +66,7 @@
 //!   by that one stage too, verified by reading each generator's own code
 //!   rather than assumed from the pattern number match alone.
 
-use street_smarts_core::nir::Neighborhood;
+use street_smarts_core::nir::{Neighborhood, RoofShape};
 
 /// One real, checkable edge in Alexander's own pattern DAG: a generator
 /// stage (`language_graph::LANGUAGE`'s own `id`) whose real output a
@@ -125,8 +125,9 @@ pub const CASCADE_CONTRACTS: &[CascadeContract] = &[
         why: "p59_quiet_backs's own module doc: 'busy' collapses to Street.classification == \
               'arterial', the only real proxy for traffic volume this schema has -- needs \
               path_network's real Arterial streets to have any view at all. Measured on the \
-              real fixture: NoView -> Value 0.667 (3 buildings front the real arterial; 67% \
-              clear a 40m quiet back). Floor set safely below that.",
+              real fixture: NoView -> Value 0.75 (4 houses front the real arterial; three have \
+              a court enclosed by houses behind them, or a back 40m clear). Floor set safely \
+              below that.",
     },
     CascadeContract {
         generator: "path_network",
@@ -332,8 +333,9 @@ pub const CASCADE_CONTRACTS: &[CascadeContract] = &[
         opinion_pattern: 122,
         check: CascadeCheck::MinValue(0.4),
         why: "data/apl-pattern-graph.json: P61's own smaller-patterns list includes Building \
-              Fronts (122). Measured on the real fixture: Value 0.714 (35 real buildings; 71% \
-              build right up to the path). Floor set safely below that.",
+              Fronts (122). Measured on the real fixture: Value 0.55 (277 houses, asked one by \
+              one since G1; 55% build right up to a street or an open square). Floor set below \
+              that.",
     },
     // -- p95_building_complex (P95). --
     CascadeContract {
@@ -425,8 +427,9 @@ pub const CASCADE_CONTRACTS: &[CascadeContract] = &[
         opinion_pattern: 122,
         check: CascadeCheck::MinValue(0.4),
         why: "data/apl-pattern-graph.json: P107's own larger-patterns list includes Building \
-              Fronts (122). Measured on the real fixture: Value 0.714 (35 real buildings; mean \
-              setback 6.73m; 71% build right up to the path). Floor set safely below that.",
+              Fronts (122). Measured on the real fixture: Value 0.55 (277 houses, asked one by \
+              one since G1; 55% build right up to a street or an open square). Floor set below \
+              that.",
     },
     CascadeContract {
         generator: "p107_wings_of_light",
@@ -637,43 +640,38 @@ pub const CASCADE_CONTRACTS: &[CascadeContract] = &[
               real fixture: Value 1.000 (17/17 real courtyard buildings, 3/3 real courtyard doors \
               each, all with a real larger open space within 150m). Floor set safely below that.",
     },
-    // -- p117_sheltering_roof (P117). --
+    // -- p117_sheltering_roof (P117), g03_flat_roof_behind_a_cornice and
+    // p118_roof_garden (P118): who has the roof. --
+    //
+    // P117 used to have two value contracts here, on its own opinion and on
+    // p162_north_face, both at 0.8. They're gone because the plan changed, not
+    // because the code broke: g03, a local pattern, makes the roof of every
+    // house of three stories or more flat, every house on this fixture has at
+    // least three, and both opinions now honestly score 0. What's left to hold
+    // is that each roof belongs to the right pattern, which this checks.
     CascadeContract {
         generator: "p117_sheltering_roof",
         generator_pattern: 117,
         opinion: "p117_sheltering_roof",
         opinion_pattern: 117,
-        check: CascadeCheck::MinValue(0.8),
-        why: "Same-number self-pair: p117_sheltering_roof (generator) is the only real producer of \
-              Building.roof -- a real shed roof, eave = the building's own real height_m, ridge = \
-              that plus a real, modest roof_rise_m (NOT Alexander's own literal P117 entrance-eave \
-              figure -- see the generator's own module doc for why that figure doesn't apply at \
-              whole-building scale, a real correction made after an earlier version of this pair got \
-              it wrong); p117_sheltering_roof (opinion) checks that every real roofed building is \
-              sloped with a real, meaningful rise. Measured on the real fixture: NoView -> Value \
-              1.000 (35/35 real buildings). Floor set safely below that.",
+        check: CascadeCheck::StructuralFact(|n| {
+            n.buildings.iter().all(|b| {
+                let tall_house = b.row.is_some() && b.floors.unwrap_or(1) >= 3;
+                b.roof.as_ref().is_some_and(|r| tall_house == (r.shape == RoofShape::Flat) || r.occupiable)
+            })
+        }),
+        why: "Every building has a roof: flat on a house in a row of three stories or more \
+              (g03_flat_roof_behind_a_cornice), P117's slope on everything else, unless P118 made \
+              it a garden.",
     },
     CascadeContract {
-        generator: "p117_sheltering_roof",
-        generator_pattern: 117,
-        opinion: "p162_north_face",
-        opinion_pattern: 162,
-        check: CascadeCheck::MinValue(0.8),
-        why: "NOT a graph-sourced cross-reference -- checked data/apl-pattern-graph.json directly: \
-              P117 cites {107,116,118,119,145,166,209,220,231} and is cited_by {96,116,118,119,145,\
-              209,220,231}; P162 cites {105,113,128,145,159,161,173,178,198} and is cited_by \
-              {105,113,128,145,160}. Neither lists the other -- there is no real Alexander-cited edge \
-              between 117 and 162, and this contract doesn't claim one. The real relationship is this \
-              pipeline's own design finding: p117_sheltering_roof is the only real producer of \
-              Building.roof, and its one real asymmetric shed roof (low side set to true north) \
-              honestly satisfies the DIRECTIONAL half of both patterns' own independently-cited \
-              claims at once (P117's 'sloped, eaves down low' and P162's specifically-north claim) -- \
-              p162_north_face's own opinion doc is explicit this only checks WHICH side is low, not \
-              whether it reaches the ground, since p117's roof is a small cap near the building's own \
-              top, not a ground-touching cascade. See p117_sheltering_roof's own module doc for the \
-              real reasoning. Measured on the real fixture: NoView -> Value 1.000 (35/35 real roofed \
-              buildings have a real asymmetric shed roof facing true north). Floor set safely below \
-              that.",
+        generator: "p118_roof_garden",
+        generator_pattern: 118,
+        opinion: "p118_roof_garden",
+        opinion_pattern: 118,
+        check: CascadeCheck::MinValue(0.2),
+        why: "Same-number self-pair: flat roofs level with a taller neighbor's floor become gardens, \
+              and the opinion counts the blocks that have one. Measured on the real fixture: 0.359 (14 of 39 blocks).",
     },
     // p124_activity_pockets has no self-pair contract here (yet). It had
     // one when the generator carved a notch INWARD (Value 0.169 on the

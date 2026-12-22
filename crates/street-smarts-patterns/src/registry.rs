@@ -2,6 +2,9 @@
 
 use crate::block_grouping::BlockGrouping;
 use crate::building_shape::BuildingShape;
+use crate::g01_a_front_of_its_own::G1AFrontOfItsOwn;
+use crate::g02_brick_no_two_alike::G2BrickNoTwoAlike;
+use crate::g03_flat_roof_behind_a_cornice::G3FlatRoofBehindACornice;
 use crate::p21_four_story_limit::P21FourStoryLimit;
 use crate::p29_density_rings::P29DensityRings;
 use crate::p37_house_cluster::P37HouseCluster;
@@ -121,6 +124,9 @@ pub fn all_operators_v01() -> Vec<Box<dyn DynOperator>> {
         Box::new(PathNetwork),
         Box::new(P53MainGateways),
         Box::new(P107WingsOfLight),
+        Box::new(G1AFrontOfItsOwn),
+        Box::new(G2BrickNoTwoAlike),
+        Box::new(G3FlatRoofBehindACornice),
         Box::new(BuildingShape),
         Box::new(P61SmallPublicSquares),
         Box::new(P21FourStoryLimit),

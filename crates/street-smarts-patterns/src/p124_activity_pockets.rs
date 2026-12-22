@@ -280,6 +280,9 @@ impl PatternOperator for P124ActivityPockets {
                     }
                 }
                 let Some(best_i) = best_i else { continue };
+                if !building.is_street_wall(best_i) {
+                    continue; // a wall shared with a neighbor, or on the block's own court
+                }
                 let a = b_local[best_i];
                 let c = b_local[(best_i + 1) % n];
 
@@ -383,6 +386,13 @@ impl PatternOperator for P124ActivityPockets {
 
                 let mut new_building = building.clone();
                 new_building.polygon = Polygon::from_ring(local_to_ring(&new_ring, &origin));
+                // The pocket adds four corners after edge best_i, so every later edge moves up four.
+                if let Some(row) = &mut new_building.row {
+                    let shift = |i: &mut usize| if *i > best_i { *i += bump.len() };
+                    row.party_walls.iter_mut().for_each(shift);
+                    row.court_walls.iter_mut().for_each(shift);
+                    shift(&mut row.front);
+                }
                 modified_buildings.push(new_building);
                 replaced_building_ids.push(building_id.clone());
                 claimed.insert(building_id.clone());
@@ -508,7 +518,7 @@ mod tests {
             parcel_id: None, floors: Some(2), openings: vec![], interior_cells: vec![],
             wall_thickness_m: None,
             roof: None,
-        canopies: vec![], roof_segments: vec![], wall_niches: vec![], floor_uses: vec![], }
+        canopies: vec![], roof_segments: vec![], wall_niches: vec![], floor_uses: vec![], row: None, finish: None, }
     }
 
     fn nbhd(open_space: Vec<OpenSpace>, buildings: Vec<Building>) -> Neighborhood {

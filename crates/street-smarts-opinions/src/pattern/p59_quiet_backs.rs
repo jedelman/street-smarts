@@ -21,6 +21,15 @@
 //! only real `Street.classification` and `Building.polygon` data.
 //! `value` = fraction of arterial-fronting buildings with a real quiet
 //! back.
+//!
+//! # v0.2: a court is a quiet back
+//!
+//! The text goes on: "protected from noise by walls and distance and
+//! buildings." Distance was all v0.1 checked, and a house 15 m deep can't put
+//! its own back wall 40 m from the street it stands on. What it can have is a
+//! court behind it with the row all round: `g01_a_front_of_its_own` records
+//! which walls look onto one. Such a house has its quiet back. No noise is
+//! modeled either way.
 
 use std::collections::BTreeMap;
 use street_smarts_core::geometry::point_to_polyline_m;
@@ -83,7 +92,8 @@ impl Opinion for P59QuietBacks {
                 continue; // doesn't front an arterial -- not applicable
             }
             fronting += 1;
-            let ok = back_m >= QUIET_THRESHOLD_M;
+            let on_a_court = b.row.as_ref().is_some_and(|r| !r.court_walls.is_empty());
+            let ok = on_a_court || back_m >= QUIET_THRESHOLD_M;
             details.insert(format!("{}.front_m", b.id), format!("{front_m:.1}"));
             details.insert(format!("{}.back_m", b.id), format!("{back_m:.1}"));
             if ok {
@@ -110,8 +120,8 @@ impl Opinion for P59QuietBacks {
         OpinionOutput::Value {
             value,
             method_summary: format!(
-                "{} building(s) front a real arterial street; {:.0}% have a far wall that clears \
-                 {:.0}m from every arterial -- a real quiet back.",
+                "{} building(s) front a real arterial street; {:.0}% have a quiet back: a court \
+                 enclosed by houses, or a far wall that clears {:.0}m from every arterial.",
                 fronting, value * 100.0, QUIET_THRESHOLD_M
             ),
             sub_scores,
@@ -119,7 +129,7 @@ impl Opinion for P59QuietBacks {
             caveats: vec![
                 "'Busy' collapses to Street.classification == \"arterial\" -- no traffic volume, \
                  noise level, or foot-traffic concept exists in this schema.".into(),
-                "Checks distance only, not whether the real text's own 'walk along the quiet back, \
+                "Doesn't check whether the real text's own 'walk along the quiet back, \
                  protected by walls and distance' path actually exists -- no path/walk-network \
                  concept at this scale is checked here.".into(),
                 "Doesn't confirm the quiet-back area isn't itself a shortcut for busy foot traffic, \
@@ -172,7 +182,7 @@ mod tests {
             openings: vec![], interior_cells: vec![],
             wall_thickness_m: None,
             roof: None,
-        canopies: vec![], roof_segments: vec![], wall_niches: vec![], floor_uses: vec![], }
+        canopies: vec![], roof_segments: vec![], wall_niches: vec![], floor_uses: vec![], row: None, finish: None, }
     }
 
     #[test]
@@ -200,6 +210,19 @@ mod tests {
                 assert!(contributing_features.contains(&"B1".to_string()));
             }
             other => panic!("expected Value, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_shallow_house_with_a_court_behind_it_has_a_quiet_back() {
+        let row = |court_walls| street_smarts_core::nir::RowHouse { block: "B".into(), party_walls: vec![1, 3], court_walls, front: 0 };
+        for (court_walls, want) in [(vec![2], 1.0), (vec![], 0.0)] {
+            let mut b = building("B_h01", 10.0, 25.0);
+            b.row = Some(row(court_walls));
+            match P59QuietBacks.evaluate(&nbhd(vec![b], vec![arterial()])) {
+                OpinionOutput::Value { value, .. } => assert_eq!(value, want),
+                other => panic!("expected Value, got {other:?}"),
+            }
         }
     }
 }

@@ -52,7 +52,7 @@ mod tests {
         Building {
             id: format!("{parcel}_b"), polygon: Polygon::from_ring(vec![]), height_m: None, typology: None, year_built: None,
             parcel_id: Some(parcel.into()), floors: Some(uses.len() as u32), openings: vec![], interior_cells: vec![], wall_thickness_m: None,
-            roof: None, roof_segments: vec![], canopies: vec![], wall_niches: vec![], floor_uses: uses.iter().map(|s| s.to_string()).collect(),
+            roof: None, roof_segments: vec![], canopies: vec![], wall_niches: vec![], floor_uses: uses.iter().map(|s| s.to_string()).collect(), row: None, finish: None,
         }
     }
 

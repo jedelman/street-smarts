@@ -290,7 +290,7 @@ impl PatternOperator for P164StreetWindows {
             let mut nearest_edge: Option<(usize, f64)> = None;
             let mut nearest_m = f64::MAX;
 
-            for ring_index in 0..b.polygon.outer.len().saturating_sub(1) {
+            for ring_index in (0..b.polygon.outer.len().saturating_sub(1)).filter(|i| b.is_street_wall(*i)) {
                 // The midpoint of this edge is at t = 0.5
                 if let Some(midpoint) = opening_point(&b.polygon.outer, ring_index, 0.5) {
                     let d = walk_streets
@@ -477,7 +477,7 @@ mod tests {
             roof: None,
             canopies: vec![],
             roof_segments: vec![],
-            wall_niches: vec![], floor_uses: vec![],
+            wall_niches: vec![], floor_uses: vec![], row: None, finish: None,
         }
     }
 
@@ -512,7 +512,7 @@ mod tests {
             roof: None,
             canopies: vec![],
             roof_segments: vec![],
-            wall_niches: vec![], floor_uses: vec![],
+            wall_niches: vec![], floor_uses: vec![], row: None, finish: None,
         }
     }
 
@@ -562,7 +562,7 @@ mod tests {
             roof: None,
             canopies: vec![],
             roof_segments: vec![],
-            wall_niches: vec![], floor_uses: vec![],
+            wall_niches: vec![], floor_uses: vec![], row: None, finish: None,
         };
         let n = nbhd(vec![distant_building], vec![local_street(0.0)]);
         let err = P164StreetWindows

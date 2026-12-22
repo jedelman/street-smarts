@@ -59,11 +59,12 @@ fn every_component_map_matches_the_real_full_pipeline_output() {
         .collect();
     assert_eq!(world.building_typologies, expected_typologies);
     assert!(!expected_typologies.is_empty(), "expected at least one real building on this fixture");
-    // Real variety, not a degenerate single-typology result -- this site
-    // is large enough that both branches should fire.
-    let has_solid = expected_typologies.values().any(|t| !t.is_courtyard());
-    let has_courtyard = expected_typologies.values().any(|t| t.is_courtyard());
-    assert!(has_solid && has_courtyard, "expected both solid and courtyard buildings on a site this size");
+    // Real variety: a site this size has blocks round a court and blocks too
+    // thin for one. G1 cuts both into houses, so look at the houses' walls.
+    assert_eq!(expected_typologies.len(), final_nbhd.buildings.len(), "every building's typology is a known one");
+    let on_a_court = |b: &street_smarts_core::nir::Building| b.row.as_ref().is_some_and(|r| !r.court_walls.is_empty());
+    assert!(final_nbhd.buildings.iter().any(on_a_court), "expected houses round a court");
+    assert!(final_nbhd.buildings.iter().any(|b| !on_a_court(b)), "expected houses with no court");
 
     // street_classifications: same exact-match check against
     // Street.classification.

@@ -69,11 +69,9 @@ impl Opinion for P116CascadeOfRoofs {
         let segmented: Vec<_> = n.buildings.iter().filter(|b| b.roof_segments.len() >= 2).collect();
         if segmented.is_empty() {
             return OpinionOutput::NoView {
-                reason: "No building carries 2+ real roof_segments yet -- Building.roof_segments \
-                         exists in the schema, but no generator populates it (p117_sheltering_roof \
-                         only ever assigns the single whole-building `roof` field). A building with \
-                         0 or 1 segments can't exhibit a real cascade. See this opinion's own module \
-                         doc for the real generator prerequisite."
+                reason: "No building here has two or more roof segments, so there is no cascade to judge. \
+                         p116_cascade_of_roofs builds them only under a long sloped roof; a flat roof or a \
+                         roof garden keeps the one it has."
                     .into(),
                 runtime_ms: timer.elapsed_ms(),
             };
@@ -113,9 +111,10 @@ impl Opinion for P116CascadeOfRoofs {
             sub_scores,
             details,
             caveats: vec![
-                "Only checks buildings that already have 2+ real roof_segments -- no generator \
-                 produces these on any real fixture this pipeline ships today, so this opinion \
-                 returns NoView in practice until one exists.".into(),
+                "Only checks buildings that have 2+ real roof_segments. p116_cascade_of_roofs builds \
+                 them under long sloped roofs only, so a plan of flat roofs gets NoView: that is a \
+                 limit of what's drawn, not a finding that the roofs do step down or don't."
+                    .into(),
                 "Doesn't check that segment placement follows the actual 'social hierarchy of the \
                  spaces below' (which cell is more significant) -- only that ridge heights differ \
                  across segments, a real but partial proxy for a real cascade.".into(),
@@ -157,7 +156,7 @@ mod tests {
             polygon: Polygon::from_ring(square_ring(10.0)),
             height_m: Some(9.0), typology: None, year_built: None, parcel_id: None, floors: None,
             openings: vec![], interior_cells: vec![], wall_thickness_m: None, roof: None,
-            roof_segments, canopies: vec![], wall_niches: vec![], floor_uses: vec![],
+            roof_segments, canopies: vec![], wall_niches: vec![], floor_uses: vec![], row: None, finish: None,
         }
     }
 

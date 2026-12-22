@@ -22,6 +22,7 @@
 //! aspect-ratio target. `NoView` if no building sits near a real
 //! pedestrian street.
 
+use crate::courts::{edge_len_m, row_depth_m};
 use std::collections::BTreeMap;
 use street_smarts_core::geometry::{haversine_m, LngLat};
 use street_smarts_core::nir::Neighborhood;
@@ -94,7 +95,11 @@ impl Opinion for P38RowHouses {
             if !near {
                 continue;
             }
-            let (long, short) = bbox_dims_m(&b.polygon.outer);
+            // A house in a row knows its front and its depth, so ask Alexander's
+            // question directly. A deep, narrow house has a long bounding box
+            // too, and it's the opposite of what he asks for.
+            let known = b.row.as_ref().and_then(|r| Some((edge_len_m(b, r.front), row_depth_m(b)?)));
+            let (long, short) = known.unwrap_or_else(|| bbox_dims_m(&b.polygon.outer));
             if short <= 0.0 {
                 continue;
             }
@@ -133,9 +138,10 @@ impl Opinion for P38RowHouses {
             sub_scores,
             details,
             caveats: vec![
-                "Aspect ratio (bounding-box long/short) doesn't confirm the LONG side actually \
-                 faces the pedestrian path -- a building could be elongated in the wrong \
-                 direction and still pass.".into(),
+                "For a building that isn't in a row, aspect ratio (bounding-box long/short) doesn't \
+                 confirm the LONG side actually faces the pedestrian path -- it could be elongated \
+                 in the wrong direction and still pass. A house in a row is judged by its own \
+                 front and depth.".into(),
                 "Doesn't check 'at right angles to local roads and parking lots' at all -- no \
                  check of the pedestrian path's own relationship to nearby local roads.".into(),
                 "Doesn't check the 15-30 houses/acre density range this pattern is scoped to -- \
@@ -186,7 +192,7 @@ mod tests {
             height_m: Some(6.0), typology: Some("p107_solid_v01".into()), year_built: None, parcel_id: None, floors: Some(2), openings: vec![], interior_cells: vec![],
             wall_thickness_m: None,
             roof: None,
-        canopies: vec![], roof_segments: vec![], wall_niches: vec![], floor_uses: vec![], }
+        canopies: vec![], roof_segments: vec![], wall_niches: vec![], floor_uses: vec![], row: None, finish: None, }
     }
 
     #[test]

@@ -422,7 +422,11 @@ impl PatternOperator for P221NaturalDoorsAndWindows {
             let target_local = target.map(|t| lnglat_to_local(&t, &origin));
             let walkable_target = nearest_walkable_street_point(nbhd, b);
             let walkable_target_local = walkable_target.map(|t| lnglat_to_local(&t, &origin));
-            let (door_edge, door_by_facing) = choose_door_wall(&outer_local, target_local, params.min_wall_segment_m, None);
+            let (door_edge, door_by_facing) = match &b.row {
+                // A house in a row was given its front when it was cut.
+                Some(row) => (Some(row.front), true),
+                None => choose_door_wall(&outer_local, target_local, params.min_wall_segment_m, None),
+            };
 
             // P102 Family of Entrances: a P108-merged courtyard, or any
             // building whose outer perimeter clears multi_entrance_perimeter_m,
@@ -431,7 +435,14 @@ impl PatternOperator for P221NaturalDoorsAndWindows {
             // Cannot check "mutually visible" -- no line-of-sight model exists.
             let wants_second_entrance = BuildingTypology::label_is_courtyard(b.typology.as_deref())
                 || ring_perimeter_m(&outer_local) >= params.multi_entrance_perimeter_m;
-            let second_door = if wants_second_entrance {
+            let second_door = if let Some(row) = &b.row {
+                // Its second door is the back one, onto the court.
+                let len = |i: usize| outer_local[i].dist(outer_local[(i + 1) % outer_local.len()]);
+                row.court_walls.iter().copied()
+                    .filter(|i| *i < outer_local.len() && len(*i) >= params.min_wall_segment_m)
+                    .max_by(|x, y| len(*x).total_cmp(&len(*y)))
+                    .map(|i| (Some(i), false))
+            } else if wants_second_entrance {
                 door_edge.map(|first| choose_door_wall(&outer_local, target_local, params.min_wall_segment_m, Some(first)))
             } else {
                 None
@@ -447,6 +458,8 @@ impl PatternOperator for P221NaturalDoorsAndWindows {
 
             let mut openings: Vec<Opening> = Vec::new();
             place_wall_openings(&outer_local, false, &door_edges, target_local, walkable_target_local, floors, params, &mut openings);
+            // Nothing opens through a wall shared with the house next door.
+            openings.retain(|o| !b.is_party_wall(o.ring_index));
 
             if BuildingTypology::label_is_courtyard(b.typology.as_deref()) {
                 if let Some(part) = b.polygon.parts_view().first() {
@@ -524,8 +537,7 @@ impl PatternOperator for P221NaturalDoorsAndWindows {
                  P192 Windows Overlooking Life's title, not a verified implementation of that \
                  pattern's actual text.".into(),
                 "Doesn't suppress openings facing a DIFFERENT, unmerged nearby building -- only \
-                 p108_connected_buildings merges are treated as party walls (by construction, a \
-                 merged footprint has no boundary where the party wall was). Two close but \
+                 walls shared inside one block (g01_a_front_of_its_own's party walls) are kept blind. Two close but \
                  separately-shaped buildings can each get windows facing the gap between them."
                     .into(),
                 "No real room layout anywhere in this pipeline -- a 'bay' is a geometric \
@@ -887,7 +899,7 @@ mod tests {
             interior_cells: vec![],
             wall_thickness_m: None,
             roof: None,
-        canopies: vec![], roof_segments: vec![], wall_niches: vec![], floor_uses: vec![], }
+        canopies: vec![], roof_segments: vec![], wall_niches: vec![], floor_uses: vec![], row: None, finish: None, }
     }
 
     fn courtyard_building(id: &str, outer_side_m: f64, hole_side_m: f64, height_m: f64) -> Building {
@@ -915,7 +927,7 @@ mod tests {
             interior_cells: vec![],
             wall_thickness_m: None,
             roof: None,
-        canopies: vec![], roof_segments: vec![], wall_niches: vec![], floor_uses: vec![], }
+        canopies: vec![], roof_segments: vec![], wall_niches: vec![], floor_uses: vec![], row: None, finish: None, }
     }
 
     #[test]
