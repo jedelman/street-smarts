@@ -144,7 +144,8 @@ class Green:
                         continue
                     before, start = 0.0, at
                 whole = LineString([start, goal])
-                return whole, before, whole.buffer(half, cap_style="flat").intersection(self.area).difference(self.dry)
+                # The cut runs a little past the green's outline: cut exactly to it, a curtain of the edge's grass is left standing there.
+                return whole, before, whole.buffer(half, cap_style="flat").intersection(self.area.buffer(0.05)).difference(self.dry)
         return None
 
     def channel_stone(self, line, before, width, deep, street_top, ends_dry):
