@@ -1875,6 +1875,7 @@ def build_scene(nbhd, context_path=None, include_interior_walls=False, punch_rea
 
     # Streets -- thin slabs along the centerline, row_width_m wide, or wall to wall.
     street_solids = []
+    street_lines = []  # each street's line, for the floor the walk lays on it (pack_glb.add_streets)
     street_prov = Provenance(street_solids)
     floors = {g["id"]: ShapelyPolygon(ring_to_xy(g["polygon"]["outer"], origin_lng, origin_lat)).buffer(0)
               for g in nbhd.get("ground_cover", []) if g.get("kind") == "paving"}
@@ -1894,6 +1895,8 @@ def build_scene(nbhd, context_path=None, include_interior_walls=False, punch_rea
         # its own color, and the walk can name it.
         if s.get("surface") == "grass_pavers":
             kind += "_grass"
+        street_lines.append({"id": s["id"], "kind": s.get("classification") or "street", "surface": s.get("surface"),
+                             "width": s.get("row_width_m") or 4.0, "points": pts})
         for outer, holes in street_ground(pts, s.get("row_width_m") or 4.0, floors.get(f"{s['id']}_floor"), built, squares):
             try:
                 wp = cq.Workplane("XY").polyline(outer).close()
@@ -1974,6 +1977,7 @@ def build_scene(nbhd, context_path=None, include_interior_walls=False, punch_rea
         "ground": ground_solids,
         "transit": transit_solids,
         "transit_lines": transit_lines,
+        "street_lines": street_lines,
         "trees": trees,
         "frontage": frontage_detail(nbhd, origin_lng, origin_lat),
         "activity_markers": activity_solids,
@@ -2897,6 +2901,7 @@ def export_glb(scene, out_path):
         pack_glb.add_detail_file(out_path, detail)
         # P34's lines as polylines, for the walk's tram.
         pack_glb.add_transit_file(out_path, scene.get("transit_lines") or [])
+        pack_glb.add_streets_file(out_path, scene.get("street_lines") or [])
         print(f"wrote {out_path} (packed {before} primitives into {after}, plus {n_trees} instanced trees, "
               f"{len(detail.get('openings', []))} openings on {len(detail.get('walls', []))} walls, "
               f"{len(detail.get('shops', []))} shop fronts)")

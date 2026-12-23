@@ -182,6 +182,51 @@ the edge of the site on one side.
 **Not checked.** Fire access. The streets leave 20 feet clear, the width the International
 Fire Code asks for. Nobody has asked Norfolk's fire marshal.
 
+## The street itself, after El Born's
+
+**The problem.** The shop fronts had awnings, signs, planters and tables, and stood on one flat
+brown sheet. Barcelona gave us the shape of the streets. What's underfoot and on the walls was
+still missing.
+
+**What we looked at.** Twenty photographs of twelve streets and squares in El Born, from
+Wikimedia Commons, all openly licensed. Most are from 2010 and 2011, a few from 2017 to 2024.
+This is reading by eye, from a small set. Then two counts to check it against: the city's own
+inventory of its benches and bollards (Open Data BCN, CC BY 4.0), and OpenStreetMap for the
+length and paving of the walking lanes (© OpenStreetMap contributors, ODbL).
+
+| | Read by eye | Counted |
+|---|---|---|
+| Floor | Stone slabs in rows across the lane, wall to wall, no curb | 68% of El Born's lane length is mapped as paving stones, 10% asphalt, 5% setts, and 16% isn't recorded |
+| Water | The middle is the low line, with iron grates and covers along it | |
+| Light | Iron lanterns on brackets, about as high as the first balcony. Posts only in squares and on the Passeig del Born | |
+| Doors | A worn stone at the sill | |
+| Seats | In the squares | 44 benches: 27 in squares, 3 in lanes |
+| Posts | A few across the mouth of a lane, or a row down one side | 1,116 bollards, 552 of them in lanes. A third of those stand within 12 m of a street with cars |
+| Trees | In the squares, or one big pot where a lane widens. None in the narrow lanes | |
+
+**Therefore,** in the walk (`public/sparrow/streetfloor.js`):
+
+- **Walking streets** are stone slabs in rows across the way you walk, wall to wall. The low
+  line runs down the middle with a grate every 16 m.
+- **Squares** have smaller stones, laid along their longest walls. The seats are here, and two
+  lamp posts where they fit.
+- **Lanterns** hang on the walls of the walking streets, on one side and then the other. One goes
+  up only where there's a real wall with no window, door or porch in its way.
+- **Every door** at the ground has a stone in front of it.
+- **Iron posts** stand across a walking street only where it meets one that wheels use, 1.4 to
+  1.5 m apart on a 10 m street: room for a wheelchair, not for a car.
+- **Green streets** are P51's: grass over the whole street, with stones set into it.
+
+**Ours.** The size and color of every stone, and the spacing of the lanterns, grates and posts.
+We read the photographs for what's there, not for measurements.
+
+**Where we differ from El Born.** Half its bollards stand along its lanes, holding cars to one
+side. Ours stand only at the mouths, because cars aren't let in.
+
+**Not worked out.** The plan has no levels, so the low line is drawn, not drained. A fire engine
+has to get past the posts, so some must lift out or fold down. That's another question for the
+fire marshal.
+
 ## Porches where they fit
 
 A house gets a porch if it can be six feet deep (P167: "less than six feet deep are hardly

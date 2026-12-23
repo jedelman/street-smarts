@@ -16,6 +16,7 @@ import { buildBenches, buildPeople } from "./people.js";
 import { buildTrees } from "./trees.js";
 import { buildFrontages } from "./frontages.js";
 import { buildLamps } from "./lamps.js";
+import { layStones, hangLanterns, furnish } from "./streetfloor.js";
 import { seeThrough, solid, update as updateSee } from "./seethrough.js";
 import { loadWalkMask } from "./walkmask.js";
 import { loadSignFaces } from "./signs.js";
@@ -129,6 +130,7 @@ let wetland = null; // P64's ponds and marsh, dressed: cattails, lily pads, cypr
 let panels = null, plan = null; // the flyout panels, the site map's image
 let peek = null; // a panel offered in context (surface below)
 let lamps = null; // streetlights (lamps.js)
+let street = null; // the streets' own stones, lanterns and posts, where the model carries its streets' lines (streetfloor.js)
 let buildings = null; // the buildings as measured, streamed (measured.js)
 let lastPlace = null; // the last place touched that has a card
 let lastLot = null; // the last lot touched (a parcel), card or not: where Money and Day to day speak from
@@ -230,6 +232,17 @@ let present = [];
   if (site.detail) frontages = buildFrontages(scene, site.detail, { coarse: COARSE, measured: !!buildings, uses: new Map(site.elements.filter((e) => e.uses).map((e) => [e.source, e.uses])) });
   // The streetlights a site's data places (Ghent's, from Dominion's records).
   if (site.detail && site.detail.lights.length) lamps = buildLamps(scene, site.detail.lights, { coarse: COARSE });
+  // Where the model carries its streets' lines (Eastside): their stones, and the lanterns, doorstones and posts.
+  if (site.detail && site.streets.length) {
+    layStones(site, site.streets, { coarse: COARSE });
+    const lanterns = hangLanterns(site.streets, site.detail, (x, y, z, dx, dz, far) => {
+      const hit = site.raycastFirst(_ray.set(_tmp.set(x, y, z), _tmp2.set(dx, 0, dz)), far);
+      return hit ? { point: hit.point, el: site.elementOfHit(hit) } : null;
+    });
+    lamps = buildLamps(scene, [...site.detail.lights, ...lanterns, ...squareLights()], { coarse: COARSE });
+    street = furnish(scene, site.streets, site.detail, openStreet, { coarse: COARSE });
+    street.lanterns = lanterns.length;
+  }
   // What stands up (buildings, roofs, canopies, trees, every front's parts and the lamps) thins out by its normals
   // where it comes between you and the camera (seethrough.js); the ground, streets and squares never do.
   const STANDING = new Set(["buildings", "canopies", "wall_niches", "context"]);
@@ -237,7 +250,7 @@ let present = [];
     const { groups, kinds } = m.userData;
     if (solid(m.material) && ([...groups].some((g) => STANDING.has(g)) || (kinds.size && [...kinds].every((k) => /^platform_(canopy|post)$/.test(k))))) seeThrough(m.material);
   }
-  for (const m of [...(trees ? trees.meshes : []), ...(frontages ? frontages.meshes : []), ...(lamps ? lamps.meshes : [])]) if (solid(m.material)) seeThrough(m.material);
+  for (const m of [...(trees ? trees.meshes : []), ...(frontages ? frontages.meshes : []), ...(lamps ? lamps.meshes : []), ...(street ? street.meshes : [])]) if (solid(m.material)) seeThrough(m.material);
   applyEra(false);
   // P34's light rail: a tram on the line (the line is data; the timetable is ours).
   if (site.transit.length) tram = buildTram(scene, site.transit[0]);
@@ -259,7 +272,7 @@ let present = [];
   director.crane();
   setupUI();
   $("loading").classList.add("hidden");
-  if (params.has("debug")) window.__walk = { bird, camera, site, benches, people, trees, frontages, get buildings() { return buildings; }, get lamps() { return lamps; }, get walkMask() { return walkMask; }, surface, warp: warpTo, get sculptures() { return sculptures; }, get wetland() { return wetland; }, get tram() { return tram; }, get riding() { return riding; }, placeBird, get chorus() { return chorus; }, get talk() { return talk; }, eavesdrop, touch, tapAt, toggleFlows, get flows() { return flowLines && { model: flowModel, lines: flowLines }; }, get era() { return era; }, toggleEra,
+  if (params.has("debug")) window.__walk = { bird, camera, site, benches, people, trees, frontages, get buildings() { return buildings; }, get lamps() { return lamps; }, get street() { return street; }, get walkMask() { return walkMask; }, surface, warp: warpTo, get sculptures() { return sculptures; }, get wetland() { return wetland; }, get tram() { return tram; }, get riding() { return riding; }, placeBird, get chorus() { return chorus; }, get talk() { return talk; }, eavesdrop, touch, tapAt, toggleFlows, get flows() { return flowLines && { model: flowModel, lines: flowLines }; }, get era() { return era; }, toggleEra,
     state() { return { air: bird.air, onGround: bird.onGround, y: +bird.pos.y.toFixed(2), route: goal && goal.route, up: intent.up, down: intent.down, move: +intent.move.length().toFixed(2), holdDownFor: +holdDownFor.toFixed(2) }; },
     goTo(p) { goal = { point: new THREE.Vector3(p.x, p.y, p.z), el: null, stopDist: 0.6, land: true, arrived: () => { window.__arrived = (window.__arrived || 0) + 1; } }; }, director, get goal() { return goal; }, get tour() { return tour; }, get focus() { return focus; }, governor };
   renderer.setAnimationLoop(frame);
@@ -1498,6 +1511,27 @@ const director = (() => {
   };
 })();
 
+// ---------------------------------------------------------------- posts and lights on the ground
+/** The height of open street or square at a spot, or null: a building's there, a park, or a tree's trunk. */
+function openStreet(x, z, kinds = /^(pedestrian|local|street|plaza)(_grass)?$/) {
+  if (trees && trees.list.some((t) => Math.abs(t.x - x) < 0.7 && Math.abs(t.z - z) < 0.7)) return null;
+  const hit = castDownModel(x, world.floorY + 2.4, z, 8), el = hit && site.elementOfHit(hit);
+  return el && kinds.test(el.kind) ? hit.point.y : null;
+}
+/** Two lamp posts to a square, between where its benches go (placeBenches): the lanes' lanterns hang on their walls. */
+function squareLights() {
+  const out = [];
+  for (const sq of site.elements.filter((e) => e.kind === "plaza" && e.center && patternsOf(e).includes(61))) {
+    const r = Math.min(sq.box.max.x - sq.box.min.x, sq.box.max.z - sq.box.min.z) * 0.33;
+    if (r < 2) continue;
+    for (const a of [0.3 + Math.PI / 4, 0.3 + (5 * Math.PI) / 4]) {
+      const x = sq.center.x + Math.sin(a) * r, z = sq.center.z + Math.cos(a) * r;
+      if ([[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].every(([i, j]) => openStreet(x + i, z + j, /^plaza$/) != null)) out.push([x, z, "colonial", "fiberglass", 0]);
+    }
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------- benches and people
 /**
  * Benches where the patterns ask for sitting: around each P126 "something
@@ -1735,6 +1769,7 @@ function frame() {
   if (trees && eraHides("trees")) for (const m of trees.meshes) m.visible = false;
   if (frontages && eraHides("detail")) for (const m of frontages.meshes) m.visible = false;
   if (lamps) lamps.update(camera);
+  if (street) street.update(camera);
   if (flowLines) flowLines.update(t, dt);
   waterTime.value = t;
   if (wetland) wetland.update(t);

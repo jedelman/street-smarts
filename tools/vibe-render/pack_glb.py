@@ -572,6 +572,31 @@ def add_transit_file(path, lines):
     write_glb(path, add_transit(gltf, lines), bin_chunk)
 
 
+# --- Streets -------------------------------------------------------------------
+#
+# Each street's line, for the floor the walk lays on it (public/sparrow/streetfloor.js):
+# `extras.streetSmarts.streets` is {version, fields, rows: [[id, kind, surface, width,
+# [x0, z0, x1, z1, ...]], ...]} in glTF axes. Kind, surface and width are the plan's.
+
+def add_streets(gltf, streets):
+    if not streets:
+        return gltf
+    table = gltf["nodes"][0]["extras"]["streetSmarts"]
+    table["streets"] = {
+        "version": 1, "fields": ["id", "kind", "surface", "width", "points"],
+        "rows": [[s["id"], s["kind"], s.get("surface"), round(s["width"], 2),
+                  [c for x, y in s["points"] for c in (round(x, 2), round(-y, 2))]] for s in streets],
+    }
+    return gltf
+
+
+def add_streets_file(path, streets):
+    if not streets:
+        return
+    gltf, bin_chunk = read_glb(path)
+    write_glb(path, add_streets(gltf, streets), bin_chunk)
+
+
 def pack_file(in_path, out_path=None, elements_by_name=None):
     gltf, bin_chunk = read_glb(in_path)
     before = sum(len(m["primitives"]) for m in gltf.get("meshes", []))
