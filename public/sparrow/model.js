@@ -167,6 +167,9 @@ function takeApart(piece, apart, masses) {
   return { ...piece, ranges };
 }
 
+/** A lawn's color, a bed's or a leafy floor's: as much green as red, and well more than blue. */
+const isGrass = ({ r, g, b }) => r <= g * 1.12 && b < g * 0.6;
+
 function assemble({ elements, pieces }, apart = null) {
   const masses = new Map();
   if (apart) pieces = pieces.map((p) => takeApart(p, apart, masses)).filter(Boolean);
@@ -239,6 +242,7 @@ function assemble({ elements, pieces }, apart = null) {
     cg.setAttribute("position", pos);
     cg.setAttribute("element", new THREE.BufferAttribute(vertEl, 1));
     cg.setIndex(idx);
+    cg.setAttribute("green", new THREE.BufferAttribute(new Uint8Array(pos.count).fill(isGrass(color) ? 1 : 0), 1));
     colliderGeos.push({ cg, era });
   }
 
@@ -276,6 +280,11 @@ function assemble({ elements, pieces }, apart = null) {
       if (!hit || !hit.face) return null;
       const e = (hit.of || this.bvh).geometry.attributes.element.getX(hit.face.a);
       return e >= 0 ? elements[e] : null;
+    },
+    /** Whether a raycastFirst hit landed on grass or planting, by its color (a yard's lawn and its drive are one element). */
+    greenAt(hit) {
+      const g = hit && hit.face && (hit.of || this.bvh).geometry.attributes.green;
+      return !!g && g.getX(hit.face.a) > 0;
     },
   };
 }

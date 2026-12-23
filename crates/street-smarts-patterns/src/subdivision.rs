@@ -313,7 +313,7 @@ pub fn apply_subdivision(nbhd: &Neighborhood, sub: &Subdivision) -> Neighborhood
     new_pattern_fields.extend(sub.new_fields.iter().cloned());
 
     let mut new_trees = nbhd.trees.clone();
-    new_trees.extend(sub.new_trees.iter().cloned());
+    put(&mut new_trees, &sub.new_trees, |t| &t.id);
 
     let mut new_ground_cover = nbhd.ground_cover.clone();
     new_ground_cover.extend(sub.new_ground_cover.iter().cloned());

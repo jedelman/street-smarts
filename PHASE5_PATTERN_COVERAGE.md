@@ -528,3 +528,6 @@ Behind a Cornice. `docs/local-patterns.md` holds their evidence, what each one c
 detectors corrected along the way. With G3 in place this site's plan has no sloped roof, so
 P117 and P162 score 0 and P116 has nothing to judge. Their operators still run wherever a roof is
 sloped.
+
+**2026-12-23 update.** G4 A Long Park with Houses on Both Sides and G5 A Tree for Its Place run in the
+pipeline too. G5 gives every tree a native species; no detector reads species yet.

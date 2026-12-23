@@ -4,7 +4,7 @@ A pattern language belongs to a place. Alexander's patterns are where this one s
 and Eastside Commons is in Norfolk, Virginia, so some of its patterns should come from
 Norfolk.
 
-These four come from **Ghent**, five miles from the site. They're lettered (G1 to G4)
+These five come from **Ghent**, five miles from the site. They're lettered (G1 to G5)
 so nobody mistakes them for Alexander's. Two more things on this page aren't from Ghent:
 the walking streets and squares, which learn from El Born in Barcelona.
 
@@ -35,6 +35,7 @@ Only totals are published here, never one address's reading.
 | Long park panels (9, the assessor's "Norfolk Parks" class) | median 30 m wide, 65 to 155 m long; on 8 of the 9, houses line 56 to 90% of the length |
 | House front to house front across a park | median 73.5 m |
 | Tree crowns over the parks | median 36% of the ground, about 11 trees per 100 m of park |
+| Trees on a block (108 blocks with eight or more identified, in the [city's tree inventory](https://data.norfolk.gov/d/cmvv-agyb)) | the commonest kind is 40% of them, among six kinds (medians); on 38 blocks one kind is more than half |
 
 ## G1. A front of its own
 
@@ -116,6 +117,36 @@ would take the ground of about another block.
 
 **Ours, not Ghent's.** Which way the runs go, how many there are, and which ones swell.
 Ghent's follow filled creeks and streetcar boulevards.
+
+## G5. A tree for its place
+
+**The problem.** P171 Tree Places says to plant trees "according to their nature" and names no
+species, so ours had none. A plan with no species can't say what the birds will eat, what November
+looks like, or whether a tree will stand in ground as wet as this.
+
+**Therefore:** give each street, and the ring round each square, a kind of its own for half its
+trees, and mix the rest. The next street gets another kind. Plant only natives on
+[Norfolk's own list](https://norfolk.gov/DocumentCenter/View/77572/Plant-List). Along streets and
+near water, plant only what stands wet ground.
+
+| Where | What |
+|---|---|
+| Streets | Willow oak, swamp white oak, hackberry, blackgum, river birch, bald cypress |
+| Round a square | Redbud, holly, dogwood, sweetbay, hornbeam, serviceberry |
+| The one spreading tree in a square | Live oak |
+| Groves on open ground | Loblolly pine, southern red oak, holly, persimmon, redcedar, southern magnolia |
+| Within 14 m of water | River birch, sweetbay, blackgum, loblolly pine |
+| In the shallows | Bald cypress |
+
+The plan's 2,167 trees come out as 18 kinds. The most common, bald cypress, is 9% of them, and oaks
+together are 18%, so one pest or disease can't take most of the canopy.
+
+**Ours, not Ghent's.** Half, where Ghent's median is 40%, so that an avenue reads as one. Which kinds go
+in which place. Two trees the city plants a lot of are left out on purpose. Crape myrtle comes from Asia
+and is already 39,728 of the city's 92,039 trees. Water oak is its most common tree after that, and
+with it in the mix oaks went over a fifth.
+
+**Not checked.** The sizes are still P171's, not what each kind grows to. Nobody has tested the soil.
 
 ## Walking streets and a chain of squares
 
@@ -216,9 +247,23 @@ length and paving of the walking lanes (© OpenStreetMap contributors, ODbL).
 - **Iron posts** stand across a walking street only where it meets one that wheels use, 1.4 to
   1.5 m apart on a 10 m street: room for a wheelchair, not for a car.
 - **Green streets** are P51's: grass over the whole street, with stones set into it.
+- **Beds** run beside the green streets, in the two metres of rough grass between the lane and
+  whatever is next to it, and along blank walls. The walk
+  plants 416 of them beside the lanes, 2.7 km (1.6 miles) in all, and 56 at walls: about 6,900
+  plants. They're nine kinds native to [southeast Virginia](https://www.plantvirginianatives.org/native-plants-for-southeast-virginia):
+  inkberry, wax myrtle, sweetspire, sweet pepperbush, winterberry, beautyberry, switchgrass, little
+  bluestem and Christmas fern. Each bed has two kinds, chosen by whether it gets sun. Nothing is
+  planted in the lane, in front of a door or a shop window, or round a trunk.
 
 **Ours.** The size and color of every stone, and the spacing of the lanterns, grates and posts.
 We read the photographs for what's there, not for measurements.
+
+**The birds** are for company, and no score counts them. They're nineteen of the kinds
+[Dawn Chorus](https://jason-edelman.org/dawn-chorus/) lists for Norfolk: the ones that live here all
+year, and three that come for the winter. Each is where it would be. White-throated sparrows are at the
+foot of the beds, waxwings in the winterberries, goldfinches on the switchgrass, a kingfisher in a
+tree over the pond, house sparrows by the benches and the shop doors. How many of each there are is
+ours. You can be any of them, and the ones of your own kind answer when you sing.
 
 **Where we differ from El Born.** Half its bollards stand along its lanes, holding cars to one
 side. Ours stand only at the mouths, because cars aren't let in.
@@ -344,7 +389,8 @@ their pattern, and every plan was scored again with the corrected ones.
   has to be 150 feet across on the ground, for 60,000 square feet of it. This raised both
   plans: under the old rule the plan before scored 0.50 and this one would score about 0.43.
 - **P122** takes a walking street's own paving as the street, now that streets change width.
-- **P51** doesn't ask for grass on a street no wheels use.
+- **P51** doesn't ask for grass on a street no wheels use. The beds beside the green streets are drawn in the walk only,
+  so no score counts them.
 
 ## Seen in Ghent, not built yet
 

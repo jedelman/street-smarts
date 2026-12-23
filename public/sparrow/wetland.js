@@ -180,7 +180,7 @@ export function buildWetland(scene, site, trees, drop, { coarse = false } = {}) 
   });
 
   return {
-    meshes, herons, counts: { stalks: stalks.length, tufts: tufts.length, pads: pads.length, knees: knees.length, herons: blues.length, egrets: whites.length, moss: moss.length, logs: logs.length, turtles: turtles.length },
+    meshes, herons, stalks, counts: { stalks: stalks.length, tufts: tufts.length, pads: pads.length, knees: knees.length, herons: blues.length, egrets: whites.length, moss: moss.length, logs: logs.length, turtles: turtles.length },
     /** The herons and egrets shift their weight and turn a little now and then. */
     update(t) {
       for (const [mesh, list] of [[heronMesh, blues], [egretMesh, whites]]) {

@@ -45,6 +45,7 @@ use street_smarts_patterns::p9_scattered_work::{P9ScatteredWork, P9Params};
 use street_smarts_patterns::p64_pools_and_streams::{P64Params, P64PoolsAndStreams};
 use street_smarts_patterns::g01_a_front_of_its_own::G1AFrontOfItsOwn;
 use street_smarts_patterns::g02_brick_no_two_alike::G2BrickNoTwoAlike;
+use street_smarts_patterns::g05_a_tree_for_its_place::G5ATreeForItsPlace;
 use street_smarts_patterns::g03_flat_roof_behind_a_cornice::{G3FlatRoofBehindACornice, G3Params};
 use street_smarts_patterns::pipeline::{
     site_g1_params, site_g4_params, site_p21_params, site_p29_params, site_p37_params, site_p52_params, site_p61_params, site_p95_params, site_p96_params, site_p119_params,
@@ -217,6 +218,8 @@ pub fn run_corrected_pipeline_via_ledger(
     try_run(store, &P172GardenGrowingWild, "*", &P172Params::defaults().as_map(), seed, &mut cur, &mut commits);
     try_run(store, &P64PoolsAndStreams, "*", &P64Params::defaults().as_map(), seed, &mut cur, &mut commits);
     try_run(store, &P171TreePlaces, "*", &P171Params::defaults().as_map(), seed, &mut cur, &mut commits);
+    // Local pattern G5: a species for each of them.
+    try_run(store, &G5ATreeForItsPlace, "*", &Default::default(), seed, &mut cur, &mut commits);
 
     (cur, commits)
 }

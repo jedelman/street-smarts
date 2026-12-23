@@ -4,6 +4,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { treeOf } from "../../public/sparrow/treeform.js";
+import { TREES } from "../../public/sparrow/species.js";
+import { answerOf, nounOf, patternsOf } from "../../public/sparrow/answers.js";
 
 const read = (p) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
 const habits = [...read("public/sparrow/grove.js").match(/export const HABITS = \{([\s\S]*?)\n\};/)[1].matchAll(/^ {2}(\w+): /gm)].map((m) => m[1]);
@@ -36,4 +38,25 @@ test("a site grows its trees from a scan or by habit, not both", () => {
     assert.ok(site.trees === undefined || site.trees === "grown", `${id}: ${site.trees}`);
     assert.ok(!(site.trees && site.crowns), `${id}: one or the other`);
   }
+});
+
+// Local pattern G5's kinds: the pattern names them, the model colors them, and the walk grows and describes them.
+const named = [...read("crates/street-smarts-patterns/src/g05_a_tree_for_its_place.rs").split("#[cfg(test)]")[0].matchAll(/\("([A-Z][A-Za-z ]+)", "[A-Z][a-z]+"\)/g)].map((m) => m[1]);
+test("every kind the plan plants is known to the walk and to the model, and nothing else is", () => {
+  const kinds = [...new Set(named)].sort();
+  assert.ok(kinds.length >= 15, `read the kinds: ${kinds}`);
+  assert.deepEqual(Object.keys(TREES).sort(), kinds);
+  const colored = [...read("tools/vibe-render/pack_glb.py").match(/^SPECIES = \{([\s\S]*?)^\}/m)[1].matchAll(/^ {4}"([^"]+)": \("#/gm)].map((m) => m[1]);
+  assert.deepEqual(colored.sort(), kinds);
+  for (const [name, t] of Object.entries(TREES)) assert.ok(habits.includes(t.form) && /^#[0-9a-f]{6}$/.test(t.bark) && t.line.length < 110, name);
+});
+
+test("a tree of a known kind grows and answers as its kind; a surveyed one keeps the form its survey gave", () => {
+  assert.equal(treeOf({ at, half, kind: "avenue", species: "River Birch" }).spec.form, TREES["River Birch"].form);
+  assert.equal(treeOf({ at, half, kind: "crape", species: "Willow Oak" }).spec.form, "crape");
+  const el = { group: "trees", kind: "avenue", source: "p171_avenue_0007", typology: "American Holly", facts: null };
+  assert.equal(nounOf(el), "American holly");
+  assert.deepEqual(answerOf(el).slice(0, 2), ["An American holly, in an avenue.", TREES["American Holly"].line]);
+  assert.deepEqual(patternsOf(el), ["G5", 171]);
+  assert.equal(nounOf({ ...el, typology: null }), "tree in an avenue", "an older model, with no kinds");
 });

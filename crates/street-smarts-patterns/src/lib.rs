@@ -19,6 +19,7 @@ pub mod g01_a_front_of_its_own;
 pub mod g02_brick_no_two_alike;
 pub mod g03_flat_roof_behind_a_cornice;
 pub mod g04_a_long_park_with_houses_on_both_sides;
+pub mod g05_a_tree_for_its_place;
 pub mod language_graph;
 pub mod parameters;
 pub mod path_network;

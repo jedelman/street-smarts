@@ -1966,7 +1966,7 @@ def build_scene(nbhd, context_path=None, include_interior_walls=False, punch_rea
     for t in nbhd.get("trees", []):
         x, y = project(t["location"]["lng"], t["location"]["lat"], origin_lng, origin_lat)
         trees.append({"id": t["id"], "x": x, "y": y, "height_m": t["height_m"],
-                      "crown_radius_m": t["crown_radius_m"], "form": t.get("form") or "grove",
+                      "crown_radius_m": t["crown_radius_m"], "form": t.get("form") or "grove", "typology": t.get("species"),
                       "z": next((h - PLAZA_THICKNESS_M for h in (g.height(x, y) for g in sunk.values()) if h is not None), 0.0)})
 
     # Streets -- thin slabs along the centerline, row_width_m wide, or wall to wall.
@@ -2328,7 +2328,7 @@ def draw_trees(ax, trees, center=None, radius=None):
         crown = place(crown_p, inst["crown_s"][i], inst["crown_t"][i], inst["rot"][i])
         trunk = place(trunk_p, inst["trunk_s"][i], inst["trunk_t"][i], inst["rot"][i])
         shade = 0.85 + 0.3 * pack_glb._hash01(t["id"], "shade")
-        crown_rgb = tuple(min(1.0, v * shade) for v in mcolors.to_rgb(pack_glb.TREE_CROWN_COLORS.get(t["form"], "#3f6b35")))
+        crown_rgb = tuple(min(1.0, v * shade) for v in mcolors.to_rgb(pack_glb.crown_color(t)))
         faces = np.concatenate([trunk, crown])
         rgba = np.concatenate([shade_faces(trunk, trunk_rgb, 1.0), shade_faces(crown, crown_rgb, 0.97)])
         ax.add_collection3d(Poly3DCollection(faces, facecolors=rgba, edgecolor="none"))

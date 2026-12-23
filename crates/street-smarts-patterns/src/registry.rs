@@ -4,6 +4,7 @@ use crate::block_grouping::BlockGrouping;
 use crate::building_shape::BuildingShape;
 use crate::g01_a_front_of_its_own::G1AFrontOfItsOwn;
 use crate::g04_a_long_park_with_houses_on_both_sides::G4ALongPark;
+use crate::g05_a_tree_for_its_place::G5ATreeForItsPlace;
 use crate::g02_brick_no_two_alike::G2BrickNoTwoAlike;
 use crate::g03_flat_roof_behind_a_cornice::G3FlatRoofBehindACornice;
 use crate::p21_four_story_limit::P21FourStoryLimit;
@@ -163,6 +164,7 @@ pub fn all_operators_v01() -> Vec<Box<dyn DynOperator>> {
         Box::new(P172GardenGrowingWild),
         Box::new(P64PoolsAndStreams),
         Box::new(P171TreePlaces),
+        Box::new(G5ATreeForItsPlace),
     ]
 }
 

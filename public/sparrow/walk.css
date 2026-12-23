@@ -169,6 +169,22 @@
   #intro .fine { font-size: 0.76rem; margin-top: 0.8rem; }
   #intro a { color: var(--accent); }
   @media (max-width: 640px) { #intro { place-items: end center; } }
+  /* On a short screen the box scrolls; the way in stays in view. */
+  @media (max-height: 760px) { #intro .row { position: sticky; bottom: -1rem; margin: 0.6rem -1.25rem 0; padding: 0.7rem 1.25rem; background: #211d18; } }
+
+  /* Which bird to be: plates like a field guide's, in a strip in the intro and a grid in the panel (birdpicker.js). */
+  .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+  .birds { border: 0; margin: 0.8rem 0 0; padding: 0; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(6.4rem, 1fr)); gap: 0.55rem; }
+  .birds.strip { display: flex; gap: 0.5rem; overflow-x: auto; margin: 0.5rem -1.25rem 0.3rem; padding: 0.2rem 1.25rem 0.5rem; scroll-padding: 0 1.25rem; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.25) transparent; }
+  .birds.strip .bird { flex: 0 0 6.6rem; }
+  .bird { position: relative; display: block; cursor: pointer; color: var(--muted); font-size: 0.74rem; line-height: 1.25; text-align: center; }
+  .bird input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  .bird canvas { display: block; width: 100%; height: auto; aspect-ratio: 168 / 132; margin-bottom: 0.3rem; border-radius: 6px; background: #ded3bd; outline: 2px solid transparent; outline-offset: 2px; transition: background 0.2s ease-out; }
+  .bird:hover canvas { background: #ece3d0; }
+  .bird input:checked ~ canvas { background: #f4ecda; outline-color: var(--accent); }
+  .bird input:checked ~ span { color: var(--ink); }
+  .bird input:focus-visible ~ canvas { outline-color: var(--ink); }
+  .about-bird .lede i { color: var(--muted); }
 
   #hint {
     position: fixed; z-index: 9; left: 50%; top: 4.2rem; transform: translateX(-50%);

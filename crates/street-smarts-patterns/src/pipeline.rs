@@ -1,6 +1,6 @@
 //! The corrected pipeline, end to end: Alexander's own pattern numbering
 //! (29 < 37 < 52 < 61 < 95 < 107) run in that order, with four local
-//! patterns from Ghent among them (G1 to G4, `docs/local-patterns.md`),
+//! patterns from Ghent among them (G1 to G5, `docs/local-patterns.md`),
 //! instead of the old pipeline's
 //! P95 -> BlockGrouping -> PathNetwork -> P107 -> P61.
 //!
@@ -304,6 +304,9 @@
 //!      all clear of buildings, streets and markers. Last, because trees
 //!      fit the finished plan (the pattern's "shape the buildings to the
 //!      trees" half isn't modeled). See p171_tree_places's own module doc.
+//!   33a. G5 A Tree for Its Place (once, site-scale): a species for every
+//!      tree, from Norfolk's own list of natives, half of each street's its
+//!      own kind. See g05's own module doc.
 //!
 //! This is the single real orchestration function; `tests/corrected_pipeline.rs`
 //! is the proof it composes end to end on real data, and `examples/dump_pipeline.rs`
@@ -314,6 +317,7 @@
 //! plan. The settings only this plan uses are the `*_params` functions below.
 
 use crate::g04_a_long_park_with_houses_on_both_sides::{G4ALongPark, G4Params};
+use crate::g05_a_tree_for_its_place::G5ATreeForItsPlace;
 use crate::p21_four_story_limit::{P21FourStoryLimit, P21Params};
 use crate::g01_a_front_of_its_own::{G1AFrontOfItsOwn, G1Params};
 use crate::g02_brick_no_two_alike::G2BrickNoTwoAlike;
@@ -913,6 +917,11 @@ pub fn run_corrected_pipeline_with_p37_traced(
     if let Ok(sub171) = P171TreePlaces.apply(&nbhd, "*", &P171Params::defaults(), seed) {
         nbhd = apply_subdivision(&nbhd, &sub171);
         trace.push(P171TreePlaces.name());
+    }
+    // Local pattern G5: a species for each of them.
+    if let Ok(g5) = G5ATreeForItsPlace.apply(&nbhd, "*", &NoParams, seed) {
+        nbhd = apply_subdivision(&nbhd, &g5);
+        trace.push(G5ATreeForItsPlace.name());
     }
 
     (nbhd, trace)

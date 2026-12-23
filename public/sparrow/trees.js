@@ -94,7 +94,7 @@ function roundTrees(scene, { crowns, trunks, base }, elements, groundAt, shadowT
     crowns.getMatrixAt(i, m);
     m.decompose(p, q, s);
     // The crown's own height (s.y: CROWN_SQUASH crown radii for most trees, more for P64's tall, narrow cypress).
-    list.push({ x: p.x, z: p.z, cy: p.y, r: s.x, top: p.y + s.y, el: elements[base + i] || null });
+    list.push({ x: p.x, z: p.z, cy: p.y, r: s.x, top: p.y + s.y, el: elements[base + i] || null, i });
   }
 
   const uTime = { value: 0 };
@@ -179,6 +179,15 @@ function roundTrees(scene, { crowns, trunks, base }, elements, groundAt, shadowT
       if (hit) hit.el = elements[elementAttr.getX(hit.face.a)] || null;
       return hit;
     },
+    /** How high tree `t`'s crown is over (x, z), as it's drawn up close: -Infinity past its edge. */
+    topOf(t, x, z) {
+      crowns.getMatrixAt(t.i, m);
+      const ray = new THREE.Ray(new THREE.Vector3(x, t.top + 5, z), new THREE.Vector3(0, -1, 0)).applyMatrix4(m.clone().invert()), c = crowns.geometry.attributes.position, idx = crowns.geometry.index;
+      const at = (k, out) => out.fromBufferAttribute(c, idx ? idx.getX(k) : k), a = new THREE.Vector3(), b = new THREE.Vector3(), d = new THREE.Vector3(), hit = new THREE.Vector3();
+      let top = -Infinity;
+      for (let k = 0, n = idx ? idx.count : c.count; k < n; k += 3) if (ray.intersectTriangle(at(k, a), at(k + 1, b), at(k + 2, d), false, hit)) top = Math.max(top, hit.applyMatrix4(m).y);
+      return top;
+    },
     /** The breeze, and each chunk's crowns near or far by the camera's distance. */
     update(t, camera) {
       uTime.value = t;
@@ -202,7 +211,7 @@ function plantGrove(scene, { crowns, trunks, base }, elements, groundAt, shadowT
   for (let i = 0; i < crowns.count; i++) {
     crowns.getMatrixAt(i, m);
     m.decompose(p, q, s);
-    const el = elements[base + i] || null, of = treeOf({ at: p.toArray(), half: s.toArray(), kind: el?.kind, dbh: el?.floors, clumps: shapes[i] });
+    const el = elements[base + i] || null, of = treeOf({ at: p.toArray(), half: s.toArray(), kind: el?.kind, dbh: el?.floors, species: el?.typology, clumps: shapes[i] });
     const { x, y, R, T } = of.spec, leaf = new THREE.Color(FORM_COLORS.grove), bark = new THREE.Color(of.bark);
     if (crowns.instanceColor) crowns.getColorAt(i, leaf);
     const grown = growTree(of.spec);

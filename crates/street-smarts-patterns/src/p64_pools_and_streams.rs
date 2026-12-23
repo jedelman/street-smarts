@@ -450,6 +450,7 @@ impl PatternOperator for P64PoolsAndStreams {
                 height_m: rng.range(13.0, 19.0),
                 crown_radius_m: rng.range(2.6, 3.8),
                 form: CYPRESS.into(),
+                species: None,
             });
             true
         };
