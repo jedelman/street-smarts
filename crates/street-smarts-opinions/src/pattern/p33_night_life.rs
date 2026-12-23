@@ -21,12 +21,9 @@
 //! (clustered near each other), Alexander's other real, geometric
 //! prescription in this same pattern.
 //!
-//! `value` = fraction of commercial parcels with at least one other
-//! commercial parcel within `cluster_threshold_m` (default 60m).
-//! `NoView` if fewer than 2 commercial parcels exist -- clustering needs
-//! at least a pair. No operator in this pipeline currently produces
-//! `use_category: "commercial"` at all, so this is `NoView` on every
-//! real pipeline output today, same as its siblings.
+//! `value` = fraction of shops with at least one other within 60 m. A shop is a shop
+//! door (`uses::shops`), or a parcel tagged commercial where there are no doors.
+//! `NoView` if there are fewer than two.
 
 use std::collections::BTreeMap;
 use street_smarts_core::geometry::haversine_m;
@@ -59,7 +56,7 @@ impl Opinion for P33NightLife {
     fn evaluate(&self, n: &Neighborhood) -> OpinionOutput {
         let timer = Timer::start();
 
-        let commercial: Vec<_> = { let uses = crate::uses::Uses::of(n); n.parcels.iter().filter(|p| uses.is_commercial(p)).collect() };
+        let commercial = crate::uses::shops(n);
         if commercial.len() < 2 {
             return OpinionOutput::NoView {
                 reason: format!(
@@ -70,7 +67,7 @@ impl Opinion for P33NightLife {
             };
         }
 
-        let centroids: Vec<_> = commercial.iter().map(|p| p.polygon.centroid()).collect();
+        let centroids: Vec<_> = commercial.iter().map(|p| p.at).collect();
         let n_clustered = centroids.iter().enumerate()
             .filter(|(i, c)| centroids.iter().enumerate().any(|(j, other)| *i != j && haversine_m(c, other) <= CLUSTER_THRESHOLD_M))
             .count();
@@ -80,15 +77,15 @@ impl Opinion for P33NightLife {
         sub_scores.insert("clustered_fraction".into(), value);
 
         let mut details: BTreeMap<String, String> = BTreeMap::new();
-        details.insert("n_commercial_parcels".into(), commercial.len().to_string());
+        details.insert("n_shops".into(), commercial.len().to_string());
         details.insert("n_clustered".into(), n_clustered.to_string());
         details.insert("cluster_threshold_m".into(), format!("{CLUSTER_THRESHOLD_M:.0}"));
 
         OpinionOutput::Value {
             value,
             method_summary: format!(
-                "{} commercial parcel(s); {}/{} ({:.0}%) sit within {:.0}m of another commercial \
-                 parcel, forming a real cluster.",
+                "{} shop(s); {}/{} ({:.0}%) sit within {:.0}m of another, \
+                 forming a real cluster.",
                 commercial.len(), n_clustered, commercial.len(), value * 100.0, CLUSTER_THRESHOLD_M
             ),
             sub_scores,
@@ -97,9 +94,7 @@ impl Opinion for P33NightLife {
                 "Cannot check 'open at night' at all -- no operating-hours data exists anywhere in \
                  this pipeline's schema, and inventing one wouldn't be real evidence. Checks the \
                  'knit together' clustering claim only.".into(),
-                "No operator in this pipeline currently produces use_category: \"commercial\", so \
-                 this is NoView on every real pipeline output today -- same real gap \
-                 p32_shopping_street.rs and p46_market_of_many_shops.rs already document.".into(),
+                "A shop is any shop door on the plan. Nothing here knows what it sells or its hours.".into(),
                 "Doesn't check 'distributed evenly throughout the community' -- a single tight \
                  cluster of commercial parcels scores identically to several smaller ones spread \
                  across the site.".into(),

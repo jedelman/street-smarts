@@ -492,6 +492,8 @@ def add_trees_file(path, trees):
 #             front meets the street ("storefront", or "house", "flats" and
 #             "institution", which keep their doors and windows), the business,
 #             the element's source and the first floor's height (tools/ghent)
+#   doors     rows of [building, color]: a house's own door, where a pattern
+#             chose its color (local pattern G2)
 # About 120 KB for clean_baseline's 9,784 openings.
 
 def add_detail(gltf, bin_chunk, detail):
@@ -532,6 +534,9 @@ def add_detail(gltf, bin_chunk, detail):
                   "rows": [[x["wall"], r2(x["lo"]), r2(x["hi"]), r2(x["door"]), r2(x["door_width"]), r2(x["door_height"]),
                             1 if x.get("arcade") else 0, 1 if x.get("p87") else 0] + extra(x) for x in shops]},
     }
+    if detail.get("doors"):
+        table["detail"]["doors"] = {"fields": ["building", "color"],
+                                    "rows": [[intern(b), color] for b, color in detail["doors"].items()]}
     gltf["buffers"][0]["byteLength"] = len(blob)
     return gltf, bytes(blob)
 
@@ -565,6 +570,31 @@ def add_transit_file(path, lines):
         return
     gltf, bin_chunk = read_glb(path)
     write_glb(path, add_transit(gltf, lines), bin_chunk)
+
+
+# --- Streets -------------------------------------------------------------------
+#
+# Each street's line, for the floor the walk lays on it (public/sparrow/streetfloor.js):
+# `extras.streetSmarts.streets` is {version, fields, rows: [[id, kind, surface, width,
+# [x0, z0, x1, z1, ...]], ...]} in glTF axes. Kind, surface and width are the plan's.
+
+def add_streets(gltf, streets):
+    if not streets:
+        return gltf
+    table = gltf["nodes"][0]["extras"]["streetSmarts"]
+    table["streets"] = {
+        "version": 1, "fields": ["id", "kind", "surface", "width", "points"],
+        "rows": [[s["id"], s["kind"], s.get("surface"), round(s["width"], 2),
+                  [c for x, y in s["points"] for c in (round(x, 2), round(-y, 2))]] for s in streets],
+    }
+    return gltf
+
+
+def add_streets_file(path, streets):
+    if not streets:
+        return
+    gltf, bin_chunk = read_glb(path)
+    write_glb(path, add_streets(gltf, streets), bin_chunk)
 
 
 def pack_file(in_path, out_path=None, elements_by_name=None):

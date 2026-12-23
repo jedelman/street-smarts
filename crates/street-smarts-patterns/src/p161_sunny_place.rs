@@ -385,11 +385,6 @@ impl PatternOperator for P161SunnyPlace {
             "Depth is a bounding-box short-side proxy, not a true 'defined room' shape check -- \
              an irregular sliver could have a misleading bbox short side."
                 .into(),
-            "CROSS-PATTERN REGRESSION: these are small spaces. p60_accessible_green scores the \
-             FRACTION of open-space features meeting a ~5,574 m² minimum, so adding many small \
-             spaces will LOWER p60's 'qualifying_green_size' sub-score even though nothing about \
-             the site's real greens changed."
-                .into(),
         ];
 
         if !n_rejected_clearance.is_empty() {
@@ -484,7 +479,7 @@ mod tests {
             roof: None,
             canopies: vec![],
             roof_segments: vec![],
-            wall_niches: vec![], floor_uses: vec![],
+            wall_niches: vec![], floor_uses: vec![], row: None, finish: None,
         }
     }
 

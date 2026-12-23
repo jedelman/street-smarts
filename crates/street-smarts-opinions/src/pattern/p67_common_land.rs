@@ -25,8 +25,8 @@
 //! # Two sub-scores
 //!
 //! - `area_fraction`: for each `BLOCK_n` parcel, the real area of
-//!   `OpenSpace` tagged `OpenSpaceKind::Common` with id `"{block_id}_common"`
-//!   (P37's own naming convention -- see its module doc) divided by the
+//!   the land its homes share (`courts::common_land`: P37's `"{block_id}_common"`,
+//!   and the courts inside the block, counted since 2026-12-22) divided by the
 //!   block's own area, normalized against the literal 0.25 threshold
 //!   (`min(1.0, fraction / 0.25)`), area-weighted across blocks.
 //! - `proximity`: whether each block's common land actually sits near real
@@ -41,7 +41,8 @@
 
 use std::collections::BTreeMap;
 use street_smarts_core::geometry::haversine_m;
-use street_smarts_core::nir::{Neighborhood, OpenSpaceKind};
+use crate::courts::common_land;
+use street_smarts_core::nir::Neighborhood;
 use street_smarts_core::opinion::{Opinion, OpinionFamily, OpinionOutput, SourceCitation};
 use street_smarts_core::timer::Timer;
 use street_smarts_core::Scope;
@@ -94,16 +95,12 @@ impl Opinion for P67CommonLand {
             }
             total_block_area += block_area;
 
-            let common_id = format!("{}_common", block.id);
-            let common_patch = n.open_space.iter().find(|o| o.id == common_id && o.kind == OpenSpaceKind::Common);
-
-            let fraction = match common_patch {
-                Some(patch) => patch.polygon.area_m2() / block_area,
-                None => {
-                    blocks_with_no_common_land.push(block.id.clone());
-                    0.0
-                }
-            };
+            let shared = common_land(n, &block.id);
+            let common_patch = shared.iter().max_by(|a, b| a.polygon.area_m2().total_cmp(&b.polygon.area_m2()));
+            if shared.is_empty() {
+                blocks_with_no_common_land.push(block.id.clone());
+            }
+            let fraction = shared.iter().map(|o| o.polygon.area_m2()).sum::<f64>() / block_area;
             fraction_weighted_sum += (fraction / ALEXANDER_TARGET_FRACTION).min(1.0) * block_area;
             details.insert(format!("{}.common_fraction", block.id), format!("{:.2}", fraction));
             if fraction < ALEXANDER_TARGET_FRACTION {
@@ -172,9 +169,8 @@ impl Opinion for P67CommonLand {
                  whatever p37_house_cluster's own common_land_fraction default happens to be -- if \
                  that default is ever lowered again, this opinion will score it below 1.0 by \
                  design, not by opinion error. See this module's own doc comment.".into(),
-                "Common land is matched to its source block by id convention \
-                 (\"{block_id}_common\", P37's own naming) -- an OpenSpace tagged Common that a \
-                 future operator names differently won't be found by this opinion.".into(),
+                "Common land is matched to its block by id: P37's \"{block_id}_common\", and the courts \
+                 P107 leaves inside the block. Shared land named any other way won't be found.".into(),
                 "proximity is a straight-line nearest-building distance, not a real walkability/\
                  visibility check, and doesn't confirm the nearby building actually belongs to the \
                  SAME cluster (exact block membership after P108's merges needs the ledger's \
@@ -196,7 +192,7 @@ impl Opinion for P67CommonLand {
 mod tests {
     use super::*;
     use street_smarts_core::geometry::{LngLat, Polygon};
-    use street_smarts_core::nir::{Building, NeighborhoodMeta, OpenSpace, Parcel};
+    use street_smarts_core::nir::{Building, NeighborhoodMeta, OpenSpace, Parcel, OpenSpaceKind};
 
     fn nbhd(parcels: Vec<Parcel>, open_space: Vec<OpenSpace>, buildings: Vec<Building>) -> Neighborhood {
         Neighborhood {
@@ -376,7 +372,7 @@ mod tests {
             interior_cells: vec![],
             wall_thickness_m: None,
             roof: None,
-        canopies: vec![], roof_segments: vec![], wall_niches: vec![], floor_uses: vec![], };
+        canopies: vec![], roof_segments: vec![], wall_niches: vec![], floor_uses: vec![], row: None, finish: None, };
         let n = nbhd(
             vec![block("BLOCK_1", 0.0, 0.0)],
             vec![common_patch("BLOCK_1_common", 0.0, 0.0, 50.0)],
@@ -412,7 +408,7 @@ mod tests {
             interior_cells: vec![],
             wall_thickness_m: None,
             roof: None,
-        canopies: vec![], roof_segments: vec![], wall_niches: vec![], floor_uses: vec![], };
+        canopies: vec![], roof_segments: vec![], wall_niches: vec![], floor_uses: vec![], row: None, finish: None, };
         let n = nbhd(
             vec![block("BLOCK_1", 0.0, 0.0)],
             vec![common_patch("BLOCK_1_common", 0.0, 0.0, 50.0)],

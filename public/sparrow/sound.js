@@ -2,7 +2,9 @@
 // (browsers allow sound only after a gesture). M mutes; remembered on this
 // device. After Dream of the Earth's sound.js.
 
-let ctx = null, master = null, noiseBuf = null, unlocked = false, muted = false;
+import { TONE } from "./murmur.js";
+
+let ctx = null, master = null, voiceBus = null, noiseBuf = null, unlocked = false, muted = false;
 try { muted = localStorage.getItem("street-smarts-muted") === "1"; } catch { /* not remembered */ }
 
 function audio() {
@@ -13,7 +15,14 @@ function audio() {
     ctx = new AC();
     master = ctx.createGain();
     master.gain.value = 0.28;
-    master.connect(ctx.destination);
+    // Nothing gets past this level, however many sounds land at once.
+    const limit = ctx.createDynamicsCompressor();
+    limit.threshold.value = -12; limit.knee.value = 6; limit.ratio.value = 12; limit.attack.value = 0.003; limit.release.value = 0.15;
+    master.connect(limit).connect(ctx.destination);
+    // People talking, all on one fader.
+    voiceBus = ctx.createGain();
+    voiceBus.gain.value = VOICES;
+    voiceBus.connect(master);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
     let x = 12345;
@@ -46,6 +55,8 @@ function noise(t, dur, peak, type, f0, f1, q = 1) {
   s.connect(f).connect(g).connect(master);
   s.start(t); s.stop(t + dur + 0.1);
 }
+/** The voices' fader: a person talking sits level with the sparrow's chirp. */
+const VOICES = 0.6;
 const PENTA = [523.25, 587.33, 659.25, 783.99, 880, 1046.5];
 
 export const sound = {
@@ -56,6 +67,38 @@ export const sound = {
     try { localStorage.setItem("street-smarts-muted", muted ? "1" : "0"); } catch { /* not remembered */ }
     if (muted && ctx) ctx.suspend(); else audio();
     return muted;
+  },
+  /** Someone talking (murmur.js decides the syllables). Returns what stops it. */
+  murmur(syllables, volume = 1) {
+    if (!audio() || !syllables.length) return null;
+    const out = ctx.createGain(), start = ctx.currentTime;
+    out.gain.value = volume;
+    out.connect(voiceBus);
+    for (const s of syllables) {
+      const t = start + s.t, o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = "sawtooth";
+      o.frequency.setValueAtTime(s.from, t);
+      o.frequency.linearRampToValueAtTime(s.to, t + s.dur);
+      const attack = Math.min(0.03, s.dur * 0.25), release = Math.min(0.07, s.dur * 0.4);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(s.gain, t + attack);
+      g.gain.setValueAtTime(s.gain, t + s.dur - release);
+      g.gain.linearRampToValueAtTime(0, t + s.dur);
+      for (const [type, hz, q, level] of [["bandpass", s.vowel[0], TONE.q1, 1], ["bandpass", s.vowel[1], TONE.q2, TONE.second], ["lowpass", TONE.chestHz, -3, TONE.chest]]) {
+        const f = ctx.createBiquadFilter(), l = ctx.createGain();
+        f.type = type; f.frequency.value = hz; f.Q.value = q; l.gain.value = level;
+        o.connect(f).connect(l).connect(g);
+      }
+      g.connect(out);
+      o.start(t); o.stop(t + s.dur + 0.02);
+    }
+    return () => {
+      const t = ctx.currentTime;
+      out.gain.cancelScheduledValues(t);
+      out.gain.setValueAtTime(out.gain.value, t);
+      out.gain.linearRampToValueAtTime(0, t + 0.05);
+      setTimeout(() => out.disconnect(), 120);
+    };
   },
   /** Two or three quick rising-falling notes. */
   chirp() {

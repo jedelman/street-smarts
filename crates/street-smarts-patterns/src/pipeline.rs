@@ -1,6 +1,8 @@
 //! The corrected pipeline, end to end: Alexander's own pattern numbering
-//! (29 < 37 < 52 < 61 < 95 < 107) run in that order, instead of the old
-//! pipeline's P95 -> BlockGrouping -> PathNetwork -> P107 -> P61.
+//! (29 < 37 < 52 < 61 < 95 < 107) run in that order, with four local
+//! patterns from Ghent among them (G1 to G4, `docs/local-patterns.md`),
+//! instead of the old pipeline's
+//! P95 -> BlockGrouping -> PathNetwork -> P107 -> P61.
 //!
 //! Sequence:
 //!   1. P29 Density Rings (once, site-scale): computes a real density
@@ -13,17 +15,23 @@
 //!      closes. Not fatal if it fails (a degenerate site polygon) --
 //!      P37 below tolerates a missing field exactly like a pipeline that
 //!      never ran P29 at all.
-//!   2. P37 (once, site-scale): carve the raw parcel into BLOCK_n blocks,
-//!      each with an informal `OpenSpaceKind::Common` patch reserved for
-//!      that cluster's own shared land (see p37's module doc). Samples
-//!      P29's real field (if step 1 produced one) at each new block's own
-//!      centroid as it's created, setting `density_tier`/`target_stories`
-//!      directly -- the individuation moment itself, not a separate later
-//!      pass over already-carved blocks.
-//!   3. PathNetwork/P52 (once, site-scale): connect the blocks -- unchanged
-//!      code, already filters by `spec.starts_with("BLOCK_")`, which P37
-//!      produces directly. Also populates the site's own real perimeter
-//!      `Boundary` (its own "v0.5" module doc), which step 4 depends on.
+//!   1a. G4 A Long Park with Houses on Both Sides (once, site-scale): reserves
+//!      Ghent-shaped panels (about 30 m wide, in runs, each with a street
+//!      down both sides) as `OpenSpaceKind::Park` before any block is cut, so
+//!      the parks come first and the blocks face them. Not fatal if the site
+//!      has no room for one. See g04's own module doc for the measurements.
+//!   2. P37 (once, site-scale): carve what's left of the raw parcel into
+//!      BLOCK_n blocks that fill it, a walking street's width apart
+//!      (`convex_fill`). Samples P29's real field (if step 1 produced one) at
+//!      each new block's own centroid as it's created, setting
+//!      `density_tier`/`target_stories` directly. The cluster's shared land is
+//!      the court P107 leaves in the middle of each block, not a patch of its
+//!      own. See p37's module doc.
+//!   3. PathNetwork/P52 (once, site-scale): lays a street down every gap
+//!      between blocks and beside every park (`walking_streets`): stone walking
+//!      streets inside, a few lanes wheels can use, and the street along the
+//!      site's edge. Also populates the site's own real perimeter `Boundary`
+//!      (its own "v0.5" module doc), which step 4 depends on.
 //!   4. P53 Main Gateways (once, site-scale): marks each real site
 //!      `Boundary` with a real Gateway-kind `ActivityNode` at its nearest
 //!      crossing street endpoint, when one exists within
@@ -35,20 +43,13 @@
 //!      PathNetwork just populated -- doesn't touch parcels/blocks, so its
 //!      position relative to steps 5+ doesn't matter. Not fatal if it
 //!      fails (no boundary sits close enough to any real street endpoint).
-//!   5. P61 (site-scale budget, spread across blocks): Alexander's "a few"
-//!      public squares means a handful across the WHOLE site, not
-//!      `max_squares` repeated on every block -- see p61's own module doc,
-//!      "v0.6" section, for why that was the biggest single contributor to
-//!      block-level fragmentation. `allocate_squares_by_area` splits the
-//!      site's `max_squares` budget across blocks proportional to block
-//!      area (largest-remainder rounding); most blocks get zero. Squares
-//!      are seeded on whatever land P37's common land didn't already claim
-//!      on that block (`place_new_squares_n` subtracts existing reserved
-//!      open space before seeding).
-//!   6. Per block: P95 (reworked) builds pads around whatever P37/P61
-//!      placed on that block, plus street corridors from step 3 -- each pad
-//!      inherits its source block's P29 density tier/target. `pad_inset_m`
-//!      is now a construction-joint-sized 0.1m, not a real setback.
+//!   5. P61 Small Public Squares (once, site-scale): opens a chain of small
+//!      squares along the walking streets, each about as big as El Born's in
+//!      Barcelona and none more than 70 ft across its short side (P61's own
+//!      limit), so a walk goes square, street, square. Trims the blocks'
+//!      corners to make room. See p61_chain's own module doc.
+//!   6. Per block: P95 makes the whole block one pad, less whatever the
+//!      squares took, and it inherits the block's P29 density tier/target.
 //!   7. P21 Four-Story Limit (once, site-scale): caps every pad's
 //!      field-inherited target at the ordinary ceiling -- a pure per-pad
 //!      read of whatever P29/P37 already sampled onto it, needing nothing
@@ -56,29 +57,28 @@
 //!      §4.2 -- a "mixed" deviation, half of which really was a free-
 //!      standing field read forced to wait on P108 for no real reason), so
 //!      it now runs at its own true earliest position, right after P95.
-//!   8. P108 Connected Buildings (once, site-scale): merges pads separated
-//!      by nothing but a construction joint into one continuous
-//!      party-wall footprint -- pads separated by a real reserved gap
-//!      (street, square, common land) stay apart. Runs before P96/P107 so
-//!      daylight-depth shaping sees the real, final connected mass; see
-//!      p108's own module doc for why that deviates from Alexander's
-//!      numbering (108, after Wings of Light).
+//!   8. (P108 Connected Buildings used to run here, merging pads that touched.
+//!      Each block is one pad now, so there's nothing left to merge, and G1
+//!      below records the shared walls between its houses.)
 //!   9. P96 Number of Stories (once, site-scale): picks the very few pads
 //!      that get to exceed P21's ordinary cap, "placed with great care...
-//!      widely spaced" -- genuinely needs P108's final merged footprint to
-//!      rank (largest-first) and space them, so runs here, not alongside
-//!      P21 above. Resamples P29's own field at each pad's real, final
-//!      centroid rather than trusting inherited `density_tier`, closing a
-//!      caveat P108's own module doc names honestly (merged pads don't
-//!      reconcile tier against their cluster-mates).
-//!   10. P107 (once, site-scale): shape every P95/P108 pad for daylight
-//!      depth, reading P96's `target_stories` assignment for real height --
-//!      unless P21/P96 didn't run, the flat `assumed_height_m` fallback
-//!      applies exactly as before either existed. Already filters by
+//!      widely spaced", largest first. Resamples P29's own field at each pad's
+//!      real centroid rather than trusting the inherited `density_tier`.
+//!   10. P107 (once, site-scale): shape every P95 pad for daylight depth,
+//!      usually a ring of building round a court, reading P96's
+//!      `target_stories` for real height -- unless P21/P96 didn't run, when
+//!      the flat `assumed_height_m` fallback applies. Filters by
 //!      `use_category == "p95_building_pad"` across the whole neighborhood
-//!      regardless of which block a pad came from, and no longer applies
-//!      its own setback on top of a P95/P108 pad's own gap (see p107's
-//!      "v0.2" module doc).
+//!      regardless of which block a pad came from.
+//!   10a. G1 A Front of Its Own (once, site-scale): cuts each block's ring
+//!      into connected houses, each with its own front, door and height, with
+//!      the walls they share recorded as party walls.
+//!   10b. P121 Path Shape (once, site-scale): moves the ground under those
+//!      houses, so walking streets open out in the middle and the whole plan
+//!      bends as El Born's does. Records each walking street's floor from wall
+//!      to wall.
+//!   10c. G2 Brick, No Two Alike (once, site-scale): gives every house a wall
+//!      that isn't its neighbor's.
 //!   11. P117 Sheltering Roof (once, site-scale): assigns every real
 //!      building with a real `height_m` a real shed roof (eave = its own
 //!      real height_m, ridge = that plus a real, modest roof_rise_m),
@@ -93,22 +93,11 @@
 //!      roof honestly satisfies both patterns at once, and what it
 //!      deliberately doesn't claim (P116's per-wing cascade, P118's roof
 //!      garden, P119/P166's canopy geometry).
-//!   12. P118 Roof Garden (once, site-scale): overwrites the site's own
-//!      `max_gardens` tallest real buildings from P117's sloped shed roof
-//!      to a flat, occupiable garden roof. Used to wait until after P221
-//!      purely for real `Building.floors` to rank by -- P107 now derives
-//!      floors itself, at the same moment it derives height_m (PATTERN_
-//!      ORDERING_AUDIT.md §4.7), so this runs right after P117 to match
-//!      Alexander's own ascending numbering (117 < 118) at zero real cost:
-//!      P118 only ever touches `roof`, nothing P124/P127/P197/P221 read
-//!      or write. A real bonus, not just neutral -- P116 (below) now sees
-//!      each building's FINAL roof, already flat where P118 applied,
-//!      instead of building a cascade from a shed roof about to be
-//!      overwritten anyway. A small fixed count, not a floor threshold --
-//!      see p118_roof_garden's own module doc for why a threshold was
-//!      tried and rejected (it tanked P117/P162's own real sloped-roof
-//!      score site-wide on this pipeline's real fixture). Not fatal if no
-//!      building qualifies.
+//!   11a. G3 A Flat Roof Behind a Cornice (once, site-scale): from three
+//!      stories up, replaces P117's slope with a flat roof.
+//!   12. P118 Roof Garden (once, site-scale): turns a flat roof one story below
+//!      the house next door into a garden, level with that house's upper
+//!      floor. See p118_roof_garden's own module doc.
 //!   13. P124 Activity Pockets (once, site-scale): bumps a small, real,
 //!      partly enclosed pocket out from up to max_pockets_per_plaza
 //!      buildings bordering each real Plaza (from P61), reading "jut
@@ -121,18 +110,12 @@
 //!      note on why it splices the bump into the ring directly rather
 //!      than using subtract_convex + union_pieces (the same reassembly-
 //!      reliability problem P95/P133 already hit).
-//!   14. P119 Arcades / P166 Gallery Surround (once, site-scale): places a
-//!      real ground-floor arcade canopy, plus a gallery canopy at every
-//!      real upper story, on whichever wall best faces the nearest real
-//!      street/open space. Reads the FINAL footprint (whatever P124 left
-//!      it as -- not a hard requirement, same real reason P197 doesn't
-//!      hard-require P124 either: it's a real but skippable step,
-//!      currently a no-op on the real eastside-baseline fixture) and real
-//!      `Building.floors` for P166's "every story" claim -- floors no
-//!      longer needs P221 (see P118 above), so this runs right after
-//!      P124, its own real earliest valid position. Not fatal if no
-//!      building has a real street/open-
-//!      space target within threshold. See p119_arcades's own module doc.
+//!   14. P119 Arcades / P166 Gallery Surround (once, site-scale): porches
+//!      where they fit: at least six feet deep (P167), with a fire lane's 20 ft
+//!      left clear in front, on fronts that look south or onto a park or a
+//!      square. The ground floor stays clear on a walking street, for the shops.
+//!      Reads the FINAL footprint and real `Building.floors`. See
+//!      p119_arcades's own module doc.
 //!   15. P127 Intimacy Gradient (once, site-scale): partitions every
 //!      building's ground floor into a depth-ordered sequence of cells
 //!      (public wall/entrance bay -> deepest point). Still needs P107's
@@ -309,11 +292,12 @@
 //!      everything else ("without bare earth"). After P126 so no stage
 //!      that sums open space ever sees it. See p172_garden_growing_wild's
 //!      own module doc.
-//!   32a. P64 Pools and Streams (once, site-scale): ponds where the
-//!      meadow has room, clear of every building, street, square, common
-//!      and marker, a marsh round each, bald cypress in the shallows, and
-//!      streams along a spanning tree of the ponds. Before P171, which keeps
-//!      its trees out of the water. See p64_pools_and_streams's module doc.
+//!   32a. P64 Pools and Streams (once, site-scale): a pond drawn out along each
+//!      of the bigger long parks, then ponds where the meadow has room, clear
+//!      of every building, street, square, common and marker; a marsh round
+//!      each, bald cypress in the shallows, and streams along a spanning tree of
+//!      the ponds. Before P171, which keeps its trees out of the water. See
+//!      p64_pools_and_streams's module doc.
 //!   33. P171 Tree Places (once, site-scale): avenues along the streets,
 //!      one spreading tree toward each square's middle, a ring inside
 //!      each square, and groves with clearings on the rest of the meadow,
@@ -324,23 +308,28 @@
 //! This is the single real orchestration function; `tests/corrected_pipeline.rs`
 //! is the proof it composes end to end on real data, and `examples/dump_pipeline.rs`
 //! is what produces fixtures for the external 3D vibe-check
-//! (`tools/vibe-render/`). The web UI's "Run full pipeline" button re-implements
-//! the same sequence (including the area-proportional square allocation)
-//! client-side in JS, since it needs to update the map after each stage
-//! rather than only at the end.
+//! (`tools/vibe-render/`). The web UI's "Run full pipeline" button runs an
+//! older, shorter sequence client-side in JS (P37, P52, P29, P61, P95, P108,
+//! P96, P107, P124, P197, at each operator's defaults), so it doesn't draw this
+//! plan. The settings only this plan uses are the `*_params` functions below.
 
+use crate::g04_a_long_park_with_houses_on_both_sides::{G4ALongPark, G4Params};
 use crate::p21_four_story_limit::{P21FourStoryLimit, P21Params};
+use crate::g01_a_front_of_its_own::{G1AFrontOfItsOwn, G1Params};
+use crate::g02_brick_no_two_alike::G2BrickNoTwoAlike;
+use crate::g03_flat_roof_behind_a_cornice::{G3FlatRoofBehindACornice, G3Params};
+use crate::parameters::NoParams;
 use crate::p107_wings_of_light::{P107Params, P107WingsOfLight};
-use crate::p108_connected_buildings::{P108ConnectedBuildings, P108Params};
 use crate::p116_cascade_of_roofs::{P116CascadeOfRoofs, P116Params};
 use crate::p127_intimacy_gradient::{P127IntimacyGradient, P127Params};
 use crate::p129_common_areas_at_the_heart::{P129CommonAreasAtTheHeart, P129Params};
 use crate::p130_entrance_room::{P130EntranceRoom, P130Params};
 use crate::p131_the_flow_through_rooms::{P131Params, P131TheFlowThroughRooms};
+use crate::p121_path_shape::{P121Params, P121PathShape};
 use crate::p124_activity_pockets::{P124ActivityPockets, P124Params};
 use crate::p117_sheltering_roof::{P117Params, P117ShelteringRoof};
 use crate::p118_roof_garden::{P118Params, P118RoofGarden};
-use crate::p119_arcades::{P119Arcades, P119Params};
+use crate::p119_arcades::{P119Arcades, P119Params, SIX_FEET_M};
 use crate::p100_pedestrian_street::{P100Params, P100PedestrianStreet};
 use crate::p102_family_of_entrances::{P102FamilyOfEntrances, P102Params};
 use crate::p110_main_entrance::{P110MainEntrance, P110Params};
@@ -362,7 +351,7 @@ use crate::p221_natural_doors_and_windows::{P221NaturalDoorsAndWindows, P221Para
 use crate::p29_density_rings::{P29DensityRings, P29Params};
 use crate::p37_house_cluster::{P37HouseCluster, P37Params};
 use crate::p53_main_gateways::{P53MainGateways, P53Params};
-use crate::p61_small_public_squares::{place_new_squares_n, P61Params, P61SmallPublicSquares};
+use crate::p61_small_public_squares::{P61Params, P61SmallPublicSquares};
 use crate::p95_building_complex::{P95BuildingComplex, P95Params};
 use crate::p96_number_of_stories::{P96NumberOfStories, P96Params};
 use crate::path_network::{PathNetwork, PathNetworkParams};
@@ -403,7 +392,7 @@ use street_smarts_core::Scope;
 /// the pipeline's choice against them, and the P21 opinion says so. Both
 /// this pipeline and the ledger's corrected pipeline read these.
 pub fn site_p29_params() -> P29Params {
-    P29Params { core_target_stories: 8.0, edge_target_stories: 4.0, ..P29Params::defaults() }
+    P29Params { core_target_stories: 8.0, edge_target_stories: 4.0, reach_frac: 0.7, ..P29Params::defaults() }
 }
 /// The ordinary cap P21 applies, raised to 6 for El Born. See `site_p29_params`.
 pub fn site_p21_params() -> P21Params {
@@ -412,6 +401,54 @@ pub fn site_p21_params() -> P21Params {
 /// P96's cap matches P21's; its exceptions take the core ring's 8. See `site_p29_params`.
 pub fn site_p96_params() -> P96Params {
     P96Params { max_ordinary_stories: 6.0, ..P96Params::defaults() }
+}
+
+/// G1's houses keep P21's cap; one house in a block may keep P96's exception.
+pub fn site_g1_params() -> G1Params {
+    G1Params { max_stories: site_p21_params().max_ordinary_stories, ..G1Params::defaults() }
+}
+
+/// Local pattern G4: long parks the width of Ghent's, laid before anything else.
+pub fn site_g4_params() -> G4Params {
+    G4Params::defaults()
+}
+/// Blocks for the whole site, streets left between them. Jason, 2026-12-22: "filling
+/// in gaps makes perfect sense - let's do it!" About 5,000 m² each once the streets
+/// are out, 70 m across: houses 15 m deep all round and a court. They stand 5 m back
+/// from the middle of a 10 m street, 10 m from the site's edge and from a park, and
+/// a leftover too thin for a court takes one row of houses. No common is set aside
+/// inside, because the court is the block's common land.
+pub fn site_p37_params() -> P37Params {
+    P37Params {
+        target_block_area_m2: 7000.0,
+        max_blocks: 60.0,
+        min_block_area_m2: 500.0,
+        block_inset_m: 5.0,
+        edge_setback_m: 10.0,
+        thin_block_depth_m: 15.0,
+        relax_rounds: 15.0,
+        common_land_fraction: 0.0,
+        ..P37Params::defaults()
+    }
+}
+/// A street in every gap P37 left, as wide as the gap.
+pub fn site_p52_params(p37: &P37Params) -> PathNetworkParams {
+    PathNetworkParams { between_blocks_m: 2.0 * p37.block_inset_m, ..PathNetworkParams::defaults() }
+}
+/// A chain of squares on those streets. Jason, 2026-12-22: "chains of plazas
+/// connected by walking streets". 73 m apart, and no more than 28 of them, are
+/// El Born's: 18 in 25 ha, and this site is 40. See `p61_chain`.
+pub fn site_p61_params() -> P61Params {
+    P61Params { chain_spacing_m: 73.0, max_squares: 28.0, ..P61Params::defaults() }
+}
+/// Porches six feet deep, and only where they fit (Jason, 2026-12-22).
+pub fn site_p119_params() -> P119Params {
+    P119Params { where_they_fit: 1.0, arcade_depth_m: SIX_FEET_M, gallery_depth_m: SIX_FEET_M, ..P119Params::defaults() }
+}
+
+/// Each block is one ring of houses round one court: a courtyard block.
+pub fn site_p95_params() -> P95Params {
+    P95Params { courtyard_mode: 2.0, ..P95Params::defaults() }
 }
 
 pub fn run_per_block<F>(
@@ -475,15 +512,14 @@ pub fn allocate_squares_by_area(block_areas_m2: &[f64], total_squares: usize) ->
 /// skipped rather than aborting the whole run -- same tolerance the web UI's
 /// per-block loop applies.
 pub fn run_corrected_pipeline(baseline: &Neighborhood, parcel_id: &str, seed: u64) -> Neighborhood {
-    run_corrected_pipeline_with_p37(baseline, parcel_id, seed, &P37Params::defaults())
+    run_corrected_pipeline_with_p37(baseline, parcel_id, seed, &site_p37_params())
 }
 
 /// Same as `run_corrected_pipeline`, but with an explicit P37 parameter set
 /// -- lets callers (currently just `examples/dump_pipeline_seeding.rs`, for
 /// comparing P37's `seeding_mode` prototype against production) swap P37's
 /// behavior without touching every other stage. `run_corrected_pipeline`
-/// itself stays a thin wrapper over this with P37's defaults, so production
-/// behavior is unchanged.
+/// itself is a thin wrapper over this with `site_p37_params`.
 pub fn run_corrected_pipeline_with_p37(
     baseline: &Neighborhood,
     parcel_id: &str,
@@ -524,11 +560,18 @@ pub fn run_corrected_pipeline_with_p37_traced(
         trace.push(P29DensityRings.name());
     }
 
+    // Local pattern G4, from Ghent: the parks go down first, and the blocks are
+    // laid out to face them. Not fatal on a site too small for one.
+    if let Ok(g4) = G4ALongPark.apply(&nbhd, parcel_id, &site_g4_params(), seed) {
+        nbhd = apply_subdivision(&nbhd, &g4);
+        trace.push(G4ALongPark.name());
+    }
+
     let sub37 = P37HouseCluster.apply(&nbhd, parcel_id, p37_params, seed).unwrap();
     nbhd = apply_subdivision(&nbhd, &sub37);
     trace.push(P37HouseCluster.name());
 
-    let sub52 = PathNetwork.apply(&nbhd, "*", &PathNetworkParams::defaults(), seed).unwrap();
+    let sub52 = PathNetwork.apply(&nbhd, "*", &site_p52_params(p37_params), seed).unwrap();
     nbhd = apply_subdivision(&nbhd, &sub52);
     trace.push(PathNetwork.name());
 
@@ -542,72 +585,44 @@ pub fn run_corrected_pipeline_with_p37_traced(
         trace.push(P53MainGateways.name());
     }
 
-    let block_ids: Vec<String> = nbhd.select_ids(&Scope::Block);
-    let block_areas: Vec<f64> = block_ids.iter()
-        .map(|id| nbhd.parcels.iter().find(|p| &p.id == id).map(|p| p.polygon.area_m2()).unwrap_or(0.0))
-        .collect();
-    let total_squares = P61Params::defaults().max_squares.round().max(1.0) as usize;
-    let square_counts = allocate_squares_by_area(&block_areas, total_squares);
-
-    // Tracked at pipeline-sequence granularity ("did this stage run at all
-    // this pipeline pass"), not per-block -- matching what `LANGUAGE`
-    // models. A block that's skipped (too small, etc.) doesn't change
-    // whether P61/P95 count as having run, as long as at least one block
-    // succeeded.
-    let p61_ran = std::cell::Cell::new(false);
-    let p95_ran = std::cell::Cell::new(false);
-    let (folded, _skipped) = run_per_block(&nbhd, &block_ids, seed, |state, block_id, block_seed| {
-        let mut steps = Vec::new();
-        let mut local = state.clone();
-        let n_squares = square_counts[block_ids.iter().position(|b| b == block_id).unwrap()];
-        if n_squares > 0 {
-            if let Some(block_parcel) = local.parcels.iter().find(|p| &p.id == block_id).cloned() {
-                let sub61 = place_new_squares_n(
-                    &local, &block_parcel, n_squares, &P61Params::defaults(), block_seed, P61SmallPublicSquares.source(),
-                );
-                if let Ok(sub) = &sub61 {
-                    local = apply_subdivision(&local, sub);
-                    p61_ran.set(true);
-                }
-                steps.push(sub61);
-            }
-        }
-        let sub95 = P95BuildingComplex.apply(&local, block_id, &P95Params::defaults(), block_seed);
-        if sub95.is_ok() {
-            p95_ran.set(true);
-        }
-        steps.push(sub95);
-        steps
-    });
-    nbhd = folded;
-    if p61_ran.get() {
+    // P61 Small Public Squares (once, site-scale): a chain of squares along the
+    // walking streets, each made by setting one block back. Before P95, which
+    // builds on what's left of the block.
+    if let Ok(sub61) = P61SmallPublicSquares.apply(&nbhd, "*", &site_p61_params(), seed) {
+        nbhd = apply_subdivision(&nbhd, &sub61);
         trace.push(P61SmallPublicSquares.name());
     }
+
+    let block_ids: Vec<String> = nbhd.select_ids(&Scope::Block);
+    // "Did this stage run at all", as `LANGUAGE` models it: one block too small to
+    // build on doesn't change that.
+    let p95_ran = std::cell::Cell::new(false);
+    let (folded, _skipped) = run_per_block(&nbhd, &block_ids, seed, |state, block_id, block_seed| {
+        let sub95 = P95BuildingComplex.apply(state, block_id, &site_p95_params(), block_seed);
+        p95_ran.set(p95_ran.get() || sub95.is_ok());
+        vec![sub95]
+    });
+    nbhd = folded;
     if p95_ran.get() {
         trace.push(P95BuildingComplex.name());
     }
 
     // P21 Four-Story Limit (once, site-scale): caps every pad's
     // field-inherited target at the ordinary ceiling -- a pure per-pad
-    // read that needs nothing from P108's merge (PATTERN_ORDERING_AUDIT.md
-    // §4.2), so it runs right here, before P108, at its own real earliest
-    // position. p96_number_of_stories (below) picks the very few
-    // exceptions after P108 has produced final, merged footprints.
+    // read, at its own earliest position. p96_number_of_stories (below) picks
+    // the very few exceptions.
     if let Ok(sub21) = P21FourStoryLimit.apply(&nbhd, "*", &site_p21_params(), seed) {
         nbhd = apply_subdivision(&nbhd, &sub21);
         trace.push(P21FourStoryLimit.name());
     }
 
-    if let Ok(sub108) = P108ConnectedBuildings.apply(&nbhd, "*", &P108Params::defaults(), seed) {
-        nbhd = apply_subdivision(&nbhd, &sub108);
-        trace.push(P108ConnectedBuildings.name());
-    }
+    // P108 Connected Buildings doesn't run here any more: each block is one pad now, with
+    // a street all round it, so there are no pads to join. Its houses share side walls
+    // from the start (G1).
 
     // P96 Number of Stories (once, site-scale): picks the very few pads
     // that get to exceed P21's ordinary cap, "placed with great care...
-    // widely spaced" -- needs P108's final merged footprint to rank and
-    // space them (PATTERN_ORDERING_AUDIT.md §4.2), so runs here, after
-    // P108, not before it like P21 above.
+    // widely spaced" -- ranks and spaces the finished pads, after P21's cap.
     if let Ok(sub96) = P96NumberOfStories.apply(&nbhd, "*", &site_p96_params(), seed) {
         nbhd = apply_subdivision(&nbhd, &sub96);
         trace.push(P96NumberOfStories.name());
@@ -616,6 +631,25 @@ pub fn run_corrected_pipeline_with_p37_traced(
     if let Ok(sub107) = P107WingsOfLight.apply(&nbhd, "*", &P107Params::defaults(), seed) {
         nbhd = apply_subdivision(&nbhd, &sub107);
         trace.push(P107WingsOfLight.name());
+    }
+
+    // Local pattern G1, from Ghent: cut each block into houses with their own
+    // fronts, before any stage that works once per building.
+    if let Ok(g1) = G1AFrontOfItsOwn.apply(&nbhd, "*", &site_g1_params(), seed) {
+        nbhd = apply_subdivision(&nbhd, &g1);
+        trace.push(G1AFrontOfItsOwn.name());
+    }
+    // P121 Path Shape: bend the plan, and open the walking streets in the middle, by
+    // moving the ground under the finished houses. Everything after this works from
+    // the bent fronts.
+    if let Ok(sub121) = P121PathShape.apply(&nbhd, "*", &P121Params::defaults(), seed) {
+        nbhd = apply_subdivision(&nbhd, &sub121);
+        trace.push(P121PathShape.name());
+    }
+    // Local pattern G2: a wall of its own for each.
+    if let Ok(g2) = G2BrickNoTwoAlike.apply(&nbhd, "*", &NoParams, seed) {
+        nbhd = apply_subdivision(&nbhd, &g2);
+        trace.push(G2BrickNoTwoAlike.name());
     }
 
     // P124 Activity Pockets (once, site-scale): bumps a real, small
@@ -642,6 +676,11 @@ pub fn run_corrected_pipeline_with_p37_traced(
     if let Ok(sub117) = P117ShelteringRoof.apply(&nbhd, "*", &P117Params::defaults(), seed) {
         nbhd = apply_subdivision(&nbhd, &sub117);
         trace.push(P117ShelteringRoof.name());
+    }
+    // Local pattern G3: three stories and up, a flat roof behind a cornice.
+    if let Ok(g3) = G3FlatRoofBehindACornice.apply(&nbhd, "*", &G3Params::defaults(), seed) {
+        nbhd = apply_subdivision(&nbhd, &g3);
+        trace.push(G3FlatRoofBehindACornice.name());
     }
 
     // P118 Roof Garden (once, site-scale): overwrites the site's own
@@ -674,7 +713,7 @@ pub fn run_corrected_pipeline_with_p37_traced(
     // needs to wait for P221 specifically; runs right after P124, its own
     // real earliest valid position. Not fatal if no building has a real
     // facing target within threshold.
-    if let Ok(sub119) = P119Arcades.apply(&nbhd, "*", &P119Params::defaults(), seed) {
+    if let Ok(sub119) = P119Arcades.apply(&nbhd, "*", &site_p119_params(), seed) {
         nbhd = apply_subdivision(&nbhd, &sub119);
         trace.push(P119Arcades.name());
     }

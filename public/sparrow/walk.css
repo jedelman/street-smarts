@@ -13,30 +13,46 @@
   body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; color: var(--ink); -webkit-tap-highlight-color: transparent; }
   canvas#c { display: block; position: fixed; inset: 0; width: 100vw; height: 100vh; touch-action: none; }
 
-  .hud { position: fixed; z-index: 10; display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center; }
-  .top-left { top: max(0.75rem, env(safe-area-inset-top)); left: max(0.75rem, env(safe-area-inset-left)); }
-  .top-right { top: max(0.75rem, env(safe-area-inset-top)); right: max(0.75rem, env(safe-area-inset-right)); justify-content: flex-end; max-width: 70vw; }
-  .chip, .hud a, .hud button {
-    font: inherit; font-size: 0.82rem; line-height: 1.2;
+  /* One bar: the menu, named for where you are, then the few things you'd reach for mid-flight. The same on a phone. */
+  .hud {
+    position: fixed; z-index: 10; display: flex; gap: 0.4rem; align-items: center; pointer-events: none;
+    top: max(0.75rem, env(safe-area-inset-top)); left: max(0.75rem, env(safe-area-inset-left)); right: max(0.75rem, env(safe-area-inset-right));
+  }
+  .hud-gap { flex: 1; }
+  .hud button {
+    font: inherit; font-size: 0.88rem; line-height: 1.2; white-space: nowrap; pointer-events: auto; min-width: 2.4rem; min-height: 2.4rem;
     background: var(--panel); color: var(--ink);
     border: 1px solid var(--line); border-radius: 999px;
-    padding: 0.42rem 0.8rem; cursor: pointer; text-decoration: none;
+    padding: 0.4rem 0.9rem; cursor: pointer;
     -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
   }
-  .hud .menu-btn { display: none; }
-  .hud-menu { position: absolute; top: calc(100% + 0.4rem); right: 0; width: min(20rem, calc(100vw - 1.5rem)); background: rgba(29, 25, 21, 0.97); border: 1px solid var(--line); border-radius: 12px; padding: 0.4rem 0.7rem 0.7rem; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); }
-  .hud-menu[hidden] { display: none; }
-  .hud.top-right:has(.hud-menu:not([hidden])) { z-index: 40; } /* above the controls hint while it's open */
-  .hud-menu .group { margin: 0.5rem 0 0.3rem; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); }
-  .hud-menu .row { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-  @media (max-width: 760px) {
-    .hud.top-right [data-group] { display: none !important; }
-    .hud .menu-btn { display: inline-flex; }
+  #mute { padding: 0.4rem 0.6rem; }
+  #menu-btn { font-weight: 650; }
+  #menu-btn::before { content: "\2630"; margin-right: 0.5rem; font-weight: 400; color: var(--accent); }
+  .hud button[aria-pressed="true"], #menu-btn[aria-expanded="true"] { background: var(--accent); color: #2a2116; border-color: var(--accent); }
+  #menu-btn[aria-expanded="true"]::before { color: inherit; }
+  .hud button:focus-visible, .hud-menu :focus-visible, #prompt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .hud-menu {
+    position: fixed; z-index: 40; left: max(0.75rem, env(safe-area-inset-left)); top: calc(max(0.75rem, env(safe-area-inset-top)) + 2.9rem);
+    width: min(20rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 4.6rem); overflow: auto; overscroll-behavior: contain; padding: 0.5rem;
+    background: rgba(29, 25, 21, 0.96); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
   }
-  @media (max-width: 640px) { .hud-menu { left: 0; right: auto; } }
-  .hud a[aria-current="page"], .hud button[aria-pressed="true"] { background: var(--accent); color: #2a2116; border-color: var(--accent); }
-  .hud button:focus-visible, .hud a:focus-visible, #prompt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .models { display: inline-flex; gap: 0; }
+  .hud-menu[hidden], .hud-menu section:not(:has(> :is(a, button):not([hidden]))) { display: none; }
+  .hud-menu h2 { margin: 0.6rem 0.6rem 0.15rem; font-size: 0.78rem; font-weight: 600; color: var(--accent); }
+  .hud-menu section:first-child h2 { margin-top: 0.3rem; }
+  .hud-menu a, .hud-menu button {
+    display: block; width: 100%; padding: 0.42rem 0.6rem; border: 0; border-radius: 9px; background: transparent;
+    font: inherit; color: var(--ink); text-align: left; text-decoration: none; cursor: pointer;
+  }
+  .hud-menu [hidden] { display: none; }
+  .hud-menu b { display: block; font-size: 0.95rem; font-weight: 600; line-height: 1.3; }
+  .hud-menu b span { color: var(--accent); font-weight: 400; }
+  .hud-menu small { display: block; font-size: 0.8rem; line-height: 1.3; color: var(--muted); }
+  .hud-menu :is(a, button):hover { background: rgba(251, 246, 236, 0.1); }
+  .hud-menu button[aria-pressed="true"] { background: rgba(255, 210, 122, 0.2); }
+  @media (max-width: 380px) { .hud { gap: 0.25rem; } .hud button { padding-inline: 0.6rem; font-size: 0.8rem; } #menu-btn::before { margin-right: 0.35rem; } }
+  @media (pointer: coarse) { .keys-only { display: none; } }
+  @media (pointer: fine) { .touch-only { display: none; } }
   .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   #iteration-note {
     position: fixed; z-index: 10; left: max(0.75rem, env(safe-area-inset-left)); top: calc(max(0.75rem, env(safe-area-inset-top)) + 2.7rem);
@@ -46,10 +62,10 @@
   }
   #iteration-note b { color: var(--accent); }
   #iteration-note a { color: var(--accent); }
-  @media (pointer: coarse) { #iteration-note { top: calc(max(0.75rem, env(safe-area-inset-top)) + 5.3rem); } }
-  /* In the top-right row's own flow, so it sits under however many rows the buttons wrap to. */
+  /* Under the bar, on the right. */
   #flows-legend {
-    flex-basis: 100%; max-width: min(22rem, calc(100vw - 1.5rem)); margin-left: auto; box-sizing: border-box;
+    position: fixed; z-index: 9; right: max(0.75rem, env(safe-area-inset-right)); top: calc(max(0.75rem, env(safe-area-inset-top)) + 2.9rem);
+    max-width: min(22rem, calc(100vw - 1.5rem));
     font-size: 0.78rem; line-height: 1.4; color: var(--ink);
     background: var(--panel); border-radius: 0.7rem; padding: 0.4rem 0.7rem; pointer-events: none;
     -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
@@ -58,8 +74,6 @@
   #flows-legend .sw { display: inline-block; width: 0.9rem; height: 0.3rem; border-radius: 0.2rem; margin: 0 0.25rem 0.1rem 0; vertical-align: middle; }
   #flows-legend .home { background: #ffb347; } #flows-legend .desk { background: #6ec6ff; } #flows-legend .tram { background: #7be38a; }
   #flows-legend small { display: block; color: var(--muted); }
-  .models a:first-child { border-radius: 999px 0 0 999px; }
-  .models a:last-child { border-radius: 0 999px 999px 0; margin-left: -1px; }
 
   #log {
     position: fixed; z-index: 9; left: max(0.75rem, env(safe-area-inset-left)); bottom: max(0.9rem, env(safe-area-inset-bottom));
@@ -74,6 +88,7 @@
   #log .arrive { color: var(--muted); font-style: italic; }
   #log .note { color: var(--muted); }
   #log .said { font-style: italic; }
+  #log .in-bubble { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* still read aloud by a screen reader */
 
   /* What someone's saying, over their head (eavesdropping). */
   #bubble {
@@ -117,7 +132,7 @@
   @keyframes peek-in { from { opacity: 0; transform: translateY(0.5rem); } to { opacity: 1; transform: none; } }
   @media (prefers-reduced-motion: reduce) { .peek { animation: none; } }
   @media (pointer: coarse), (max-width: 640px) {
-    .peek { bottom: auto; top: calc(max(0.75rem, env(safe-area-inset-top)) + 5.3rem); left: max(0.75rem, env(safe-area-inset-left)); right: max(0.75rem, env(safe-area-inset-right)); width: auto; }
+    .peek { bottom: auto; top: calc(max(0.75rem, env(safe-area-inset-top)) + 2.9rem); left: max(0.75rem, env(safe-area-inset-left)); right: max(0.75rem, env(safe-area-inset-right)); width: auto; }
   }
   body.hero .peek { display: none !important; }
 
@@ -269,22 +284,12 @@
   #stats[hidden] { display: none; }
 
   /* Hero mode (?hero, embedded in the landing page): no chrome until the page hands over input. */
-  body.hero .hud, body.hero #flyout, body.hero #stats, body.hero #intro { display: none !important; }
+  body.hero .hud, body.hero .hud-menu, body.hero #flyout, body.hero #stats, body.hero #intro { display: none !important; }
   body.hero:not(.active) #pad, body.hero:not(.active) #prompt, body.hero:not(.active) #hint { display: none !important; }
   body.hero:not(.active) canvas { cursor: default; }
   body.hero #hint { top: max(0.9rem, env(safe-area-inset-top)); }
   body.hero #log { width: min(26rem, calc(100vw - 13rem)); }
   body.hero #loading { background: linear-gradient(180deg, #7aa3d6 0%, #c9b8c4 45%, #f3d3ab 100%); }
-
-  /* Narrow screens: the two button rows stack instead of colliding (last, so it wins). */
-  @media (max-width: 640px) {
-    .top-left { right: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-right: 0.75rem; } /* one line, swiped along: a second would lie under the row below */
-    .top-left > *, .top-left a { flex: none; white-space: nowrap; }
-    .top-right { top: calc(max(0.75rem, env(safe-area-inset-top)) + 2.6rem); left: max(0.75rem, env(safe-area-inset-left)); right: auto; justify-content: flex-start; max-width: none; }
-    .chip, .hud a, .hud button { font-size: 0.78rem; padding: 0.38rem 0.7rem; }
-    #hint { top: calc(max(0.75rem, env(safe-area-inset-top)) + 5.4rem); }
-    #flows-legend { margin-left: 0; }
-  }
 
 /* Lists of places (a site's Corners panel) and a place's card (its Place panel). */
 ol.corners { list-style: none; padding: 0; margin: 0.4rem 0 0; }

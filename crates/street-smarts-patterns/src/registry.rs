@@ -2,6 +2,10 @@
 
 use crate::block_grouping::BlockGrouping;
 use crate::building_shape::BuildingShape;
+use crate::g01_a_front_of_its_own::G1AFrontOfItsOwn;
+use crate::g04_a_long_park_with_houses_on_both_sides::G4ALongPark;
+use crate::g02_brick_no_two_alike::G2BrickNoTwoAlike;
+use crate::g03_flat_roof_behind_a_cornice::G3FlatRoofBehindACornice;
 use crate::p21_four_story_limit::P21FourStoryLimit;
 use crate::p29_density_rings::P29DensityRings;
 use crate::p37_house_cluster::P37HouseCluster;
@@ -16,6 +20,7 @@ use crate::p127_intimacy_gradient::P127IntimacyGradient;
 use crate::p129_common_areas_at_the_heart::P129CommonAreasAtTheHeart;
 use crate::p130_entrance_room::P130EntranceRoom;
 use crate::p131_the_flow_through_rooms::P131TheFlowThroughRooms;
+use crate::p121_path_shape::P121PathShape;
 use crate::p124_activity_pockets::P124ActivityPockets;
 use crate::p126_something_roughly_in_the_middle::P126SomethingRoughlyInTheMiddle;
 use crate::p171_tree_places::P171TreePlaces;
@@ -115,12 +120,17 @@ pub fn available_operators() -> Vec<OperatorInfo> {
 pub fn all_operators_v01() -> Vec<Box<dyn DynOperator>> {
     vec![
         Box::new(P29DensityRings),
+        Box::new(G4ALongPark),
         Box::new(P37HouseCluster),
         Box::new(P95BuildingComplex),
         Box::new(BlockGrouping),
         Box::new(PathNetwork),
         Box::new(P53MainGateways),
         Box::new(P107WingsOfLight),
+        Box::new(G1AFrontOfItsOwn),
+        Box::new(P121PathShape),
+        Box::new(G2BrickNoTwoAlike),
+        Box::new(G3FlatRoofBehindACornice),
         Box::new(BuildingShape),
         Box::new(P61SmallPublicSquares),
         Box::new(P21FourStoryLimit),

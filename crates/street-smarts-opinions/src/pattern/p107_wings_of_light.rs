@@ -36,6 +36,7 @@
 //! `value` = fraction of buildings whose real wing width falls at or
 //! under `MAX_WING_WIDTH_M` (15.0m).
 
+use crate::courts::row_depth_m;
 use std::collections::BTreeMap;
 use street_smarts_core::geometry::LngLat;
 use street_smarts_core::nir::Neighborhood;
@@ -106,7 +107,9 @@ impl Opinion for P107WingsOfLightOpinion {
         }
 
         let widths: Vec<f64> = n.buildings.iter()
-            .map(|b| wing_width_m(&b.polygon.outer, &b.polygon.holes))
+            // A house in a row is as deep as the walls it shares; its bounding box
+            // overstates that whenever the street isn't due north or east.
+            .map(|b| row_depth_m(b).map(|d| (d * 10.0).round() / 10.0).unwrap_or_else(|| wing_width_m(&b.polygon.outer, &b.polygon.holes)))
             .collect();
         let n_within = widths.iter().filter(|&&w| w <= MAX_WING_WIDTH_M).count();
         let value = n_within as f64 / widths.len() as f64;
@@ -198,7 +201,7 @@ mod tests {
             floors: None, openings: vec![], interior_cells: vec![],
             wall_thickness_m: None,
             roof: None,
-        canopies: vec![], roof_segments: vec![], wall_niches: vec![], floor_uses: vec![], }
+        canopies: vec![], roof_segments: vec![], wall_niches: vec![], floor_uses: vec![], row: None, finish: None, }
     }
 
     #[test]
@@ -251,7 +254,7 @@ mod tests {
             floors: None, openings: vec![], interior_cells: vec![],
             wall_thickness_m: None,
             roof: None,
-        canopies: vec![], roof_segments: vec![], wall_niches: vec![], floor_uses: vec![], };
+        canopies: vec![], roof_segments: vec![], wall_niches: vec![], floor_uses: vec![], row: None, finish: None, };
         let out = P107WingsOfLightOpinion.evaluate(&nbhd(vec![b]));
         match out {
             OpinionOutput::Value { sub_scores, details, .. } => {

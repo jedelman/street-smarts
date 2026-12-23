@@ -12,29 +12,31 @@
 
 <canvas id="c" aria-label="A 3D model of downtown Norfolk, Virginia, as the Unsprawled model would build it, that you can walk and fly through as a sparrow"></canvas>
 
-<div class="hud top-left">
-  <a href="https://jason-edelman.org/upcycle-suburbs/unsprawl-hr/" title="The study this model builds: Unsprawled">Unsprawled &#8599;</a>
-  <span class="models" role="group" aria-label="Site">
-    <a href="/">Eastside Commons</a>
-    <a href="/ghent/">Ghent</a>
-    <a href="/downtown/" aria-current="page">Downtown 2100</a>
-  </span>
-</div>
-<div id="iteration-note" hidden></div>
-
-<div class="hud top-right">
-  <button type="button" data-open="map" data-group="explore" aria-pressed="false" title="The map: tap it to fly there">Map</button>
-  <button type="button" id="met" data-open="patterns" hidden aria-pressed="false">Patterns <span id="met-count">0 / 0</span></button>
-  <button type="button" id="inside" hidden>Inside</button>
-  <button type="button" id="flows" hidden aria-pressed="false">Flows</button>
+<div class="hud">
+  <button type="button" id="menu-btn" aria-expanded="false" aria-controls="hud-menu">Downtown</button>
+  <span class="hud-gap"></span>
   <button type="button" id="era" hidden aria-pressed="false" title="Swap 2100 and today (R)">2100</button>
-  <button type="button" id="tour" aria-pressed="false">Show me around</button>
-  <button type="button" id="menu-btn" class="menu-btn" aria-expanded="false" aria-controls="hud-menu">Panels</button>
+  <button type="button" data-open="map" aria-pressed="false" title="Tap the map to fly there">Map</button>
+  <button type="button" id="tour" aria-pressed="false" title="Show me around (T)">Tour</button>
   <button type="button" id="mute" aria-pressed="false" title="Sound (M)" aria-label="Sound">&#9834;</button>
-  <button type="button" id="help-btn" data-open="help" aria-pressed="false" aria-label="How to play">?</button>
-  <div id="flows-legend" hidden></div>
-  <div id="hud-menu" class="hud-menu" hidden data-groups='[["explore", "Look around"]]'></div>
 </div>
+<nav id="hud-menu" class="hud-menu" aria-label="Menu" hidden>
+  <section>
+    <h2>Look around</h2>
+    <button type="button" id="met" data-open="patterns" aria-pressed="false" hidden><b>Patterns <span id="met-count">0 / 0</span></b><small>The ones you&rsquo;ve met so far</small></button>
+    <button type="button" id="inside" hidden><b>Go inside</b><small>A ground-floor room</small></button>
+    <button type="button" id="flows" hidden aria-pressed="false" title="O"><b>Flows</b><small>Where the neighborhood&rsquo;s money goes, drawn over the roofs</small></button>
+    <button type="button" id="help-btn" data-open="help" aria-pressed="false"><b>How to play</b><small>Keys, taps, and what's whose here</small></button>
+    <a href="https://jason-edelman.org/upcycle-suburbs/unsprawl-hr/"><b>Unsprawled &#8599;</b><small>The study this model builds</small></a>
+  </section>
+  <section>
+    <h2>Other places</h2>
+    <a href="/"><b>Eastside Commons</b><small>The old mall site, by its patterns</small></a>
+    <a href="/ghent/"><b>Ghent</b><small>The neighborhood, with its ground floors open</small></a>
+  </section>
+</nav>
+<div id="flows-legend" hidden></div>
+<div id="iteration-note" hidden></div>
 
 <div id="intro" hidden role="dialog" aria-modal="true" aria-labelledby="intro-h">
   <div class="box">
@@ -50,7 +52,7 @@
       <button type="button" class="go" id="intro-tour">Show me around</button>
       <button type="button" id="intro-fly">Just fly</button>
     </div>
-    <p class="fine">The lots, streets, water and the buildings that stay are the City of Norfolk's open data; the parks are OpenStreetMap's. Where people live is the Unsprawled model's. Floor areas are the City assessor's. Data inferred where not provided: who takes which room and every new building and added floor, by our rules (the help, <b>?</b>, gives them), the wall colours, the windows and doors, the groves' rows and the trees in them, and the marsh.</p>
+    <p class="fine">The lots, streets, water and the buildings that stay are the City of Norfolk's open data; the parks are OpenStreetMap's. Where people live is the Unsprawled model's. Floor areas are the City assessor's. Data inferred where not provided: who takes which room and every new building and added floor, by our rules (<b>How to play</b>, in the menu, gives them), the wall colours, the windows and doors, the groves' rows and the trees in them, and the marsh.</p>
   </div>
 </div>
 <div id="hint"></div>
@@ -75,8 +77,8 @@
     <section data-panel="iterations" data-title="Before and after" hidden><div id="its-body"></div></section>
     <section data-panel="patterns" data-title="Patterns" hidden><ul id="met-list"></ul></section>
     <section data-panel="help" data-title="You're a house sparrow" hidden>
-      <p><b>Desktop:</b> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to hop, <kbd>Shift</kbd> to hurry. <kbd>Space</kbd> hops; hold it to fly, and keep holding to climb. <kbd>C</kbd> to come down. <kbd>E</kbd> touches what's in reach; <kbd>T</kbd> starts the tour; <kbd>R</kbd> swaps 2100 and today.</p>
-      <p><b>Phone:</b> tap to go there, drag to look, pinch to zoom. Hold &#9650; to fly, &#9660; to come down.</p>
+      <p class="keys-only"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to hop, <kbd>Shift</kbd> to hurry. <kbd>Space</kbd> hops; hold it to fly, and keep holding to climb. <kbd>C</kbd> to come down. <kbd>E</kbd> touches what's in reach; <kbd>T</kbd> starts the tour; <kbd>R</kbd> swaps 2100 and today.</p>
+      <p class="touch-only">Tap to go there, drag to look, pinch to zoom. Hold &#9650; to fly, &#9660; to come down.</p>
       <p><b>What's here.</b> A box about 5.4 km across and 6.9 km from south to north, round downtown Norfolk. The Unsprawled model (Upcycle the Suburbs) moves Hampton Roads' people onto dry, built ground at four floors, 285 people to a square 100 m on a side, in fingers of city and country, so that every home is within half a mile of country at least 700 m across; about 184,000 of them land in this box. (Its first version, two solid cities at Barcelona's densities, put 342,000 here.) Jason Edelman's briefs for the buildings: &ldquo;If we increase FAR we can get density without too much height. I'm aiming for 4 stories max.&rdquo; And then: &ldquo;remodel the downtown massing assuming adaptive reuse&rdquo;, &ldquo;prefer densifying existing blocks rather than building new ones and losing old ones.&rdquo;</p>
       <p><b>How each block is filled (ours).</b> A block is a group of the City's parcels with no street between them. Every building on a city block stays, and its floor space is the assessor's: finished living area plus commercial building area, or, where none is recorded, its footprint times a floor for every 3.4 m of its recorded height. A church, school or public building keeps its use; every other building holds homes, except a ground floor within 26 m of an arterial or collector street, which stays shops and work. Each person gets 40 m&sup2; of rooms, and 85% of a building is rooms.</p>
       <p>Then each person takes the room that changes the city least, within a ten-minute walk (800 m) of where the model put them: first a spare room in a building that stands (55,600 people); then a new building, two floors and then four, on open ground, along the street on an empty lot or parking lot or as mews houses on a lane at the back of any lot, never in front of a building that stands and at least 2 m from one (66,100); then the same on ground where a garage or shed stands (6,400); then a floor added to a building that stands, a floor at a time across the block, the largest roofs first, up to four floors, never on a church, school or public building or one over 15 m (55,600). Only then would anyone go further, or a block be rebuilt, or a fifth floor go up downtown (Jason: &ldquo;Five floors is okay, especially downtown!&rdquo;). Here nobody has to: every block holds its own and its neighbours' people at four floors.</p>

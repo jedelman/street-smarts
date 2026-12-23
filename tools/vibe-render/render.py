@@ -94,6 +94,8 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import Patch
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 import numpy as np
+from shapely.geometry import LineString as ShapelyLine, Polygon as ShapelyPolygon
+from shapely.ops import unary_union
 
 import pack_glb
 
@@ -245,6 +247,37 @@ def flat_roof_cap_solid(outer_ring, height_m, origin_lng, origin_lat, holes=()):
     return solid.translate((0, 0, height_m)) if solid is not None else None
 
 
+# The cornice along the top of a flat-roofed house in a row (local pattern G3).
+# Its size is ours: Ghent's are real, but nobody has measured them.
+CORNICE_OUT_M = 0.4
+CORNICE_BELOW_M = 0.45
+CORNICE_ABOVE_M = 0.3
+
+
+def cornice_solid(building, height_m, origin_lng, origin_lat):
+    """One box along the top of each street-side wall of a house in a row, or
+    `None`. It stands a little above the roof, so from the street the roof is a
+    line. Walls shared with a neighbor or facing the court get none."""
+    row = building.get("row") or {}
+    ring = ring_to_xy(building["polygon"]["outer"], origin_lng, origin_lat)
+    sign = 1.0 if polygon_signed_area2_m2(ring) >= 0 else -1.0
+    other = set(row.get("party_walls") or []) | set(row.get("court_walls") or [])
+    boxes = []
+    for i, ((ax, ay), (bx, by)) in enumerate(zip(ring, ring[1:])):
+        length = math.hypot(bx - ax, by - ay)
+        if i in other or length < 0.5:
+            continue
+        nx, ny = (by - ay) / length * sign, -(bx - ax) / length * sign
+        inner = 0.15  # overlaps the wall, so no seam shows
+        cx = (ax + bx) / 2 + nx * (CORNICE_OUT_M - inner) / 2
+        cy = (ay + by) / 2 + ny * (CORNICE_OUT_M - inner) / 2
+        boxes.append(
+            cq.Workplane("XY").box(length, CORNICE_OUT_M + inner, CORNICE_BELOW_M + CORNICE_ABOVE_M)
+            .rotate((0, 0, 0), (0, 0, 1), math.degrees(math.atan2(by - ay, bx - ax)))
+            .translate((cx, cy, height_m + (CORNICE_ABOVE_M - CORNICE_BELOW_M) / 2)).val())
+    return cq.Workplane(obj=cq.Compound.makeCompound(boxes)) if boxes else None
+
+
 INTERIOR_WALL_HEIGHT_M = 2.7  # a plausible real interior ceiling height --
 # NOT Alexander's own literal figure (p127_intimacy_gradient's own cells
 # carry no height data at all), deliberately well under FLOOR_TO_FLOOR_M
@@ -379,6 +412,36 @@ def extrude_polygon(outer_ring, holes, height, origin_lng, origin_lat):
     except Exception as e:
         print(f"  ! skipped a polygon (extrude failed: {e})", file=sys.stderr)
         return None
+
+
+def lawn_without_water(part, water):
+    """A park's ground with P64's ponds, marsh and streams cut out of it: a park
+    slab is drawn above the ground cover, so it would hide them. Returns parts
+    ({"outer", "holes"}, lng/lat rings) for `extrude_polygon`; the park as it
+    was if no water reaches it."""
+    ring = lambda r: [(p["lng"], p["lat"]) for p in r]
+    park = ShapelyPolygon(ring(part["outer"]), [ring(h) for h in part.get("holes", [])]).buffer(0)
+    wet = [w for w in water if w.intersects(park)]
+    if not wet:
+        return [part]
+    left = park.difference(unary_union(wet))
+    back = lambda r: [{"lng": x, "lat": y} for x, y in r.coords]
+    pieces = [g for g in getattr(left, "geoms", [left]) if g.geom_type == "Polygon" and g.area > park.area * 1e-3]
+    return [{"outer": back(g.exterior), "holes": [back(h) for h in g.interiors]} for g in pieces]
+
+
+def street_ground(line, width, floor, built, squares):
+    """A street's ground: a ribbon `width` wide along `line` (x/y points), or its whole
+    floor from wall to wall where the plan has one (P121's "paving"). Less the
+    buildings, and less the public squares it runs through: a square is one floor from
+    wall to wall, not a lane with a strip beside it. Returns (outer, holes) x/y rings."""
+    street = ShapelyLine(line).buffer(width / 2.0, cap_style="flat", join_style="mitre", mitre_limit=2.0)
+    if floor is not None:
+        street = street.union(floor)
+    met = [q for q in (*built, *squares) if q.intersects(street)]
+    left = street.difference(unary_union(met)) if met else street
+    return [(list(g.exterior.coords)[:-1], [list(h.coords)[:-1] for h in g.interiors])
+            for g in getattr(left, "geoms", [left]) if g.geom_type == "Polygon" and g.area > 0.05]
 
 
 def find_pocket_refill(building_outer_xy, pocket_outer_xy):
@@ -550,6 +613,9 @@ def polygon_signed_area2_m2(ring_xy):
 
 SHOP_MAX_M = 12.5  # the longest single storefront run, after the Ghent Streets explorer's own cap
 SHOP_MIN_M = 3.0  # shorter than this and a door's share of a wall isn't a shop front
+HOUSE_DOOR_CLEAR_M = 0.6  # wall left either side of a row house's own door before a shop front starts
+MIN_WINDOW_M = 0.6  # a window cut back to less than this isn't drawn (P87's own figure)
+WINDOW_CLEAR_M = 0.15  # wall between a shop front and the window beside it
 SHOP_END_MARGIN_M = 0.35  # a storefront stops this short of a wall's corner (the explorer's margin)
 FRONTAGE_PROBE_M = (1.5, 3.0, 4.5, 6.0, 8.0, 10.0, 12.0)  # how far out a wall looks for a street or square
 
@@ -587,8 +653,15 @@ def frontage_detail(nbhd, origin_lng, origin_lat):
     divides the rest into small shops with doors of their own); what kind of shop each is, and
     how it's painted, is the walk's own seeded choice, not data.
 
-    Returns {"walls": [...], "openings": [...], "shops": [...]}, local metres
-    (x east, y north, z up); pack_glb.add_detail writes it into the GLB.
+    A house in a row (`row`, local pattern G1) changes two things. Its walls on
+    the court it shares count as court walls, the way a courtyard building's
+    hole does. And its own front door is the way in to the homes and
+    workrooms above, never a shop: the shops either side of it stop
+    `HOUSE_DOOR_CLEAR_M` short of it.
+
+    Returns {"walls": [...], "openings": [...], "shops": [...], "doors": {...}},
+    local metres (x east, y north, z up); pack_glb.add_detail writes it into the
+    GLB. `doors` is each house's own door color, where a pattern gave it one.
     """
     def ring_xy(r):
         return ring_to_xy(r, origin_lng, origin_lat)
@@ -603,7 +676,8 @@ def frontage_detail(nbhd, origin_lng, origin_lat):
         holes = [ring_xy(h) for h in b["polygon"].get("holes") or []]
         footprints.append((with_bbox(ring_xy(b["polygon"]["outer"])), holes))
     squares = [with_bbox(ring_xy(o["polygon"]["outer"])) for o in nbhd.get("open_space", [])
-               if o.get("kind") in ("plaza", "common", "pocket") and len(o["polygon"]["outer"]) >= 4]
+               if o.get("kind") in ("plaza", "common", "pocket", "park") and len(o["polygon"]["outer"]) >= 4]
+    squares += [with_bbox(ring_xy(g["polygon"]["outer"])) for g in nbhd.get("ground_cover", []) if g.get("kind") == "paving"]
     streets = []
     for st in nbhd.get("streets", []):
         pts = [project(p["lng"], p["lat"], origin_lng, origin_lat) for p in st.get("centerline", [])]
@@ -635,6 +709,8 @@ def frontage_detail(nbhd, origin_lng, origin_lat):
         holes = b["polygon"].get("holes") or []
         if holes:
             rings[True] = ring_xy(holes[0])
+        row = b.get("row") or {}
+        court_walls = set(row.get("court_walls") or [])
         wall_of = {}
         for o in sorted(ops, key=lambda o: (bool(o.get("on_hole")), o["ring_index"], o["floor"], o["t"])):
             on_hole = bool(o.get("on_hole"))
@@ -654,9 +730,10 @@ def frontage_detail(nbhd, origin_lng, origin_lat):
                 nx, ny = (dy, -dx) if sign >= 0 else (-dy, dx)
                 mx, my = ax + dx * length / 2, ay + dy * length / 2
                 wall_of[key] = len(walls)
-                walls.append({"building": b["id"], "on_hole": on_hole, "ring_index": i, "ax": ax, "ay": ay, "dx": dx, "dy": dy,
+                court = on_hole or i in court_walls
+                walls.append({"building": b["id"], "on_hole": court, "in_row": bool(row), "ring_index": i, "ax": ax, "ay": ay, "dx": dx, "dy": dy,
                               "nx": nx, "ny": ny, "length": length,
-                              "public": (not on_hole) and public(mx, my, nx, ny)})
+                              "public": (not court) and public(mx, my, nx, ny)})
             w = wall_of[key]
             if w is None:
                 continue
@@ -679,9 +756,19 @@ def frontage_detail(nbhd, origin_lng, origin_lat):
     for w, doors in doors_by_wall.items():
         L = walls[w]["length"]
         doors.sort(key=lambda o: o["along"])
+        own = [walls[w]["in_row"] and d["kind"] == "door" for d in doors]  # a house's own door: no shop
+
+        def between(a, b):  # where the shop at door `a` stops, on the way to door `b`
+            if own[b]:
+                clear = doors[b]["width"] / 2 + HOUSE_DOOR_CLEAR_M
+                return doors[b]["along"] - clear if b > a else doors[b]["along"] + clear
+            return (doors[a]["along"] + doors[b]["along"]) / 2
+
         for k, door in enumerate(doors):
-            lo = SHOP_END_MARGIN_M if k == 0 else (doors[k - 1]["along"] + door["along"]) / 2
-            hi = L - SHOP_END_MARGIN_M if k == len(doors) - 1 else (door["along"] + doors[k + 1]["along"]) / 2
+            if own[k]:
+                continue
+            lo = SHOP_END_MARGIN_M if k == 0 else between(k, k - 1)
+            hi = L - SHOP_END_MARGIN_M if k == len(doors) - 1 else between(k, k + 1)
             if hi - lo > SHOP_MAX_M:  # centred on the door, as far as the wall allows
                 lo = max(lo, min(door["along"] - SHOP_MAX_M / 2, hi - SHOP_MAX_M))
                 hi = lo + SHOP_MAX_M
@@ -692,7 +779,35 @@ def frontage_detail(nbhd, origin_lng, origin_lat):
             shops.append({"id": f"{walls[w]['building']}:{w}:{k}", "wall": w, "lo": lo, "hi": hi,
                           "door": door["along"], "door_width": door["width"], "door_height": door["height"],
                           "arcade": covered > 0.5 * (hi - lo), "p87": door["kind"] == "shop_door"})
-    return {"walls": walls, "openings": openings, "shops": shops}
+    openings = clear_of_shops(openings, shops)
+    doors = {b["id"]: b["finish"]["door"] for b in nbhd.get("buildings", []) if (b.get("finish") or {}).get("door")}
+    return {"walls": walls, "openings": openings, "shops": shops, "doors": doors}
+
+
+def clear_of_shops(openings, shops):
+    """A window beside a shop front stops where the front starts. The walk drops
+    the windows a front stands in for (the ones whose middle it covers); this
+    cuts back the ones that only reach into it, to the wall they have left, and
+    drops one with under `MIN_WINDOW_M` of it."""
+    fronts = {}
+    for s in shops:
+        fronts.setdefault(s["wall"], []).append((s["lo"], s["hi"]))
+    out = []
+    for o in openings:
+        if o["floor"] == 0 and o["kind"] == "window" and o["wall"] in fronts:
+            a, b = o["along"] - o["width"] / 2, o["along"] + o["width"] / 2
+            spans = fronts[o["wall"]]
+            if not any(lo - 0.1 < o["along"] < hi + 0.1 for lo, hi in spans):
+                for lo, hi in spans:
+                    if hi <= o["along"]:
+                        a = max(a, hi + WINDOW_CLEAR_M)
+                    elif lo >= o["along"]:
+                        b = min(b, lo - WINDOW_CLEAR_M)
+                if b - a < MIN_WINDOW_M:
+                    continue
+                o = {**o, "along": (a + b) / 2, "width": b - a}
+        out.append(o)
+    return out
 
 
 def opening_placement(ring_xy, ring_sign, o):
@@ -784,6 +899,37 @@ CANOPY_SLAB_THICKNESS_M = 0.15  # a thin roof plane, not a real load-bearing
 # structure -- just enough real depth to tessellate as a solid.
 
 
+GALLERY_POST_M = 0.22  # "columns heavy enough to provide at least partial enclosure" (P166)
+GALLERY_BAY_M = 4.0  # a post about this often; the size and spacing are ours
+GALLERY_RAIL_HEIGHT_M = 1.0
+
+
+def gallery_frame(span, depth_m, floor, clearance_height_m, posts):
+    """What holds one gallery up, as boxes: above the ground, the rail of the walk
+    under its slab; and with `posts`, posts from the ground to it. Galleries over
+    one another share their posts, so only the top one of a stack has them. Then
+    a stack reads as a stacked porch, which is how 38 of the 56 porches on Ghent's
+    homes of three stories or more are built."""
+    mx, my, angle_deg, width, nx, ny = span
+    top = floor * FLOOR_TO_FLOOR_M + clearance_height_m
+    ux, uy = math.cos(math.radians(angle_deg)), math.sin(math.radians(angle_deg))
+    out = depth_m - GALLERY_POST_M / 2
+
+    def box(along, along_m, across_m, z0, z1):
+        return (cq.Workplane("XY").box(along_m, across_m, z1 - z0).rotate((0, 0, 0), (0, 0, 1), angle_deg)
+                .translate((mx + ux * along + nx * out, my + uy * along + ny * out, (z0 + z1) / 2)).val())
+
+    boxes = []
+    if posts:
+        bays = max(1, round(width / GALLERY_BAY_M))
+        reach = (width - GALLERY_POST_M) / 2
+        boxes += [box(-reach + 2 * reach * i / bays, GALLERY_POST_M, GALLERY_POST_M, 0.0, top) for i in range(bays + 1)]
+    if floor > 0:
+        rail = top - FLOOR_TO_FLOOR_M + CANOPY_SLAB_THICKNESS_M + GALLERY_RAIL_HEIGHT_M
+        boxes.append(box(0, width, 0.08, rail - 0.1, rail))
+    return boxes
+
+
 def canopy_solid(span, depth_m, floor, clearance_height_m):
     """A real, thin horizontal slab for one `Canopy` (P119 Arcades / P166
     Gallery Surround) -- sits with its own underside at the real
@@ -852,6 +998,12 @@ def canopy_and_niche_records(building, origin_lng, origin_lat):
     hole_ring = ring_to_xy(holes[0], origin_lng, origin_lat) if holes else None
     hole_sign = polygon_signed_area2_m2(hole_ring) if hole_ring else 0.0
 
+    def stack(c):  # galleries right over one another
+        return (bool(c.get("on_hole")), c["ring_index"], c["t_start"], c["t_end"])
+    top_floor = {}
+    for c in canopies:
+        top_floor[stack(c)] = max(c.get("floor", 0), top_floor.get(stack(c), 0))
+
     canopy_solids = []
     for c in canopies:
         on_hole = c.get("on_hole")
@@ -864,6 +1016,9 @@ def canopy_and_niche_records(building, origin_lng, origin_lat):
             continue
         solid = canopy_solid(span, c["depth_m"], c.get("floor", 0), c["height_m"])
         if solid is not None:
+            frame = gallery_frame(span, c["depth_m"], c.get("floor", 0), c["height_m"], posts=c.get("floor", 0) == top_floor[stack(c)])
+            if frame:
+                solid = cq.Workplane(obj=cq.Compound.makeCompound([solid, *frame]))
             kind = "canopy_arcade" if c["kind"] == "arcade" else "canopy_gallery"
             canopy_solids.append((solid, kind))
 
@@ -1234,6 +1389,16 @@ class Provenance:
         self.marks = []
 
 
+def piece_color(piece, kind):
+    """A wall, a cornice or a gallery takes its own building's color where a
+    pattern chose one (`Building.finish`, local pattern G2); everything else its
+    kind's."""
+    origin = getattr(piece, "origin", None) or {}
+    trim = origin.get("trim")
+    own = {"building_shaped": origin.get("wall"), "cornice": trim, "canopy_arcade": trim, "canopy_gallery": trim}.get(kind)
+    return own or COLORS.get(kind, "#999999")
+
+
 def build_scene(nbhd, context_path=None, include_interior_walls=False, punch_real_openings=False):
     """`include_interior_walls`: real, opt-in -- OFF by default so every
     existing scenario (clean_baseline included, since p127_intimacy_
@@ -1337,7 +1502,8 @@ def build_scene(nbhd, context_path=None, include_interior_walls=False, punch_rea
                    for pt in _parts)
         building_prov.mark(b, typology=b.get("typology"), floors=b.get("floors"),
                            uses="".join(u[:1] for u in b.get("floor_uses") or []) or None,  # P9: "pwwll", ground floor first
-                           area=round(max(0.0, area)))
+                           area=round(max(0.0, area)),
+                           wall=(b.get("finish") or {}).get("wall"), trim=(b.get("finish") or {}).get("trim"))
         height = b.get("height_m") or DEFAULT_BUILDING_HEIGHT_M
         parts = b["polygon"].get("parts") or [{"outer": b["polygon"]["outer"], "holes": b["polygon"].get("holes", [])}]
         for part in parts:
@@ -1469,7 +1635,11 @@ def build_scene(nbhd, context_path=None, include_interior_walls=False, punch_rea
                         roof_solid = flat_roof_cap_solid(
                             part["outer"], roof["ridge_height_m"], origin_lng, origin_lat, part.get("holes", [])
                         )
-                        roof_kind = "roof_garden" if roof.get("occupiable") else "roof"
+                        roof_kind = "roof_garden" if roof.get("occupiable") else "roof_flat"
+                        if b.get("row"):
+                            cornice = cornice_solid(b, roof["ridge_height_m"], origin_lng, origin_lat)
+                            if cornice is not None:
+                                building_solids.append((cornice, "cornice"))
                     else:
                         roof_solid = roof_cap_solid(
                             part["outer"], roof["eave_height_m"], roof["ridge_height_m"], origin_lng, origin_lat,
@@ -1585,13 +1755,28 @@ def build_scene(nbhd, context_path=None, include_interior_walls=False, punch_rea
     # intact mass instead of a floor-to-roof slot.
     plaza_solids = []
     plaza_prov = Provenance(plaza_solids)
+    water = [ShapelyPolygon([(p["lng"], p["lat"]) for p in g["polygon"]["outer"]]).buffer(0)
+             for g in nbhd.get("ground_cover", []) if g.get("kind") in ("marsh", "stream")]  # a marsh's outline covers its pond
+    walks = unary_union([
+        ShapelyLine([project(p["lng"], p["lat"], origin_lng, origin_lat) for p in s["centerline"]])
+        .buffer((s.get("row_width_m") or 4.0) / 2.0, cap_style="flat")
+        for s in nbhd.get("streets", []) if s.get("classification") == "pedestrian" and len(s.get("centerline", [])) > 1])
+    squares = []  # the squares a walking street runs through, level with it: no curb to step over
     for o in nbhd.get("open_space", []):
         plaza_prov.mark(o)
+        height = PLAZA_THICKNESS_M
+        if o.get("kind") not in ("undecided", "common", "pocket", "park"):
+            floor = ShapelyPolygon(ring_to_xy(o["polygon"]["outer"], origin_lng, origin_lat)).buffer(0)
+            if floor.intersection(walks).area > 0.05 * floor.area:
+                squares.append(floor)
+                height = STREET_THICKNESS_M
         parts = o["polygon"].get("parts") or [{"outer": o["polygon"]["outer"], "holes": o["polygon"].get("holes", [])}]
+        if o.get("kind") == "park":
+            parts = [q for part in parts for q in lawn_without_water(part, water)]
         for part in parts:
-            solid = extrude_polygon(part["outer"], part.get("holes", []), PLAZA_THICKNESS_M, origin_lng, origin_lat)
+            solid = extrude_polygon(part["outer"], part.get("holes", []), height, origin_lng, origin_lat)
             if solid is not None:
-                kind = o.get("kind") if o.get("kind") in ("undecided", "common", "pocket") else "plaza"
+                kind = o.get("kind") if o.get("kind") in ("undecided", "common", "pocket", "park") else "plaza"
                 plaza_solids.append((solid, kind))
     plaza_prov.close()
 
@@ -1603,6 +1788,8 @@ def build_scene(nbhd, context_path=None, include_interior_walls=False, punch_rea
     for g in nbhd.get("ground_cover", []):
         ground_prov.mark(g)
         parts = g["polygon"].get("parts") or [{"outer": g["polygon"]["outer"], "holes": g["polygon"].get("holes", [])}]
+        if g.get("kind") == "paving":
+            continue  # drawn as the street it belongs to
         for part in parts:
             kind = g.get("kind") or "meadow"
             thick = GROUND_THICKNESS_M.get(kind, MEADOW_THICKNESS_M)
@@ -1686,37 +1873,36 @@ def build_scene(nbhd, context_path=None, include_interior_walls=False, punch_rea
         trees.append({"id": t["id"], "x": x, "y": y, "height_m": t["height_m"],
                       "crown_radius_m": t["crown_radius_m"], "form": t.get("form") or "grove"})
 
-    # Streets -- thin ribbons along the centerline, buffered by row_width_m.
+    # Streets -- thin slabs along the centerline, row_width_m wide, or wall to wall.
     street_solids = []
+    street_lines = []  # each street's line, for the floor the walk lays on it (pack_glb.add_streets)
     street_prov = Provenance(street_solids)
+    floors = {g["id"]: ShapelyPolygon(ring_to_xy(g["polygon"]["outer"], origin_lng, origin_lat)).buffer(0)
+              for g in nbhd.get("ground_cover", []) if g.get("kind") == "paving"}
+    built = [ShapelyPolygon(ring_to_xy(b["polygon"]["outer"], origin_lng, origin_lat)).buffer(0)
+             for b in nbhd.get("buildings", []) if len(b["polygon"]["outer"]) >= 4]
     for s in nbhd.get("streets", []):
         street_prov.mark(s)
         line = s.get("centerline", [])
         if len(line) < 2:
             continue
-        width = (s.get("row_width_m") or 4.0) / 2.0
         pts = [project(p["lng"], p["lat"], origin_lng, origin_lat) for p in line]
-        for a, b in zip(pts, pts[1:]):
-            dx, dy = b[0] - a[0], b[1] - a[1]
-            length = math.hypot(dx, dy)
-            if length < 1e-6:
-                continue
-            nx, ny = -dy / length * width, dx / length * width
-            corridor = [
-                (a[0] + nx, a[1] + ny),
-                (b[0] + nx, b[1] + ny),
-                (b[0] - nx, b[1] - ny),
-                (a[0] - nx, a[1] - ny),
-            ]
+        if ShapelyLine(pts).length < 1e-6:
+            continue
+        kind = s.get("classification") or "street"
+        # P51 Green Streets: grass with paving stones set in for
+        # wheels (path_network sets `surface`). Its own kind, so
+        # its own color, and the walk can name it.
+        if s.get("surface") == "grass_pavers":
+            kind += "_grass"
+        street_lines.append({"id": s["id"], "kind": s.get("classification") or "street", "surface": s.get("surface"),
+                             "width": s.get("row_width_m") or 4.0, "points": pts})
+        for outer, holes in street_ground(pts, s.get("row_width_m") or 4.0, floors.get(f"{s['id']}_floor"), built, squares):
             try:
-                solid = cq.Workplane("XY").polyline(corridor).close().extrude(STREET_THICKNESS_M)
-                kind = s.get("classification") or "street"
-                # P51 Green Streets: grass with paving stones set in for
-                # wheels (path_network sets `surface`). Its own kind, so
-                # its own color, and the walk can name it.
-                if s.get("surface") == "grass_pavers":
-                    kind += "_grass"
-                street_solids.append((solid, kind))
+                wp = cq.Workplane("XY").polyline(outer).close()
+                for hole in holes:
+                    wp = wp.polyline(hole).close()
+                street_solids.append((wp.extrude(STREET_THICKNESS_M), kind))
             except Exception:
                 pass
     street_prov.close()
@@ -1791,6 +1977,7 @@ def build_scene(nbhd, context_path=None, include_interior_walls=False, punch_rea
         "ground": ground_solids,
         "transit": transit_solids,
         "transit_lines": transit_lines,
+        "street_lines": street_lines,
         "trees": trees,
         "frontage": frontage_detail(nbhd, origin_lng, origin_lat),
         "activity_markers": activity_solids,
@@ -1811,6 +1998,9 @@ COLORS = {
     "roof": "#5c3a2e",  # a real, darker shingled-roof brown -- distinct from
     # "building_shaped" but clearly related (same warm-brown family), not an
     # unrelated hue, matching "pocket"'s own reasoning above.
+    "roof_flat": "#6d6a66",  # a membrane or gravel roof: the commonest greys
+    # read off Ghent's own flat roofs (local pattern G3).
+    "cornice": "#efeee8",  # Ghent's trim, when a house has no `finish` of its own
     "roof_garden": "#7a9a5e",  # a real garden green, deliberately unrelated
     # to the warm-brown roof/building family -- P118's own flat occupiable
     # roof is real planted/usable space, not another shade of shingle, and
@@ -1840,6 +2030,8 @@ COLORS = {
     # reads as related to both (it's carved from the one, opens onto the
     # other) rather than a third unrelated hue.
     "common": "#a3b18a",
+    "park": "#86a35c",  # mown grass (local pattern G4): greener than "common",
+    # so a long park reads as lawn between two paved streets
     "undecided": "#b8602a",
     "track_bed": "#6f8a52",  # P34's green track: grass between the rails
     "rail": "#8d939a",
@@ -1991,14 +2183,15 @@ def draw_solid_group(ax, items, alpha, bounds_accum=None, edgecolor="#f6f3ed22",
     over the trees and markers standing in it; ground layers pass a z far
     below grade (the lower, the earlier they're drawn).
     """
-    for solid, kind in items:
+    for piece in items:
+        solid, kind = piece
         try:
             verts, tris = solid_to_triangles(solid)
         except Exception as e:
             print(f"  ! tessellate failed: {e}", file=sys.stderr)
             continue
         face_verts = verts[tris]
-        base_hex = COLORS.get(kind, "#999999")
+        base_hex = piece_color(piece, kind)
         rgba = shade_faces(face_verts, base_hex, CONFIDENCE_ALPHA.get(kind, alpha))
         poly = Poly3DCollection(face_verts, facecolors=rgba, edgecolor=edgecolor, linewidth=linewidth)
         if sort_zpos is not None:
@@ -2665,7 +2858,7 @@ def export_glb(scene, out_path):
     ):
         for piece in scene.get(solids_key, []):
             solid, kind = piece
-            r, g, b = mcolors.to_rgb(COLORS.get(kind, "#999999"))
+            r, g, b = mcolors.to_rgb(piece_color(piece, kind))
             n_added += 1
             # Same real per-kind override render_isometric's own
             # draw_solid_group uses -- see CONFIDENCE_ALPHA's own
@@ -2708,6 +2901,7 @@ def export_glb(scene, out_path):
         pack_glb.add_detail_file(out_path, detail)
         # P34's lines as polylines, for the walk's tram.
         pack_glb.add_transit_file(out_path, scene.get("transit_lines") or [])
+        pack_glb.add_streets_file(out_path, scene.get("street_lines") or [])
         print(f"wrote {out_path} (packed {before} primitives into {after}, plus {n_trees} instanced trees, "
               f"{len(detail.get('openings', []))} openings on {len(detail.get('walls', []))} walls, "
               f"{len(detail.get('shops', []))} shop fronts)")

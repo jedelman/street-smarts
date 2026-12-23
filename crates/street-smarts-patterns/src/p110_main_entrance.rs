@@ -259,7 +259,7 @@ impl PatternOperator for P110MainEntrance {
                 let mut best_ring_index = door.ring_index;
                 let mut best_distance = f64::MAX;
 
-                for candidate_idx in 0..n_edges {
+                for candidate_idx in (0..n_edges).filter(|i| b.is_street_wall(*i)) {
                     if let Some(midpoint) = edge_midpoint(ring, candidate_idx) {
                         let dist = haversine_m(&midpoint, &nearest_street_vertex);
                         if dist < best_distance {
@@ -395,7 +395,7 @@ mod tests {
             roof: None,
             canopies: vec![],
             roof_segments: vec![],
-            wall_niches: vec![], floor_uses: vec![],
+            wall_niches: vec![], floor_uses: vec![], row: None, finish: None,
         }
     }
 

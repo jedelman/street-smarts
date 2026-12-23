@@ -45,7 +45,9 @@ export async function loadSite(url, onProgress, apart = null) {
   // Open water's outlines (Ghent's Hague), for a hole in the walk's ground disc where the water lies below it.
   const water = table && table.water && table.water.version === 1 ? table.water : null;
   const index = await apart;
-  return { ...assemble(parts, index ? new Set(index.tiles.flatMap((t) => t.els)) : null), trees, detail, transit: (table && table.transit) || [], facts: (table && table.facts) || null, waypoints, overlays: (table && table.overlays) || [], water };
+  return { ...assemble(parts, index ? new Set(index.tiles.flatMap((t) => t.els)) : null), trees, detail, transit: (table && table.transit) || [], facts: (table && table.facts) || null, waypoints, overlays: (table && table.overlays) || [], water,
+    /** Each street's line, for the floor laid on it (streetfloor.js): pack_glb.py's rows. */
+    streets: (table && table.streets && table.streets.version === 1 && table.streets.rows) || [] };
 }
 
 // -> { elements, pieces: [{ geometry (world space, position+normal, indexed), ranges, source material }] }

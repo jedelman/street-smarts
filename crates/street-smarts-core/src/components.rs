@@ -246,6 +246,9 @@ pub enum BuildingTypology {
     SolidV01,
     SolidFallbackV01,
     CourtyardV01,
+    /// One house of a row, from `g01_a_front_of_its_own`. Its court, if it has
+    /// one, is shared with the row, so it isn't a courtyard building itself.
+    HouseV01,
 }
 
 impl BuildingTypology {
@@ -255,6 +258,7 @@ impl BuildingTypology {
             "p107_solid_v01" => Some(Self::SolidV01),
             "p107_solid_fallback_v01" => Some(Self::SolidFallbackV01),
             "p107_courtyard_v01" => Some(Self::CourtyardV01),
+            "g01_house_v01" => Some(Self::HouseV01),
             _ => None,
         }
     }
@@ -269,6 +273,7 @@ impl BuildingTypology {
             Self::SolidV01 => "p107_solid_v01",
             Self::SolidFallbackV01 => "p107_solid_fallback_v01",
             Self::CourtyardV01 => "p107_courtyard_v01",
+            Self::HouseV01 => "g01_house_v01",
         }
     }
 
@@ -435,6 +440,7 @@ mod tests {
             BuildingTypology::SolidV01,
             BuildingTypology::SolidFallbackV01,
             BuildingTypology::CourtyardV01,
+            BuildingTypology::HouseV01,
         ] {
             assert_eq!(BuildingTypology::from_label(variant.to_label()), Some(variant));
         }

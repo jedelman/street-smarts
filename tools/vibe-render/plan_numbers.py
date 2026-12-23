@@ -96,7 +96,8 @@ def main(nbhd_path, glb_path):
         "marsh_m2": round(marsh),
         "cypress": sum(1 for t in n.get("trees") or [] if t.get("form") == "cypress"),
         "transit_stations": stations,
-        "station_path_m": round(line_length_m(link["centerline"])) if link else None,
+        # P34 adds a path only when its platform isn't already on a street; 0 is "on one".
+        "station_path_m": round(line_length_m(link["centerline"])) if link else 0 if stations else None,
     }
     json.dump(out, sys.stdout, indent=1)
     print()

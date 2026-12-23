@@ -186,6 +186,11 @@ impl PatternOperator for P116CascadeOfRoofs {
                 n_skipped_no_roof += 1;
                 continue;
             };
+            // A flat roof has no rise to step down (P118's gardens, G3's cornices).
+            if roof.ridge_height_m - roof.eave_height_m < 1e-6 {
+                n_skipped_no_roof += 1;
+                continue;
+            }
             if b.interior_cells.len() < 2 {
                 n_skipped_too_few_cells += 1;
                 continue;
@@ -346,7 +351,7 @@ mod tests {
             polygon: Polygon::from_ring(square_ring(10.0)),
             height_m: Some(9.0), typology: None, year_built: None, parcel_id: None, floors: None,
             openings: vec![], interior_cells: cells, wall_thickness_m: None, roof,
-            roof_segments: vec![], canopies: vec![], wall_niches: vec![], floor_uses: vec![],
+            roof_segments: vec![], canopies: vec![], wall_niches: vec![], floor_uses: vec![], row: None, finish: None,
         }
     }
 

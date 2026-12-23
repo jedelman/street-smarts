@@ -115,6 +115,8 @@ use crate::prng::Prng;
 use crate::subdivision::{apply_subdivision, PatternOperator, Subdivision, SubdivisionTrace};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use crate::g04_a_long_park_with_houses_on_both_sides::{runs_of, walks_across, LONG_PARK};
+use crate::walking_streets::{between, blocks_of};
 use street_smarts_core::components::StreetClassification;
 use street_smarts_core::geometry::LngLat;
 use street_smarts_core::nir::{Boundary, BoundaryKind, Neighborhood, Parcel, Street};
@@ -168,6 +170,13 @@ pub struct PathNetworkParams {
     /// Alexander's own literal number, which this file's own module doc
     /// notes P52/P98/P120 don't give for a path this specific).
     pub pedestrian_width_m: f64,
+    /// 0 (the old behavior): paths from block center to block center, on the
+    /// parameters above. More than 0: streets this wide in the gaps between
+    /// blocks, round every block, so every house fronts on one. One of them, along the
+    /// first long park (G4), is the street deliveries and buses use; the ones round
+    /// the edge and along the parks are local; all the rest are for walking. See
+    /// `walking_streets`.
+    pub between_blocks_m: f64,
 }
 
 impl Parameters for PathNetworkParams {
@@ -203,6 +212,11 @@ impl Parameters for PathNetworkParams {
                 "Right-of-way width for a Pedestrian-classified (loop-budget) edge -- narrower than a Local car street.",
                 1.0, 6.0, 3.0,
             ).with_unit("m"),
+            ParamSpec::float(
+                "between_blocks_m",
+                "Width of a street in every gap between blocks, instead of paths from block center to block center. 0 = the old paths.",
+                0.0, 20.0, 0.0,
+            ).with_unit("m"),
         ]
     }
     fn defaults() -> Self {
@@ -213,6 +227,7 @@ impl Parameters for PathNetworkParams {
             arterial_count: 1.0,
             arterial_width_m: 18.0,
             pedestrian_width_m: 3.0,
+            between_blocks_m: 0.0,
         }
     }
     fn as_vector(&self) -> Vec<f64> {
@@ -223,6 +238,7 @@ impl Parameters for PathNetworkParams {
             self.arterial_count,
             self.arterial_width_m,
             self.pedestrian_width_m,
+            self.between_blocks_m,
         ]
     }
     fn from_vector(v: &[f64]) -> Self {
@@ -234,6 +250,7 @@ impl Parameters for PathNetworkParams {
         if let (Some(s), Some(x)) = (schema.get(3), v.get(3)) { p.arterial_count = s.clamp(*x); }
         if let (Some(s), Some(x)) = (schema.get(4), v.get(4)) { p.arterial_width_m = s.clamp(*x); }
         if let (Some(s), Some(x)) = (schema.get(5), v.get(5)) { p.pedestrian_width_m = s.clamp(*x); }
+        if let (Some(s), Some(x)) = (schema.get(6), v.get(6)) { p.between_blocks_m = s.clamp(*x); }
         p
     }
 }
@@ -269,6 +286,18 @@ fn bulge_centerline(a_wgs: LngLat, b_wgs: LngLat, origin: &LngLat, row_width_m: 
         (a.y + b.y) / 2.0 + py * bulge_m * sign,
     );
     vec![a_wgs, local_to_lnglat(mid, origin), b_wgs]
+}
+
+/// A street this close to a park runs along it: half a street, a corner, and the way a
+/// green's edge eases back to its panel's. The next street over is a block away.
+const BESIDE_PARK_M: f64 = 20.0;
+/// The path over the middle of a green: room for two people to pass two (ours).
+const PATH_OVER_GRASS_M: f64 = 3.0;
+/// 20 feet, P49's widest local road.
+const ROADWAY_M: f64 = 6.09;
+
+fn l_mid(a: Pt2, b: Pt2) -> Pt2 {
+    Pt2::new((a.x + b.x) / 2.0, (a.y + b.y) / 2.0)
 }
 
 pub struct PathNetwork;
@@ -354,7 +383,9 @@ impl PathNetwork {
             .map(|q| lnglat_to_local(q, &origin))
             .collect();
         let hull_local = convex_hull(&hull_points);
-        let site_boundary = if hull_local.len() >= 3 {
+        let site_boundary = if nbhd.boundaries.iter().any(|b| b.id == "site_perimeter") {
+            None // P37 already gave the site's real outline.
+        } else if hull_local.len() >= 3 {
             let mut ring_wgs: Vec<LngLat> = hull_local.iter().map(|&p| local_to_lnglat(p, &origin)).collect();
             if let Some(first) = ring_wgs.first().copied() {
                 ring_wgs.push(first); // close the ring, same convention Street/Polygon rings use
@@ -367,6 +398,10 @@ impl PathNetwork {
         } else {
             None
         };
+
+        if params.between_blocks_m > 0.0 {
+            return self.between_blocks(nbhd, &origin, site_boundary, params);
+        }
 
         // Compute each block's centroid in local meters AND lng/lat.
         let mut block_ids: Vec<String> = blocks.keys().cloned().collect();
@@ -595,6 +630,112 @@ impl PathNetwork {
             new_transit: vec![],
         };
         Ok((sub, classification_assignments))
+    }
+
+    /// The `between_blocks_m` mode: streets where the ground was left for them.
+    fn between_blocks(
+        &self,
+        nbhd: &Neighborhood,
+        origin: &LngLat,
+        site_boundary: Option<Boundary>,
+        params: &PathNetworkParams,
+    ) -> Result<(Subdivision, Vec<(String, StreetClassification)>), String> {
+        let (_, rings) = blocks_of(nbhd, origin);
+        let runs = runs_of(nbhd, origin);
+        let half = params.between_blocks_m / 2.0;
+        let net = between(&rings, &walks_across(nbhd, origin, half), params.between_blocks_m);
+        let first = runs.first();
+        let parks: Vec<(bool, Vec<Pt2>)> = nbhd
+            .open_space
+            .iter()
+            .filter(|o| o.kind == street_smarts_core::nir::OpenSpaceKind::Park && o.id.contains(LONG_PARK))
+            .map(|o| (o.id.contains(&format!("{LONG_PARK}1_")), crate::planar::ring_to_local(&o.polygon.outer, origin)))
+            .collect();
+        let first_run: Vec<&Vec<Pt2>> = parks.iter().filter(|p| p.0).map(|p| &p.1).collect();
+        let over_grass = |p: Pt2| parks.iter().any(|q| crate::planar::point_in_polygon(p, &q.1));
+
+        let mut streets = Vec::new();
+        let mut assigned = Vec::new();
+        let (mut metres, mut through_m) = (0.0, 0.0);
+        for (i, l) in net.lanes.iter().enumerate() {
+            let (a, b) = net.ends(l);
+            // Along the first run's northern edge, round the swell of any green on it.
+            let beside = |r: &crate::g04_a_long_park_with_houses_on_both_sides::Run| {
+                let off = |p: Pt2| first_run.iter().map(|q| crate::convex_fill::edge_distance(p, q)).fold(f64::MAX, f64::min);
+                let along = b.sub(a).dot(r.to.sub(r.from)).abs() / (a.dist(b) * r.from.dist(r.to)).max(1e-9);
+                r.side(a) > 0.0 && r.side(b) > 0.0 && along > 0.5 && [a, b, l_mid(a, b)].into_iter().all(|p| off(p) < BESIDE_PARK_M)
+            };
+            let class = if first.is_some_and(beside) {
+                StreetClassification::Arterial
+            } else if l.crossing {
+                StreetClassification::Pedestrian
+            } else if l.blocks.len() < 2 {
+                StreetClassification::Local
+            } else {
+                StreetClassification::Pedestrian
+            };
+            metres += net.length(l);
+            if class == StreetClassification::Arterial {
+                through_m += net.length(l);
+            }
+            let id = format!("lane_{i}");
+            streets.push(Street {
+                id: id.clone(),
+                centerline: vec![local_to_lnglat(a, origin), local_to_lnglat(b, origin)],
+                classification: Some(class.to_label().into()),
+                // A walking street is paved wall to wall. The ones wheels use keep to a
+                // 20-foot roadway (P49: "17 to 20 feet is quite enough"; the fire code's
+                // clear width is the same 20), with a planted strip each side.
+                row_width_m: Some(if l.crossing && over_grass(l_mid(a, b)) { PATH_OVER_GRASS_M } else if class == StreetClassification::Pedestrian { params.between_blocks_m } else { params.between_blocks_m.min(ROADWAY_M) }),
+                // P51's grass is for the lanes wheels use. A walking street with shops down
+                // both sides is stone from wall to wall, as El Born's are.
+                surface: Some(match class {
+                    StreetClassification::Arterial => "asphalt".into(),
+                    StreetClassification::Pedestrian => "paving_stones".into(),
+                    _ => "grass_pavers".into(),
+                }),
+            });
+            assigned.push((id, class));
+        }
+        if streets.is_empty() {
+            return Err("path_network: no gaps between blocks to make streets of".into());
+        }
+        let walking = assigned.iter().filter(|a| a.1 == StreetClassification::Pedestrian).count();
+        let trace = SubdivisionTrace {
+            operator_name: "path_network".into(),
+            operator_source: self.source(),
+            headline: format!("{} blocks, a {} m street in every gap: {metres:.0} m in all.", rings.len(), params.between_blocks_m),
+            steps: vec![
+                format!("{} stretches of street, {walking} of them for walking only", streets.len()),
+                format!("{through_m:.0} m along the first long park is the street buses and deliveries use"),
+            ],
+            caveats: vec![
+                "Our reading, not Alexander's: P52 asks for paths at right angles to roads. Here only one street carries through traffic, so most paths have none to cross.".into(),
+                "Which street carries deliveries is a rule (along the first long park), not a traffic study.".into(),
+            ],
+            seed: 0,
+            params: params.as_map(),
+        };
+        Ok((
+            Subdivision {
+                new_parcels: vec![],
+                new_open_space: vec![],
+                new_buildings: vec![],
+                new_streets: streets,
+                new_activity_nodes: vec![],
+                new_boundaries: site_boundary.into_iter().collect(),
+                replaced_parcel_ids: vec![],
+                replaced_open_space_ids: vec![],
+                replaced_building_ids: vec![],
+                entity_provenance: std::collections::BTreeMap::new(),
+                trace,
+                new_fields: vec![],
+                new_trees: vec![],
+                new_ground_cover: vec![],
+                new_transit: vec![],
+            },
+            assigned,
+        ))
     }
 
     /// Native `System` port (inherent method -- see `system.rs`'s own

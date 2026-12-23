@@ -11,36 +11,26 @@
 //! > greens at least 150 feet across, and at least 60,000 square feet in
 //! > area.
 //!
-//! # A likely real gap, checked honestly either way
+//! # What counts as a green
 //!
-//! Alexander's numbers here (150ft/45.7m minimum width, 60,000 sq ft/
-//! ~5,574 m² minimum area) are a much larger scale than
-//! `p61_small_public_squares`'s own target (Alexander's P61 "60 feet"
-//! max_dimension_m default for THAT pattern, a deliberately small,
-//! intimate square -- see its own module doc). A green qualifying for
-//! P60 needs to be roughly two orders of magnitude larger in area than a
-//! typical P61 square. This opinion doesn't assume that gap exists --
-//! it checks real open-space geometry against Alexander's real numbers,
-//! whatever the current pipeline actually produces.
+//! The part of an open space that's 150 feet (45.7 m) across, everywhere, has to be
+//! 60,000 square feet (5,574 m²) on its own. That part is every place a circle 150
+//! feet wide fits. A long thin park isn't a green however big it is, and one that
+//! swells to a green in the middle counts for its middle.
 //!
-//! # Two sub-scores
+//! # The score
 //!
-//! - `qualifying_green_size`: fraction of real, non-`Undecided` open-space
-//!   features meeting BOTH area >= 5,574 m² AND minimum bounding-box
-//!   dimension >= 45.7m (a real-shape proxy for "at least 150 feet
-//!   across" -- a long thin sliver of the right area alone wouldn't
-//!   satisfy Alexander's intent).
-//! - `walking_distance`: fraction of buildings within 229m (~750 feet,
-//!   straight-line) of at least one qualifying green.
+//! The share of buildings within 750 feet (229 m, straight line) of the middle of a
+//! green. No green, no score.
 //!
-//! `value = 0.5 * qualifying_green_size + 0.5 * walking_distance`.
-//! `walking_distance` needs at least one qualifying green to mean
-//! anything; falls back to `qualifying_green_size` alone (which will be
-//! 0.0 if none qualify) otherwise.
+//! Changed 2026-12-22. It used to be half this and half the share of *all* open
+//! spaces big enough to be greens, which marked a place down for every small square it
+//! had, though Alexander asks for those too (P61). And width was the bounding box's,
+//! which a thin park lying at an angle could pass.
 
 use std::collections::BTreeMap;
 use street_smarts_core::geometry::{haversine_m, LngLat};
-use street_smarts_core::nir::{Neighborhood, OpenSpaceKind};
+use street_smarts_core::nir::{Building, Neighborhood, OpenSpaceKind};
 use street_smarts_core::opinion::{Opinion, OpinionFamily, OpinionOutput, SourceCitation};
 use street_smarts_core::timer::Timer;
 
@@ -50,25 +40,34 @@ const WALK_THRESHOLD_M: f64 = 229.0; // ~750 feet
 const MIN_AREA_M2: f64 = 5_574.0; // 60,000 sq ft
 const MIN_WIDTH_M: f64 = 45.7; // 150 feet
 
-/// Minimum bounding-box dimension for a WGS84 ring, in meters -- same
-/// local-projection technique `p106_positive_outdoor_space`'s own `hull`
-/// module uses, scoped to exactly this.
-fn min_bbox_dimension_m(ring: &[LngLat]) -> f64 {
-    if ring.is_empty() {
+/// How much of `ring` is 150 feet across: the ground a circle that wide can cover
+/// without leaving it, in square metres. Measured on a grid of about a metre.
+fn green_area_m2(ring: &[LngLat]) -> f64 {
+    if ring.len() < 3 {
         return 0.0;
     }
     let lat0 = ring.iter().map(|p| p.lat).sum::<f64>() / ring.len() as f64;
-    let mlat = (lat0.to_radians()).cos();
-    let (mut min_x, mut max_x, mut min_y, mut max_y) = (f64::MAX, f64::MIN, f64::MAX, f64::MIN);
-    for p in ring {
-        let x = p.lng * mlat * 111_320.0;
-        let y = p.lat * 110_540.0;
-        min_x = min_x.min(x);
-        max_x = max_x.max(x);
-        min_y = min_y.min(y);
-        max_y = max_y.max(y);
-    }
-    (max_x - min_x).min(max_y - min_y)
+    let mlat = lat0.to_radians().cos();
+    let r: Vec<(f64, f64)> = ring.iter().map(|p| ((p.lng - ring[0].lng) * mlat * 111_320.0, (p.lat - ring[0].lat) * 110_540.0)).collect();
+    let edges: Vec<_> = (0..r.len()).map(|i| (r[i], r[(i + 1) % r.len()])).collect();
+    let (x0, x1) = r.iter().fold((f64::MAX, f64::MIN), |(a, b), p| (a.min(p.0), b.max(p.0)));
+    let (y0, y1) = r.iter().fold((f64::MAX, f64::MIN), |(a, b), p| (a.min(p.1), b.max(p.1)));
+    let half = MIN_WIDTH_M / 2.0;
+    let step = (((x1 - x0) * (y1 - y0)).sqrt() / 200.0).max(1.0);
+    let (nx, ny) = (((x1 - x0) / step) as usize + 1, ((y1 - y0) / step) as usize + 1);
+    let inside = |x: f64, y: f64| edges.iter().filter(|((ax, ay), (bx, by))| (ay > &y) != (by > &y) && x < (bx - ax) * (y - ay) / (by - ay) + ax).count() % 2 == 1;
+    let to_edge = |x: f64, y: f64| {
+        edges.iter().map(|((ax, ay), (bx, by))| {
+            let (dx, dy) = (bx - ax, by - ay);
+            let t = (((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy).max(1e-12)).clamp(0.0, 1.0);
+            (x - ax - t * dx).hypot(y - ay - t * dy)
+        }).fold(f64::MAX, f64::min)
+    };
+    let at = |i: usize, j: usize| (x0 + (i as f64 + 0.5) * step, y0 + (j as f64 + 0.5) * step);
+    let cells: Vec<(f64, f64)> = (0..nx).flat_map(|i| (0..ny).map(move |j| (i, j))).map(|(i, j)| at(i, j)).filter(|(x, y)| inside(*x, *y)).collect();
+    // Where the circle's middle can be.
+    let middles: Vec<(f64, f64)> = cells.iter().copied().filter(|(x, y)| to_edge(*x, *y) >= half - step / 2.0).collect();
+    cells.iter().filter(|(x, y)| middles.iter().any(|(a, b)| (a - x).hypot(b - y) <= half)).count() as f64 * step * step
 }
 
 impl Opinion for P60AccessibleGreen {
@@ -100,70 +99,49 @@ impl Opinion for P60AccessibleGreen {
             };
         }
 
-        let mut qualifying: Vec<LngLat> = Vec::new();
-        let mut too_small: Vec<String> = Vec::new();
-        for o in &candidates {
-            let area = o.polygon.area_m2();
-            let width = min_bbox_dimension_m(&o.polygon.outer);
-            if area >= MIN_AREA_M2 && width >= MIN_WIDTH_M {
-                qualifying.push(o.polygon.centroid());
-            } else {
-                too_small.push(o.id.clone());
-            }
-        }
-        let qualifying_green_size = qualifying.len() as f64 / candidates.len() as f64;
-
-        let walking_distance = if qualifying.is_empty() || n.buildings.is_empty() {
-            None
+        let greens: Vec<LngLat> = candidates.iter()
+            .filter(|o| o.polygon.area_m2() >= MIN_AREA_M2 && green_area_m2(&o.polygon.outer) >= MIN_AREA_M2)
+            .map(|o| o.polygon.centroid())
+            .collect();
+        let near = |b: &Building| { let c = b.polygon.centroid(); greens.iter().any(|g| haversine_m(&c, g) <= WALK_THRESHOLD_M) };
+        let far: Vec<String> = n.buildings.iter().filter(|b| !near(b)).map(|b| b.id.clone()).collect();
+        let value = if greens.is_empty() {
+            0.0
+        } else if n.buildings.is_empty() {
+            1.0
         } else {
-            let n_within = n.buildings.iter()
-                .filter(|b| {
-                    let c = b.polygon.centroid();
-                    qualifying.iter().any(|g| haversine_m(&c, g) <= WALK_THRESHOLD_M)
-                })
-                .count();
-            Some(n_within as f64 / n.buildings.len() as f64)
+            1.0 - far.len() as f64 / n.buildings.len() as f64
         };
 
-        let value = match walking_distance {
-            Some(w) => 0.5 * qualifying_green_size + 0.5 * w,
-            None => qualifying_green_size,
-        };
-
-        let mut sub_scores: BTreeMap<String, f64> = BTreeMap::new();
-        sub_scores.insert("qualifying_green_size".into(), qualifying_green_size);
-        if let Some(w) = walking_distance {
-            sub_scores.insert("walking_distance".into(), w);
-        }
-
-        let mut details: BTreeMap<String, String> = BTreeMap::new();
-        details.insert("n_open_space_candidates".into(), candidates.len().to_string());
-        details.insert("n_qualifying_greens".into(), qualifying.len().to_string());
-        details.insert("min_area_m2".into(), format!("{MIN_AREA_M2:.0}"));
-        details.insert("min_width_m".into(), format!("{MIN_WIDTH_M:.1}"));
+        let sub_scores = BTreeMap::from([("walking_distance".to_string(), value)]);
+        let details = BTreeMap::from([
+            ("n_open_space_candidates".to_string(), candidates.len().to_string()),
+            ("n_qualifying_greens".to_string(), greens.len().to_string()),
+            ("min_area_m2".to_string(), format!("{MIN_AREA_M2:.0}")),
+            ("min_width_m".to_string(), format!("{MIN_WIDTH_M:.1}")),
+        ]);
 
         OpinionOutput::Value {
             value,
-            method_summary: format!(
-                "{} open-space feature(s); {} qualify as a real Accessible Green (>= {:.0}m², >= \
-                 {:.0}m across).{}",
-                candidates.len(), qualifying.len(), MIN_AREA_M2, MIN_WIDTH_M,
-                walking_distance.map(|w| format!(" {:.0}% of buildings are within {:.0}m ({:.0}ft) of one.", w * 100.0, WALK_THRESHOLD_M, WALK_THRESHOLD_M * 3.28)).unwrap_or_default(),
-            ),
+            method_summary: if greens.is_empty() {
+                format!("{} open spaces, and none is a green: 60,000 square feet of it at least 150 feet across.", candidates.len())
+            } else {
+                format!(
+                    "{} open spaces, {} of them greens (60,000 square feet of it at least 150 feet across). {:.0}% of buildings are within 750 feet of the middle of one.",
+                    candidates.len(), greens.len(), value * 100.0,
+                )
+            },
             sub_scores,
             details,
             caveats: vec![
-                "walking_distance is straight-line distance, not a real three-minute walking-\
-                 network time -- Alexander's own '750 feet' is itself a walking-time conversion, \
-                 so this compounds one estimate on top of another.".into(),
-                "min_bbox_dimension is a coarse width proxy (local bounding-box, not the polygon's \
-                 own narrowest real cross-section) -- an L-shaped green could pass this check on \
-                 its bounding box while having a much narrower real pinch point.".into(),
-                "Doesn't check the '1,500-foot uniform scattering' interval between greens \
-                 separately from walking distance -- treated as implied by walking_distance rather \
-                 than scored on its own.".into(),
+                "Distance is a straight line, not the walk. Alexander's 750 feet is already an estimate \
+                 of three minutes' walk.".into(),
+                "Measured to the middle of each green, so a house on the edge of a big one can count as \
+                 far from it.".into(),
+                "Doesn't check his 1,500 foot spacing on its own: greens that far apart are what puts every \
+                 house within 750 feet.".into(),
             ],
-            contributing_features: too_small,
+            contributing_features: far,
             runtime_ms: timer.elapsed_ms(),
             model_version: None,
         }
@@ -174,7 +152,7 @@ impl Opinion for P60AccessibleGreen {
 mod tests {
     use super::*;
     use street_smarts_core::geometry::Polygon;
-    use street_smarts_core::nir::{Building, NeighborhoodMeta, OpenSpace};
+    use street_smarts_core::nir::{NeighborhoodMeta, OpenSpace};
 
     fn nbhd(open_space: Vec<OpenSpace>, buildings: Vec<Building>) -> Neighborhood {
         Neighborhood {
@@ -220,7 +198,7 @@ mod tests {
             interior_cells: vec![],
             wall_thickness_m: None,
             roof: None,
-        canopies: vec![], roof_segments: vec![], wall_niches: vec![], floor_uses: vec![], }
+        canopies: vec![], roof_segments: vec![], wall_niches: vec![], floor_uses: vec![], row: None, finish: None, }
     }
 
     #[test]
@@ -228,37 +206,38 @@ mod tests {
         assert!(matches!(P60AccessibleGreen.evaluate(&nbhd(vec![], vec![])), OpinionOutput::NoView { .. }));
     }
 
-    #[test]
-    fn a_p61_scale_square_does_not_qualify() {
-        // 18m square, matching P61's own real max_dimension_m default --
-        // far below the 60,000 sq ft (5,574 m²) Alexander requires here.
-        let n = nbhd(vec![square_open_space("SQ1", 0.0, 0.0, 18.0, OpenSpaceKind::Plaza)], vec![]);
-        let out = P60AccessibleGreen.evaluate(&n);
-        match out {
-            OpinionOutput::Value { sub_scores, contributing_features, .. } => {
-                assert!((sub_scores["qualifying_green_size"] - 0.0).abs() < 1e-6);
-                assert!(contributing_features.contains(&"SQ1".to_string()));
-            }
+    fn n_greens(open_space: Vec<OpenSpace>) -> String {
+        match P60AccessibleGreen.evaluate(&nbhd(open_space, vec![])) {
+            OpinionOutput::Value { details, .. } => details["n_qualifying_greens"].clone(),
             other => panic!("expected Value, got {other:?}"),
         }
     }
 
     #[test]
-    fn a_real_75m_square_park_qualifies() {
-        // 75m x 75m = 5,625 m², just over the 5,574 m² threshold, width 75m > 45.7m.
-        let n = nbhd(vec![square_open_space("PARK1", 0.0, 0.0, 75.0, OpenSpaceKind::Park)], vec![]);
-        let out = P60AccessibleGreen.evaluate(&n);
-        match out {
-            OpinionOutput::Value { sub_scores, .. } => {
-                assert!((sub_scores["qualifying_green_size"] - 1.0).abs() < 1e-6);
-            }
-            other => panic!("expected Value, got {other:?}"),
-        }
+    fn a_small_square_is_no_green_and_a_75m_park_is_one() {
+        assert_eq!(n_greens(vec![square_open_space("SQ1", 0.0, 0.0, 18.0, OpenSpaceKind::Plaza)]), "0");
+        // 75 m x 75 m = 5,625 m². Its corners are too tight for the circle, so it takes 78.
+        assert_eq!(n_greens(vec![square_open_space("PARK1", 0.0, 0.0, 78.0, OpenSpaceKind::Park)]), "1");
+    }
+
+    #[test]
+    fn a_long_thin_park_is_no_green_even_at_an_angle_but_its_swelling_is() {
+        let m = 1.0 / 111_320.0;
+        let turned = |pts: &[(f64, f64)]| OpenSpace {
+            id: "P".into(),
+            polygon: Polygon::from_ring(pts.iter().map(|(x, y)| { let (s, c) = 0.7_f64.sin_cos(); LngLat::new((x * c - y * s) * m, (x * s + y * c) * m) }).collect()),
+            kind: OpenSpaceKind::Park,
+        };
+        // 300 m by 30 m: 9,000 m², and its bounding box is far wider than 150 feet.
+        assert_eq!(n_greens(vec![turned(&[(0.0, 0.0), (300.0, 0.0), (300.0, 30.0), (0.0, 30.0)])]), "0");
+        // The same park, 50 m across for 125 m of its length.
+        let swelled = [(0.0, 10.0), (60.0, 10.0), (85.0, 0.0), (215.0, 0.0), (240.0, 10.0), (300.0, 10.0), (300.0, 40.0), (240.0, 40.0), (215.0, 50.0), (85.0, 50.0), (60.0, 40.0), (0.0, 40.0)];
+        assert_eq!(n_greens(vec![turned(&swelled)]), "1");
     }
 
     #[test]
     fn buildings_within_walking_distance_of_a_qualifying_green_score_high() {
-        let park = square_open_space("PARK1", 0.0, 0.0, 75.0, OpenSpaceKind::Park);
+        let park = square_open_space("PARK1", 0.0, 0.0, 78.0, OpenSpaceKind::Park);
         let close_building = building_at("B_CLOSE", 100.0, 0.0);
         let far_building = building_at("B_FAR", 5000.0, 0.0);
         let n = nbhd(vec![park], vec![close_building, far_building]);

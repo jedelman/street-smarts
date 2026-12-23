@@ -10,34 +10,23 @@
 //! > the ends narrower, so that the path forms an enclosure which is a
 //! > place to stay, not just a place to pass through.
 //!
-//! # A structurally guaranteed gap this opinion found, and closed
+//! # The score
 //!
-//! `path_network.rs`'s original v0.2 design built each `Street` as a bare
-//! straight segment between two block centroids -- exactly two centerline
-//! points, start and end, nothing between. A straight 2-point line has no
-//! midpoint to bulge BY CONSTRUCTION, not by chance: `bulge_fraction`
-//! (below) was mathematically guaranteed to read 0.0 on any street that
-//! generator produced.
+//! The share of streets that open out in the middle, in one of three ways:
 //!
-//! v0.3 of `path_network` closed this: every segment it emits now bulges
-//! its midpoint perpendicular to the straight line between its endpoints
-//! by `row_width_m * 1.5`, clearing this opinion's own "at least the
-//! street's own row_width_m" bar by construction. `p61_small_public_squares`'s
-//! own connector links are unaffected and still bare 2-point lines -- see
-//! that operator's own module doc for why it wasn't in scope here.
+//! 1. The buildings stand further apart in the middle than at the ends, by a fifth or
+//!    more (since 2026-12-22). This is the pattern as he draws it. Measured from wall
+//!    to wall, so it needs walls on both sides.
+//! 2. A public square opens off the middle half of the street, with the narrower ends
+//!    either side.
+//! 3. The street's own line bows aside by at least its width.
 //!
-//! # One real, checkable metric
-//!
-//! `bulge_fraction`: fraction of streets with 3+ centerline points (a
-//! bulge is geometrically possible at all) whose maximum perpendicular
-//! deviation of an interior point from the straight line between its
-//! endpoints is at least the street's own `row_width_m` -- a real bulge
-//! you'd notice, not rounding noise, scaled to the path's own width
-//! rather than an arbitrary absolute distance.
+//! The fifth is ours. Alexander gives no figure.
 
 use std::collections::BTreeMap;
 use street_smarts_core::geometry::LngLat;
-use street_smarts_core::nir::Neighborhood;
+use crate::courts::{distance_to, is_court};
+use street_smarts_core::nir::{Building, Neighborhood, OpenSpace, OpenSpaceKind};
 use street_smarts_core::opinion::{Opinion, OpinionFamily, OpinionOutput, SourceCitation};
 use street_smarts_core::timer::Timer;
 
@@ -60,6 +49,63 @@ fn perp_distance_m(p: &LngLat, a: &LngLat, b: &LngLat) -> f64 {
         return ((px - ax).powi(2) + (py - ay).powi(2)).sqrt();
     }
     ((dy * (px - ax) - dx * (py - ay)).abs()) / len2.sqrt()
+}
+
+/// How far from a street's middle line a square can start and still be part of the
+/// street: half of a 10 m walking street, and a step.
+const OPENS_WITHIN_M: f64 = 5.5;
+/// How much further apart the walls have to stand in the middle.
+const OPENS_BY: f64 = 1.2;
+/// The furthest out a wall still belongs to the street.
+const WALL_WITHIN_M: f64 = 30.0;
+
+/// How far apart the walls either side of `line` stand in the middle, over how far
+/// apart they stand at the ends. None without a wall on both sides at every place
+/// it's measured.
+fn middle_over_ends(line: &[LngLat], buildings: &[Building]) -> Option<f64> {
+    let o = line.first()?;
+    let mlat = o.lat.to_radians().cos();
+    let xy = |p: &LngLat| ((p.lng - o.lng) * mlat * 111_320.0, (p.lat - o.lat) * 110_540.0);
+    let pts: Vec<(f64, f64)> = line.iter().map(xy).collect();
+    let len: f64 = pts.windows(2).map(|w| (w[1].0 - w[0].0).hypot(w[1].1 - w[0].1)).sum();
+    if len < 20.0 {
+        return None;
+    }
+    let (x0, x1) = pts.iter().fold((f64::MAX, f64::MIN), |(a, b), p| (a.min(p.0 - WALL_WITHIN_M), b.max(p.0 + WALL_WITHIN_M)));
+    let (y0, y1) = pts.iter().fold((f64::MAX, f64::MIN), |(a, b), p| (a.min(p.1 - WALL_WITHIN_M), b.max(p.1 + WALL_WITHIN_M)));
+    let walls: Vec<_> = buildings.iter()
+        .map(|b| b.polygon.outer.iter().map(xy).collect::<Vec<_>>())
+        .filter(|r| r.iter().any(|p| p.0 > x0 && p.0 < x1 && p.1 > y0 && p.1 < y1))
+        .flat_map(|r| (0..r.len()).map(|i| (r[i], r[(i + 1) % r.len()])).collect::<Vec<_>>())
+        .collect();
+    let width = |t: f64| {
+        let mut left = t * len;
+        for w in pts.windows(2) {
+            let (dx, dy) = (w[1].0 - w[0].0, w[1].1 - w[0].1);
+            let l = dx.hypot(dy);
+            if left > l || l < 1e-9 {
+                left -= l;
+                continue;
+            }
+            let (ux, uy) = (dx / l, dy / l);
+            let p = (w[0].0 + ux * left, w[0].1 + uy * left);
+            let reach = |side: f64| {
+                let (nx, ny) = (-uy * side, ux * side);
+                walls.iter().filter_map(|(a, b)| {
+                    let (ex, ey) = (b.0 - a.0, b.1 - a.1);
+                    let cross = nx * ey - ny * ex;
+                    if cross.abs() < 1e-9 { return None; }
+                    let (qx, qy) = (a.0 - p.0, a.1 - p.1);
+                    let (d, u) = ((qx * ey - qy * ex) / cross, (qx * ny - qy * nx) / cross);
+                    (d > 0.0 && d <= WALL_WITHIN_M && (0.0..=1.0).contains(&u)).then_some(d)
+                }).min_by(f64::total_cmp)
+            };
+            return Some(reach(1.0)? + reach(-1.0)?);
+        }
+        None
+    };
+    let mean = |at: &[f64]| at.iter().map(|t| width(*t)).sum::<Option<f64>>().map(|s| s / at.len() as f64);
+    Some(mean(&[0.44, 0.5, 0.56])? / mean(&[0.12, 0.16, 0.84, 0.88])?)
 }
 
 impl Opinion for P121PathShape {
@@ -95,7 +141,23 @@ impl Opinion for P121PathShape {
         let mut details: BTreeMap<String, String> = BTreeMap::new();
         let mut n_two_point = 0;
 
+        let squares: Vec<_> = n.open_space.iter().filter(|o| o.kind == OpenSpaceKind::Plaza && !is_court(o)).collect();
+        let (mut n_squares, mut n_opening) = (0, 0);
         for s in &n.streets {
+            if middle_over_ends(&s.centerline, &n.buildings).is_some_and(|r| r >= OPENS_BY) {
+                n_opening += 1;
+                bulging.push(true);
+                continue;
+            }
+            if let (Some(a), Some(b)) = (s.centerline.first(), s.centerline.last()) {
+                let at = |t: f64| LngLat::new(a.lng + (b.lng - a.lng) * t, a.lat + (b.lat - a.lat) * t);
+                let opens = |q: &&OpenSpace| (0..=20).any(|i| distance_to(q, &at(0.25 + 0.025 * i as f64)) <= OPENS_WITHIN_M);
+                if squares.iter().any(opens) {
+                    n_squares += 1;
+                    bulging.push(true);
+                    continue;
+                }
+            }
             if s.centerline.len() < 3 {
                 n_two_point += 1;
                 bulging.push(false);
@@ -123,23 +185,22 @@ impl Opinion for P121PathShape {
 
         details.insert("n_streets".into(), n.streets.len().to_string());
         details.insert("n_two_point_straight_lines".into(), n_two_point.to_string());
+        details.insert("n_wider_between_walls".into(), n_opening.to_string());
+        details.insert("n_opening_into_a_square".into(), n_squares.to_string());
 
         OpinionOutput::Value {
             value,
             method_summary: format!(
-                "{} street(s); {:.0}% have a real midpoint bulge (>= their own row width). {} \
-                 street(s) are bare 2-point straight lines with no midpoint to bulge at all.",
-                n.streets.len(), value * 100.0, n_two_point
+                "{} streets; {:.0}% open out in the middle, {} where the buildings step back and {} \
+                 into a public square.",
+                n.streets.len(), value * 100.0, n_opening, n_squares
             ),
             sub_scores,
             details,
             caveats: vec![
-                "p61_small_public_squares's own connector links are still bare 2-point straight \
-                 lines -- only path_network's segments bulge as of v0.3. See this module's own \
-                 doc comment.".into(),
-                "Doesn't check 'narrower at the ends' at all -- centerline geometry alone can't \
-                 express varying path WIDTH along its length; row_width_m is one flat value per \
-                 street.".into(),
+                "Counts every street, including the ones along a park or the site's edge, which have \
+                 buildings on one side only and can't open out this way.".into(),
+                "A fifth wider in the middle is our threshold. Alexander gives no figure.".into(),
             ],
             contributing_features: straight,
             runtime_ms: timer.elapsed_ms(),
@@ -172,6 +233,52 @@ mod tests {
     fn pt(x_m: f64, y_m: f64) -> LngLat {
         let m = 1.0 / 111_320.0;
         LngLat::new(x_m * m, y_m * m)
+    }
+
+    #[test]
+    fn a_square_off_the_middle_is_a_bulge_and_one_at_the_end_is_not() {
+        let mut n = nbhd(vec![Street {
+            id: "S".into(), centerline: vec![pt(0.0, 0.0), pt(100.0, 0.0)],
+            row_width_m: Some(10.0), classification: None, surface: None,
+        }]);
+        let square = |x: f64| OpenSpace {
+            id: "SQ".into(),
+            polygon: street_smarts_core::geometry::Polygon::from_ring(vec![pt(x, 5.0), pt(x + 20.0, 5.0), pt(x + 20.0, 20.0), pt(x, 20.0)]),
+            kind: OpenSpaceKind::Plaza,
+        };
+        for (x, want) in [(40.0, 1.0), (95.0, 0.0)] {
+            n.open_space = vec![square(x)];
+            match P121PathShape.evaluate(&n) {
+                OpinionOutput::Value { value, .. } => assert!((value - want).abs() < 1e-9, "square at {x}: {value}"),
+                other => panic!("expected Value, got {other:?}"),
+            }
+        }
+    }
+
+    #[test]
+    fn walls_that_step_back_in_the_middle_open_a_street() {
+        // Two rows of five houses, 10 m apart at the ends, the middle ones set back.
+        let row = |back: [f64; 5]| {
+            let mut n = nbhd(vec![Street { id: "S".into(), centerline: vec![pt(0.0, 0.0), pt(100.0, 0.0)], row_width_m: Some(10.0), classification: None, surface: None }]);
+            for side in [-1.0, 1.0] {
+                for (i, b) in back.iter().enumerate() {
+                    let (x, y0, y1) = (20.0 * i as f64, side * (5.0 + b), side * (17.0 + b));
+                    n.buildings.push(Building {
+                        id: format!("{side}{i}"),
+                        polygon: street_smarts_core::geometry::Polygon::from_ring(vec![pt(x, y0), pt(x + 20.0, y0), pt(x + 20.0, y1), pt(x, y1)]),
+                        height_m: None, typology: None, year_built: None, parcel_id: None, floors: None, openings: vec![], interior_cells: vec![],
+                        wall_thickness_m: None, roof: None, canopies: vec![], roof_segments: vec![], wall_niches: vec![], floor_uses: vec![], row: None, finish: None,
+                    });
+                }
+            }
+            match P121PathShape.evaluate(&n) {
+                OpinionOutput::Value { value, .. } => value,
+                other => panic!("expected Value, got {other:?}"),
+            }
+        };
+        assert_eq!(row([0.0, 1.0, 2.0, 1.0, 0.0]), 1.0);
+        assert_eq!(row([0.0; 5]), 0.0);
+        assert_eq!(row([2.0, 1.0, 0.0, 1.0, 2.0]), 0.0, "narrower in the middle is no bulge");
     }
 
     #[test]

@@ -18,6 +18,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod courts;
 pub mod geometric;
 pub mod activist;
 pub mod pattern;

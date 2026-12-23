@@ -33,7 +33,7 @@
 
 use std::collections::BTreeMap;
 use street_smarts_core::geometry::{haversine_m, point_to_polyline_m, LngLat};
-use street_smarts_core::nir::{Neighborhood, OpenSpaceKind, OpeningKind};
+use street_smarts_core::nir::{Building, Neighborhood, OpenSpaceKind, OpeningKind};
 use street_smarts_core::opinion::{Opinion, OpinionFamily, OpinionOutput, SourceCitation};
 use street_smarts_core::timer::Timer;
 
@@ -41,6 +41,10 @@ pub struct P192WindowsOverlookingLife;
 
 const VIEW_THRESHOLD_M: f64 = 25.0;
 const BLOCKED_THRESHOLD_M: f64 = 6.0;
+
+fn same_row(a: &Building, b: &Building) -> bool {
+    matches!((&a.row, &b.row), (Some(x), Some(y)) if x.block == y.block)
+}
 
 fn opening_point(ring: &[LngLat], ring_index: usize, t: f64) -> Option<LngLat> {
     if ring.len() < 2 {
@@ -92,7 +96,9 @@ impl Opinion for P192WindowsOverlookingLife {
                     .chain(open_space_centroids.iter().map(|q| haversine_m(&p, q)))
                     .fold(f64::MAX, f64::min);
                 let nearest_other_building = n.buildings.iter().enumerate()
-                    .filter(|(oi, _)| *oi != bi)
+                    // The house next door in the same row stands beside this
+                    // window, not in front of it.
+                    .filter(|(oi, ob)| *oi != bi && !same_row(b, ob))
                     .flat_map(|(_, ob)| ob.polygon.outer.iter())
                     .map(|q| haversine_m(&p, q))
                     .fold(f64::MAX, f64::min);
@@ -189,7 +195,7 @@ mod tests {
             interior_cells: vec![],
             wall_thickness_m: None,
             roof: None,
-        canopies: vec![], roof_segments: vec![], wall_niches: vec![], floor_uses: vec![], }
+        canopies: vec![], roof_segments: vec![], wall_niches: vec![], floor_uses: vec![], row: None, finish: None, }
     }
 
     fn street_at(y_m: f64) -> Street {

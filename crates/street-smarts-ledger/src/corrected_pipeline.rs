@@ -21,13 +21,13 @@
 use crate::{Commit, HistoryStore, NeighborhoodId};
 use street_smarts_core::Scope;
 use street_smarts_patterns::p107_wings_of_light::{P107Params, P107WingsOfLight};
-use street_smarts_patterns::p108_connected_buildings::{P108ConnectedBuildings, P108Params};
+use street_smarts_patterns::p121_path_shape::{P121Params, P121PathShape};
 use street_smarts_patterns::p124_activity_pockets::{P124ActivityPockets, P124Params};
 use street_smarts_patterns::p21_four_story_limit::P21FourStoryLimit;
 use street_smarts_patterns::p117_sheltering_roof::{P117Params, P117ShelteringRoof};
 use street_smarts_patterns::p118_roof_garden::{P118Params, P118RoofGarden};
 use street_smarts_patterns::p116_cascade_of_roofs::{P116CascadeOfRoofs, P116Params};
-use street_smarts_patterns::p119_arcades::{P119Arcades, P119Params};
+use street_smarts_patterns::p119_arcades::P119Arcades;
 use street_smarts_patterns::p127_intimacy_gradient::{P127IntimacyGradient, P127Params};
 use street_smarts_patterns::p129_common_areas_at_the_heart::{P129CommonAreasAtTheHeart, P129Params};
 use street_smarts_patterns::p130_entrance_room::{P130EntranceRoom, P130Params};
@@ -43,7 +43,12 @@ use street_smarts_patterns::p160_building_edge::{P160BuildingEdge, P160Params};
 use street_smarts_patterns::p87_individually_owned_shops::{P87IndividuallyOwnedShops, P87Params};
 use street_smarts_patterns::p9_scattered_work::{P9ScatteredWork, P9Params};
 use street_smarts_patterns::p64_pools_and_streams::{P64Params, P64PoolsAndStreams};
-use street_smarts_patterns::pipeline::{site_p21_params, site_p29_params, site_p96_params};
+use street_smarts_patterns::g01_a_front_of_its_own::G1AFrontOfItsOwn;
+use street_smarts_patterns::g02_brick_no_two_alike::G2BrickNoTwoAlike;
+use street_smarts_patterns::g03_flat_roof_behind_a_cornice::{G3FlatRoofBehindACornice, G3Params};
+use street_smarts_patterns::pipeline::{
+    site_g1_params, site_g4_params, site_p21_params, site_p29_params, site_p37_params, site_p52_params, site_p61_params, site_p95_params, site_p96_params, site_p119_params,
+};
 use street_smarts_patterns::p34_interchange::{P34Interchange, P34Params};
 use street_smarts_patterns::p161_sunny_place::{P161Params, P161SunnyPlace};
 use street_smarts_patterns::p164_street_windows::{P164Params, P164StreetWindows};
@@ -52,13 +57,13 @@ use street_smarts_patterns::p192_windows_overlooking_life::{P192Params, P192Wind
 use street_smarts_patterns::p197_thick_walls::{P197Params, P197ThickWalls};
 use street_smarts_patterns::p221_natural_doors_and_windows::{P221NaturalDoorsAndWindows, P221Params};
 use street_smarts_patterns::p29_density_rings::P29DensityRings;
-use street_smarts_patterns::p37_house_cluster::{P37HouseCluster, P37Params};
+use street_smarts_patterns::g04_a_long_park_with_houses_on_both_sides::G4ALongPark;
+use street_smarts_patterns::p37_house_cluster::P37HouseCluster;
 use street_smarts_patterns::p53_main_gateways::{P53MainGateways, P53Params};
-use street_smarts_patterns::p61_small_public_squares::{P61Params, P61SmallPublicSquares};
-use street_smarts_patterns::p95_building_complex::{P95BuildingComplex, P95Params};
+use street_smarts_patterns::p61_small_public_squares::P61SmallPublicSquares;
+use street_smarts_patterns::p95_building_complex::P95BuildingComplex;
 use street_smarts_patterns::p96_number_of_stories::P96NumberOfStories;
-use street_smarts_patterns::path_network::{PathNetwork, PathNetworkParams};
-use street_smarts_patterns::pipeline::allocate_squares_by_area;
+use street_smarts_patterns::path_network::PathNetwork;
 use street_smarts_patterns::{DynOperator, Parameters};
 
 /// Try `op` at `target`/`params`/`seed` against `*cur`; on success, record
@@ -103,55 +108,41 @@ pub fn run_corrected_pipeline_via_ledger(
     // attaches a real DensityField, doesn't touch any parcel. P37 samples
     // it (if present) as it individuates each new block.
     try_run(store, &P29DensityRings, parcel_id, &site_p29_params().as_map(), seed, &mut cur, &mut commits);
-    try_run(store, &P37HouseCluster, parcel_id, &P37Params::defaults().as_map(), seed, &mut cur, &mut commits);
-    try_run(store, &PathNetwork, "*", &PathNetworkParams::defaults().as_map(), seed, &mut cur, &mut commits);
+    try_run(store, &G4ALongPark, parcel_id, &site_g4_params().as_map(), seed, &mut cur, &mut commits);
+    try_run(store, &P37HouseCluster, parcel_id, &site_p37_params().as_map(), seed, &mut cur, &mut commits);
+    try_run(store, &PathNetwork, "*", &site_p52_params(&site_p37_params()).as_map(), seed, &mut cur, &mut commits);
     // Marks the site's own real perimeter boundary (just populated above)
     // with a real Gateway node at its nearest crossing street endpoint.
     // See pipeline.rs's own step 4 doc.
     try_run(store, &P53MainGateways, "*", &P53Params::defaults().as_map(), seed, &mut cur, &mut commits);
 
-    // Site-scale square budget split across blocks by area -- same
-    // computation `pipeline.rs` itself uses, via its own real `pub fn`
-    // rather than a second, independently-maintained copy.
-    let after_blocks = store.materialize(&cur).unwrap_or_else(|e| panic!("commit {cur:?} must materialize: {e}"));
-    let block_ids: Vec<String> = after_blocks.select_ids(&Scope::Block);
-    let block_areas: Vec<f64> = block_ids.iter()
-        .map(|id| after_blocks.parcels.iter().find(|p| &p.id == id).map(|p| p.polygon.area_m2()).unwrap_or(0.0))
-        .collect();
-    let total_squares = P61Params::defaults().max_squares.round().max(1.0) as usize;
-    let square_counts = allocate_squares_by_area(&block_areas, total_squares);
+    try_run(store, &P61SmallPublicSquares, "*", &site_p61_params().as_map(), seed, &mut cur, &mut commits);
 
-    for (i, block_id) in block_ids.iter().enumerate() {
+    let after_squares = store.materialize(&cur).unwrap_or_else(|e| panic!("commit {cur:?} must materialize: {e}"));
+    for (i, block_id) in after_squares.select_ids(&Scope::Block).iter().enumerate() {
         let block_seed = seed + i as u64 + 1;
-        let n_squares = square_counts[i];
-        if n_squares > 0 {
-            // `P61SmallPublicSquares::apply` with no existing Plaza on
-            // this block falls through to the same `place_new_squares_n`
-            // logic `pipeline.rs` calls directly, given the SAME target
-            // square count via `max_squares` -- see
-            // `p61_small_public_squares.rs`'s own `place_new_squares`
-            // thin wrapper.
-            let p61_params = P61Params { max_squares: n_squares as f64, ..P61Params::defaults() };
-            try_run(store, &P61SmallPublicSquares, block_id, &p61_params.as_map(), block_seed, &mut cur, &mut commits);
-        }
-        try_run(store, &P95BuildingComplex, block_id, &P95Params::defaults().as_map(), block_seed, &mut cur, &mut commits);
+        try_run(store, &P95BuildingComplex, block_id, &site_p95_params().as_map(), block_seed, &mut cur, &mut commits);
     }
 
     // P21's ordinary-cap half of what used to be a single P96 pass runs
-    // here -- a pure per-pad field read that needs nothing from P108's
-    // merge (PATTERN_ORDERING_AUDIT.md §4.2), so it runs at its own real
-    // earliest position, before P108.
+    // here. P108 doesn't run: one pad a block leaves nothing to join. See pipeline.rs.
     try_run(store, &P21FourStoryLimit, "*", &site_p21_params().as_map(), seed, &mut cur, &mut commits);
-    try_run(store, &P108ConnectedBuildings, "*", &P108Params::defaults().as_map(), seed, &mut cur, &mut commits);
-    // P96 now picks only the very few real exceptions to P21's cap, which
-    // genuinely needs P108's final merged footprint to rank and space them.
+    // P96 picks only the very few real exceptions to P21's cap.
     try_run(store, &P96NumberOfStories, "*", &site_p96_params().as_map(), seed, &mut cur, &mut commits);
     try_run(store, &P107WingsOfLight, "*", &P107Params::defaults().as_map(), seed, &mut cur, &mut commits);
+    // Local pattern G1: each block into houses with their own fronts. See pipeline.rs.
+    try_run(store, &G1AFrontOfItsOwn, "*", &site_g1_params().as_map(), seed, &mut cur, &mut commits);
+    // P121 Path Shape: bend the plan and open its walking streets. See pipeline.rs.
+    try_run(store, &P121PathShape, "*", &P121Params::defaults().as_map(), seed, &mut cur, &mut commits);
+    // Local pattern G2: a wall of its own for each.
+    try_run(store, &G2BrickNoTwoAlike, "*", &Default::default(), seed, &mut cur, &mut commits);
     // No real dependency on P124/P127/P197 either direction (PATTERN_
     // ORDERING_AUDIT.md §4.3/§4.4: a free reorder) -- ordered here to
     // match Alexander's own ascending numbering. See pipeline.rs's own
     // step 9 doc.
     try_run(store, &P117ShelteringRoof, "*", &P117Params::defaults().as_map(), seed, &mut cur, &mut commits);
+    // Local pattern G3: three stories and up, a flat roof behind a cornice.
+    try_run(store, &G3FlatRoofBehindACornice, "*", &G3Params::defaults().as_map(), seed, &mut cur, &mut commits);
     // Building.floors no longer waits for P221 (P107 derives it itself now
     // -- PATTERN_ORDERING_AUDIT.md §4.7), so P118/P119/P133 all moved to
     // their own real earliest valid positions. See pipeline.rs's own
@@ -163,7 +154,7 @@ pub fn run_corrected_pipeline_via_ledger(
     try_run(store, &P124ActivityPockets, "*", &P124Params::defaults().as_map(), seed, &mut cur, &mut commits);
     // Needs P124's FINAL footprint (real, Class C) plus floors (no longer
     // needs P221). See pipeline.rs's own step 12 doc.
-    try_run(store, &P119Arcades, "*", &P119Params::defaults().as_map(), seed, &mut cur, &mut commits);
+    try_run(store, &P119Arcades, "*", &site_p119_params().as_map(), seed, &mut cur, &mut commits);
     try_run(store, &P127IntimacyGradient, "*", &P127Params::defaults().as_map(), seed, &mut cur, &mut commits);
     // Right after P107/P124/P117 -- every downstream stage clones-and-
     // mutates the buildings those produced, so wall_thickness_m survives

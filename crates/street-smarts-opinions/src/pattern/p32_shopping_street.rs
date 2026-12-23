@@ -14,8 +14,7 @@
 //! # Two real, checkable proxies
 //!
 //! - `commercial_frontage_fraction`: fraction of `Pedestrian`-classified
-//!   streets with a real commercial-use parcel within
-//!   `adjacency_threshold_m` (default 20m).
+//!   streets with a shop's door (`uses::shops`) within 20 m.
 //! - `parking_kept_behind_fraction`: fraction of those streets with no
 //!   `OpenSpaceKind::Parking` within the same threshold -- if parking
 //!   exists at all, it shouldn't front the shopping street itself.
@@ -67,8 +66,8 @@ impl Opinion for P32ShoppingStreet {
                 runtime_ms: timer.elapsed_ms(),
             };
         }
-        let commercial_parcels: Vec<_> = { let uses = crate::uses::Uses::of(n); n.parcels.iter().filter(|p| uses.is_commercial(p)).collect() };
-        if commercial_parcels.is_empty() {
+        let shops = crate::uses::shops(n);
+        if shops.is_empty() {
             return OpinionOutput::NoView {
                 reason: "No commercial-use parcels to check shopping-street frontage against yet.".into(),
                 runtime_ms: timer.elapsed_ms(),
@@ -81,7 +80,7 @@ impl Opinion for P32ShoppingStreet {
         let mut details: BTreeMap<String, String> = BTreeMap::new();
 
         for s in &ped_streets {
-            let has_commercial = commercial_parcels.iter().any(|p| point_to_polyline_m(&p.polygon.centroid(), &s.centerline) <= ADJACENCY_THRESHOLD_M);
+            let has_commercial = shops.iter().any(|p| point_to_polyline_m(&p.at, &s.centerline) <= ADJACENCY_THRESHOLD_M);
             let has_fronting_parking = n.open_space.iter().any(|o| o.kind == OpenSpaceKind::Parking && point_to_polyline_m(&o.polygon.centroid(), &s.centerline) <= ADJACENCY_THRESHOLD_M);
             frontage.push(has_commercial);
             parking_behind.push(!has_fronting_parking);

@@ -102,6 +102,8 @@ pub struct P95Params {
     /// 0.0 = largest cell becomes courtyard
     /// 1.0 = most-central cell (closest to parcel centroid) becomes courtyard
     /// (intermediate values blend — but for v0.1 we just round to 0 or 1.)
+    /// 2 = the whole block is one pad, houses all the way round and one court in the
+    /// middle (P107 and G1 cut them). A courtyard block.
     pub courtyard_mode: f64,
 }
 
@@ -150,8 +152,8 @@ impl Parameters for P95Params {
             ).with_unit("m"),
             ParamSpec::float(
                 "courtyard_mode",
-                "0=largest cell becomes courtyard, 1=most-central cell becomes courtyard.",
-                0.0, 1.0, 0.0,
+                "0=largest cell becomes courtyard, 1=most-central cell becomes courtyard, 2=the whole block is one pad round one court.",
+                0.0, 2.0, 0.0,
             ),
         ]
     }
@@ -376,6 +378,25 @@ impl PatternOperator for P95BuildingComplex {
                     continue;
                 }
                 let part_area_ac = part_area_m2 / 4046.86;
+
+                if params.courtyard_mode >= 1.5 {
+                    global_cell_idx += 1;
+                    let pad_id = format!("{}_P95_cell_{}", parcel_id, global_cell_idx);
+                    entity_provenance.insert(pad_id.clone(), vec![parcel_id.to_string()]);
+                    all_new_parcels.push(Parcel {
+                        id: pad_id,
+                        polygon: Polygon::from_ring(local_to_ring(&local_poly, &origin)),
+                        area_acres: part_area_ac,
+                        use_category: Some(PadRole::BuildingPad.to_label().into()),
+                        ownership: None,
+                        is_eda: true,
+                        spec: Some(format!("P95_CELL_{}", global_cell_idx)),
+                        density_tier: source.density_tier.clone(),
+                        target_stories: source.target_stories,
+                    });
+                    steps.push(format!("part[{label}] ({part_area_m2:.0} m²): one pad, to be built round its edge with one court inside"));
+                    continue;
+                }
 
                 // Target building count from params.
                 let raw_target = (part_area_m2 / 1_000.0) * params.buildings_per_kilo_m2;

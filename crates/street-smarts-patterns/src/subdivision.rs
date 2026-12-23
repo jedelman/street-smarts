@@ -42,10 +42,11 @@ pub struct Subdivision {
     /// the BuildingShape operator populates it.
     #[serde(default)]
     pub new_buildings: Vec<street_smarts_core::nir::Building>,
-    /// New streets / path segments. The PathNetwork operator populates this.
+    /// New streets / path segments. The PathNetwork operator populates this. One
+    /// with an existing street's id takes that street's place (P121 reshapes them).
     #[serde(default)]
     pub new_streets: Vec<street_smarts_core::nir::Street>,
-    /// New activity nodes (a real focal point -- fountain, marker,
+    /// New activity nodes, replacing any with the same id (a real focal point -- fountain, marker,
     /// concentration of use). `p61_small_public_squares` populates this
     /// for P126 Something Roughly in the Middle; before that, no operator
     /// in this pipeline ever populated `Neighborhood.activity_nodes` at
@@ -244,6 +245,17 @@ where
     }
 }
 
+/// Add each of `new` to `all`, in place of the one with its id if there is one.
+fn put<T: Clone>(all: &mut Vec<T>, new: &[T], id: impl Fn(&T) -> &String) {
+    let at: std::collections::HashMap<String, usize> = all.iter().enumerate().map(|(i, x)| (id(x).clone(), i)).collect();
+    for x in new {
+        match at.get(id(x)) {
+            Some(i) => all[*i] = x.clone(),
+            None => all.push(x.clone()),
+        }
+    }
+}
+
 /// Apply a `Subdivision` to a neighborhood, returning a brand-new
 /// `Neighborhood` with the source parcel(s) replaced.
 pub fn apply_subdivision(nbhd: &Neighborhood, sub: &Subdivision) -> Neighborhood {
@@ -289,10 +301,10 @@ pub fn apply_subdivision(nbhd: &Neighborhood, sub: &Subdivision) -> Neighborhood
     new_buildings.extend(sub.new_buildings.iter().cloned());
 
     let mut new_streets = nbhd.streets.clone();
-    new_streets.extend(sub.new_streets.iter().cloned());
+    put(&mut new_streets, &sub.new_streets, |s| &s.id);
 
     let mut new_activity_nodes = nbhd.activity_nodes.clone();
-    new_activity_nodes.extend(sub.new_activity_nodes.iter().cloned());
+    put(&mut new_activity_nodes, &sub.new_activity_nodes, |a| &a.id);
 
     let mut new_boundaries = nbhd.boundaries.clone();
     new_boundaries.extend(sub.new_boundaries.iter().cloned());

@@ -521,3 +521,10 @@ detector opinion (the 5 in §F likely can't get an honest one either).
    density/activity and opening/entrance clusters are the cheapest since they extend generators that
    already do almost the right thing).
 4. **§F's 5**: revisit only if the project's scope ever grows past single-site generation.
+
+**2026-12-22 update: local patterns.** Three operators that aren't on this list, and aren't
+Alexander's, now run in the pipeline: G1 A Front of Its Own, G2 Brick, No Two Alike and G3 Flat Roof
+Behind a Cornice. `docs/local-patterns.md` holds their evidence, what each one costs, and the
+detectors corrected along the way. With G3 in place this site's plan has no sloped roof, so
+P117 and P162 score 0 and P116 has nothing to judge. Their operators still run wherever a roof is
+sloped.

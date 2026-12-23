@@ -30,6 +30,11 @@
 //!   nearest the middle of its shop front. Where windows leave no gap, the
 //!   window nearest the middle becomes the shop's door, glazed and as wide
 //!   as the window was (up to 2 m), so the wall stays as open as P165 made it.
+//! - Last, every wall is settled (`settle_windows`): earlier patterns (P221,
+//!   P164, P165, P100, P110) each add openings without moving the ones already
+//!   there, so a window could run across a door or another window. Doors keep
+//!   their place; a window that crosses one keeps the glass either side of it,
+//!   less any piece under `MIN_WINDOW_M`.
 //!
 //! # Why `ShopDoor`, not `Door`
 //!
@@ -64,6 +69,8 @@ const PROBES_M: [f64; 7] = [1.5, 3.0, 4.5, 6.0, 8.0, 10.0, 12.0];
 const END_MARGIN_M: f64 = 0.35;
 /// Clear wall kept either side of a new door, between it and the next opening.
 const DOOR_CLEARANCE_M: f64 = 0.15;
+/// A window cut back to less than this isn't kept.
+const MIN_WINDOW_M: f64 = 0.6;
 /// The widest window a shop door may take over.
 const MAX_TAKEOVER_M: f64 = 2.0;
 
@@ -177,6 +184,55 @@ fn free_spans(lo: f64, hi: f64, mut taken: Vec<(f64, f64)>) -> Vec<(f64, f64)> {
     out.into_iter().filter(|(a, b)| b > a).collect()
 }
 
+/// Cut back every window that runs across a door or a window already on its
+/// wall. `len_of` gives a wall's length from (`on_hole`, `ring_index`).
+/// Returns how many were cut back and how many went.
+fn settle_windows(openings: &mut Vec<Opening>, len_of: impl Fn(bool, usize) -> Option<f64>) -> (usize, usize) {
+    let mut walls: std::collections::BTreeMap<(bool, usize, u32), Vec<usize>> = Default::default();
+    for (k, o) in openings.iter().enumerate() {
+        walls.entry((o.on_hole, o.ring_index, o.floor)).or_default().push(k);
+    }
+    let (mut cut, mut gone, mut pieces) = (0, Vec::new(), Vec::new());
+    for ((on_hole, ring_index, _), ids) in walls {
+        let Some(len) = len_of(on_hole, ring_index).filter(|l| *l > 0.5) else { continue };
+        let span = |o: &Opening| (o.t * len - o.width_m / 2.0, o.t * len + o.width_m / 2.0);
+        let (mut windows, doors): (Vec<usize>, Vec<usize>) = ids.into_iter().partition(|k| openings[*k].kind == OpeningKind::Window);
+        windows.sort_by(|x, y| span(&openings[*x]).0.total_cmp(&span(&openings[*y]).0));
+        let mut standing: Vec<(f64, f64)> = doors.iter().map(|k| span(&openings[*k])).collect();
+        for k in windows {
+            let (a, b) = span(&openings[k]);
+            if standing.iter().any(|(c, d)| b > c + 0.01 && a < d - 0.01) {
+                let around = standing.iter().map(|(c, d)| (c - DOOR_CLEARANCE_M, d + DOOR_CLEARANCE_M)).collect();
+                let clear: Vec<(f64, f64)> = free_spans(a, b, around).into_iter().filter(|(c, d)| d - c >= MIN_WINDOW_M).collect();
+                if clear.is_empty() {
+                    gone.push(k);
+                    continue;
+                }
+                cut += 1;
+                for (j, (c, d)) in clear.into_iter().enumerate() {
+                    let piece = Opening { t: (c + d) / 2.0 / len, width_m: d - c, ..openings[k].clone() };
+                    standing.push((c, d));
+                    if j == 0 {
+                        openings[k] = piece;
+                    } else {
+                        pieces.push(piece);
+                    }
+                }
+                continue;
+            }
+            standing.push((a, b));
+        }
+    }
+    let n_gone = gone.len();
+    let mut k = 0;
+    openings.retain(|_| {
+        k += 1;
+        !gone.contains(&(k - 1))
+    });
+    openings.extend(pieces);
+    (cut, n_gone)
+}
+
 pub struct P87IndividuallyOwnedShops;
 
 impl PatternOperator for P87IndividuallyOwnedShops {
@@ -238,6 +294,7 @@ impl PatternOperator for P87IndividuallyOwnedShops {
         let mut replaced_building_ids = Vec::new();
         let mut steps = Vec::new();
         let (mut n_walls, mut n_in_gaps, mut n_taken_over) = (0usize, 0usize, 0usize);
+        let (mut n_cut, mut n_gone, mut n_with_shops) = (0usize, 0usize, 0usize);
 
         for b in &nbhd.buildings {
             let ring = local(&b.polygon.outer);
@@ -252,8 +309,8 @@ impl PatternOperator for P87IndividuallyOwnedShops {
             for i in 0..n {
                 let (a, c) = (ring[i], ring[(i + 1) % n]);
                 let len = a.dist(c);
-                if len < 2.0 * END_MARGIN_M + sw * 0.6 {
-                    continue;
+                if len < 2.0 * END_MARGIN_M + sw * 0.6 || !b.is_street_wall(i) {
+                    continue; // too short, or a wall the street never sees
                 }
                 let d = Pt2::new((c.x - a.x) / len, (c.y - a.y) / len);
                 let normal = if ccw { Pt2::new(d.y, -d.x) } else { Pt2::new(-d.y, d.x) };
@@ -331,9 +388,6 @@ impl PatternOperator for P87IndividuallyOwnedShops {
                     n_walls += 1;
                 }
             }
-            if added.is_empty() {
-                continue;
-            }
             let n_added = added.len();
             let mut kept: Vec<Opening> = openings
                 .drain(..)
@@ -342,6 +396,17 @@ impl PatternOperator for P87IndividuallyOwnedShops {
                 .map(|(_, o)| o)
                 .collect();
             kept.extend(added);
+            let holes: Vec<Vec<Pt2>> = b.polygon.holes.iter().map(&local).collect();
+            let (cut, gone) = settle_windows(&mut kept, |on_hole, i| {
+                let r = if on_hole { holes.first()? } else { &ring };
+                (i < r.len()).then(|| r[i].dist(r[(i + 1) % r.len()]))
+            });
+            n_cut += cut;
+            n_gone += gone;
+            if n_added + cut + gone == 0 {
+                continue;
+            }
+            n_with_shops += (n_added > 0) as usize;
             let mut nb = b.clone();
             nb.openings = kept;
             steps.push(format!("{}: {n_added} shop door(s) on its street-facing walls.", b.id));
@@ -354,13 +419,14 @@ impl PatternOperator for P87IndividuallyOwnedShops {
             0,
             format!(
                 "{n_doors} shop doors on {n_walls} walls facing a street or square: {n_in_gaps} between existing openings, \
-                 {n_taken_over} in place of a window."
+                 {n_taken_over} in place of a window. {n_cut} window(s) that ran across a door or another window \
+                 were cut back to clear wall, and {n_gone} went."
             ),
         );
         let trace = SubdivisionTrace {
             operator_name: self.name().into(),
             operator_source: self.source(),
-            headline: format!("{n_doors} small shops, each with its own door, on {} buildings.", new_buildings.len()),
+            headline: format!("{n_doors} small shops, each with its own door, on {n_with_shops} buildings."),
             steps,
             caveats: vec![
                 "Ownership, the pattern's first instruction, isn't modeled; this places the many very small spaces its permit rule asks for.".into(),
@@ -490,6 +556,22 @@ mod tests {
             }
         }
         assert!(b.openings.contains(&upper), "upper floors untouched");
+    }
+
+    /// A window across the building's door, and two windows across each other, all come out clear.
+    #[test]
+    fn windows_give_way_to_doors_and_to_each_other() {
+        let mut ops = vec![window(2, 0.5, 4.0, 0), door(2, 0.48), window(2, 0.2, 3.0, 0), window(2, 0.25, 3.0, 0), door(1, 0.5), window(1, 0.5, 1.0, 0)];
+        let (cut, gone) = settle_windows(&mut ops, |_, i| Some(if i % 2 == 0 { 30.0 } else { 12.0 }));
+        assert_eq!((cut, gone), (2, 1), "{ops:?}");
+        assert!(ops.contains(&door(2, 0.48)) && ops.contains(&door(1, 0.5)), "doors keep their place");
+        assert_eq!(ops.iter().filter(|o| o.kind == OpeningKind::Window && (o.t - 0.5).abs() < 0.1).count(), 2, "glass either side of the door: {ops:?}");
+        let north: Vec<&Opening> = ops.iter().filter(|o| o.ring_index == 2).collect();
+        for (i, a) in north.iter().enumerate() {
+            for b in &north[i + 1..] {
+                assert!((a.t - b.t).abs() * 30.0 - (a.width_m + b.width_m) / 2.0 > 0.1, "{a:?} {b:?}");
+            }
+        }
     }
 
     #[test]

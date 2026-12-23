@@ -43,6 +43,7 @@
 //! roof/veranda structure exists in this schema at all) -- named honestly
 //! in caveats, not silently dropped.
 
+use crate::courts::shared_courts;
 use std::collections::BTreeMap;
 use street_smarts_core::components::BuildingTypology;
 use street_smarts_core::geometry::haversine_m;
@@ -79,7 +80,8 @@ impl Opinion for P115CourtyardsWhichLive {
         let courtyards: Vec<_> = n.buildings.iter()
             .filter(|b| BuildingTypology::label_is_courtyard(b.typology.as_deref()))
             .collect();
-        if courtyards.is_empty() {
+        let shared = shared_courts(n);
+        if courtyards.is_empty() && shared.is_empty() {
             return OpinionOutput::NoView {
                 reason: "No courtyard-typology buildings in this neighborhood -- P107 hasn't \
                          produced any p107_courtyard_v01 buildings yet."
@@ -125,6 +127,22 @@ impl Opinion for P115CourtyardsWhichLive {
             view_scores.push(if has_larger_view { 1.0 } else { 0.0 });
         }
 
+        // A court shared by a row of houses: the same two questions, asked of all
+        // the houses round it at once.
+        for c in &shared {
+            let door_count = c.doors();
+            door_scores.push((door_count as f64 / TARGET_DOORS).min(1.0));
+            details.insert(format!("{}.courtyard_door_count", c.block), door_count.to_string());
+            if door_count == 0 {
+                no_courtyard_doors.push(c.block.to_string());
+            }
+            let court_area = c.ground.map(|o| o.polygon.area_m2()).unwrap_or(0.0);
+            let centroid = c.center();
+            let has_larger_view = other_open_space.iter().any(|(area, oc)| *area > court_area && haversine_m(&centroid, oc) <= VIEW_THRESHOLD_M);
+            view_scores.push(if has_larger_view { 1.0 } else { 0.0 });
+        }
+        let n_courts = courtyards.len() + shared.len();
+
         let door_mean = door_scores.iter().sum::<f64>() / door_scores.len() as f64;
         let view_mean = view_scores.iter().sum::<f64>() / view_scores.len() as f64;
         let value = 0.5 * door_mean + 0.5 * view_mean;
@@ -133,7 +151,7 @@ impl Opinion for P115CourtyardsWhichLive {
         sub_scores.insert("door_count".into(), door_mean);
         sub_scores.insert("larger_view".into(), view_mean);
 
-        details.insert("n_courtyard_buildings".into(), courtyards.len().to_string());
+        details.insert("n_courtyard_buildings".into(), n_courts.to_string());
         details.insert("n_with_zero_courtyard_doors".into(), no_courtyard_doors.len().to_string());
         details.insert("target_doors".into(), format!("{TARGET_DOORS:.0}"));
 
@@ -143,7 +161,7 @@ impl Opinion for P115CourtyardsWhichLive {
                 "{} courtyard building(s); mean door_count score {:.2} (target: {:.0} doors opening \
                  onto the courtyard), mean larger_view score {:.2}. {} building(s) have ZERO doors \
                  facing their own courtyard.",
-                courtyards.len(), door_mean, TARGET_DOORS, view_mean, no_courtyard_doors.len()
+                n_courts, door_mean, TARGET_DOORS, view_mean, no_courtyard_doors.len()
             ),
             sub_scores,
             details,
@@ -221,7 +239,7 @@ mod tests {
             interior_cells: vec![],
             wall_thickness_m: None,
             roof: None,
-        canopies: vec![], roof_segments: vec![], wall_niches: vec![], floor_uses: vec![], }
+        canopies: vec![], roof_segments: vec![], wall_niches: vec![], floor_uses: vec![], row: None, finish: None, }
     }
 
     fn door(on_hole: bool) -> Opening {

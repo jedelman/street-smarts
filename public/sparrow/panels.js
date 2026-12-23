@@ -85,47 +85,25 @@ export function iterationHref(it, page = "/") {
 }
 
 /**
- * On a phone, the HUD's panel buttons fold into one: "Panels" opens a menu of them, grouped (each button's
- * data-group; the groups' names and order are #hud-menu's data-groups, as JSON pairs). A button that's hidden (a
- * panel the site or the moment doesn't offer) is left out; the menu is rebuilt each time it opens, so one that
- * appears later (the Lot, say) shows up. The buttons themselves do the work: the menu clicks them.
+ * The menu: everything that isn't on the bar, one row each, with a line saying what it is. It's the same on every
+ * screen. A row that's hidden (something the site or the moment doesn't offer) leaves no gap, nor does a section with
+ * nothing in it (walk.css). Choosing a row closes it.
  */
 export function setupHudMenu() {
   const btn = $("menu-btn"), menu = $("hud-menu");
   if (!btn || !menu) return;
-  let groups = [];
-  try { groups = JSON.parse(menu.dataset.groups || "[]"); } catch { /* none */ }
-  const close = () => { menu.hidden = true; btn.setAttribute("aria-expanded", "false"); };
-  const build = () => {
-    menu.innerHTML = "";
-    for (const [key, label] of groups) {
-      const items = [...document.querySelectorAll(`.hud.top-right [data-group="${key}"]`)].filter((b) => !b.hidden);
-      if (!items.length) continue;
-      const h = document.createElement("p");
-      h.className = "group";
-      h.textContent = label;
-      const row = document.createElement("div");
-      row.className = "row";
-      for (const b of items) {
-        const c = document.createElement("button");
-        c.type = "button";
-        c.textContent = b.textContent.trim();
-        c.setAttribute("aria-pressed", b.getAttribute("aria-pressed") || "false");
-        if (b.title) c.title = b.title;
-        c.addEventListener("click", () => { close(); b.click(); });
-        row.append(c);
-      }
-      menu.append(h, row);
-    }
-  };
+  const show = (on) => { menu.hidden = !on; btn.setAttribute("aria-expanded", String(on)); };
   btn.addEventListener("click", () => {
-    if (!menu.hidden) return close();
-    build();
-    menu.hidden = false;
-    btn.setAttribute("aria-expanded", "true");
+    show(menu.hidden);
+    if (!menu.hidden) menu.scrollTop = 0;
   });
-  addEventListener("keydown", (e) => { if (e.key === "Escape" && !menu.hidden) close(); });
-  addEventListener("pointerdown", (e) => { if (!menu.hidden && !menu.contains(e.target) && !btn.contains(e.target)) close(); });
+  menu.addEventListener("click", (e) => { if (e.target.closest("button, a")) show(false); });
+  addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || menu.hidden) return;
+    show(false);
+    btn.focus();
+  });
+  addEventListener("pointerdown", (e) => { if (!menu.hidden && !menu.contains(e.target) && !btn.contains(e.target)) show(false); });
 }
 
 /**

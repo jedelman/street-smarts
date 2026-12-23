@@ -37,7 +37,17 @@ export const PATTERNS = {
   171: { name: "Tree Places", gist: "trees planted to make places: avenues, squares, groves, a spreading tree" },
   172: { name: "Garden Growing Wild", gist: "the open ground grows as meadow, with no bare earth" },
   64: { name: "Pools and Streams", gist: "the rain kept above ground, in ponds and streams you can walk beside" },
+  // Local patterns, measured in Ghent, Norfolk, not Alexander's (docs/local-patterns.md).
+  G1: { name: "A Front of Its Own", gist: "a block is a row of houses, each with its own front, door and height, as in Ghent" },
+  G2: { name: "Brick, No Two Alike", gist: "mostly brick, as in Ghent, and never the neighbor's brick" },
+  G3: { name: "A Flat Roof Behind a Cornice", gist: "Ghent's tall houses end in a line, not a slope" },
+  G4: { name: "A Long Park with Houses on Both Sides", gist: "parks a hundred feet wide and as long as they can be, as in Ghent, with front doors facing across" },
 };
+
+/** How a pattern is written: Alexander's by number ("P95"), a local one by its own name ("G1"). */
+export const labelOf = (n) => (typeof n === "number" ? `P${n}` : n);
+/** Alexander's patterns in number order, then the local ones. */
+export const byPattern = (a, b) => (typeof a === typeof b ? (a < b ? -1 : a > b ? 1 : 0) : typeof a === "number" ? -1 : 1);
 
 // The walk's businesses (shopfronts.js BUSINESSES), as nouns.
 const SHOP_NOUNS = Object.fromEntries(BUSINESSES.map((b) => [b.id, b.noun]));
@@ -96,6 +106,7 @@ export function patternsOf(el) {
   switch (el.group) {
     case "streets":
       if (has(/^(path|loop|localloop)_/)) [52, 98, 120].forEach(add);
+      if (has(/^lane_/)) add(52); // the streets between blocks (path_network's between-blocks mode)
       if (has(/_p61_link_/)) add(61);
       if (/_grass$/.test(kind)) add(51); // render.py's kind for path_network's grass_pavers surface
       break;
@@ -114,7 +125,9 @@ export function patternsOf(el) {
       if (el.p87) add(87);
       break;
     case "plazas": // open space: whoever carved it
-      if (has(/_P107_courtyard/)) add(107);
+      if (has(/_LONG_PARK_/)) add("G4");
+      else if (has(/^chain_square_/)) add(61);
+      else if (has(/_P107_courtyard/)) add(107);
       else if (has(/_P95_courtyard/)) add(95);
       else if (has(/_p61_(new_)?(sq|undecided)\d*$/)) add(61);
       else if (has(/_p161_sunny$/)) add(161);
@@ -125,7 +138,7 @@ export function patternsOf(el) {
       if (has(/_p34_station$/)) add(34);
       else if (has(/_p126_middle$/)) add(126);
       else if (has(/_p53_gateway$/)) add(53);
-      else if (has(/_p61_(new_)?sq\d+_activity$/)) add(61);
+      else if (has(/_p61_(new_)?sq\d+_activity$|^chain_square_\d+_activity$/)) add(61);
       else if (has(/_activity$/)) add(124); // "<pocket id>_activity"
       break;
     default: // buildings and what hangs off them: the record is the building's
@@ -139,6 +152,10 @@ export function patternsOf(el) {
         if (/^p107_/.test(el.typology || "")) add(107);
         if (has(/^p108_merged_/)) add(108);
         if (/w/.test(el.uses || "")) add(9);
+        if (/^g01_/.test(el.typology || "")) {
+          add("G1"); add("G2"); // every house in a row gets both
+          if (el.floors >= 3) add("G3"); // G3Params.min_stories
+        }
       }
   }
   return out;
@@ -161,6 +178,7 @@ export function nounOf(el) {
       return "plaza";
     case "common": return p.includes(161) ? "sunny place" : "common";
     case "pocket": return "activity pocket";
+    case "park": return "long park";
     case "undecided": return "patch of undecided ground";
     case "meadow": return "meadow";
     case "pond": return "pond";
@@ -179,6 +197,8 @@ export function nounOf(el) {
     case "street": return "street";
     case "building_shaped": return storied(/courtyard/.test(el.typology || "") ? "courtyard building" : "building");
     case "building_unshaped": return "building pad, not yet shaped";
+    case "cornice": return "cornice";
+    case "roof_flat":
     case "roof": return el.floors > 0 && el.floors <= 12 ? `roof of a ${NUMBER[el.floors]}-story building` : "roof";
     case "roof_garden": return "roof garden";
     case "canopy_arcade": return "arcade";
@@ -202,7 +222,7 @@ export function nounOf(el) {
 export function touchable(el) {
   if (el.group === "shops" || el.kind === "platform") return true;
   if (el.facts && (el.group === "buildings" || el.facts.touch)) return true;
-  return /^(plaza|common|pocket|undecided|roof_garden|canopy_arcade|canopy_gallery|wall_niche)$/.test(el.kind || "")
+  return /^(plaza|common|pocket|park|undecided|roof_garden|canopy_arcade|canopy_gallery|wall_niche)$/.test(el.kind || "")
     || (el.group === "activity" && (el.kind || "").startsWith("activity_"));
 }
 
@@ -214,7 +234,7 @@ export function promptOf(el) {
   if (el.facts && el.facts.prompt) return el.facts.prompt;
   if (el.group === "shops") return `Look in the ${n}`;
   if (el.kind === "platform" || el.kind === "activity_transit") return "Wait for the tram";
-  if (/^(plaza|common|pocket|undecided)$/.test(k)) return `Sit in the ${n}`;
+  if (/^(plaza|common|pocket|park|undecided)$/.test(k)) return `Sit in the ${n}`;
   if (k === "roof_garden") return "Peck around the roof garden";
   if (k === "canopy_arcade" || k === "canopy_gallery") return `Perch on the ${n}`;
   if (k === "wall_niche") return "Tuck into the nook";
@@ -248,7 +268,7 @@ export function answerOf(el) {
   }
   for (const num of nums) {
     const pat = PATTERNS[num];
-    if (pat) lines.push(`P${num} ${pat.name}: ${pat.gist}.`);
+    if (pat) lines.push(`${labelOf(num)} ${pat.name}: ${pat.gist}.`);
   }
   return lines;
 }
@@ -287,10 +307,10 @@ export function arrivalOf(el) {
   if (k === "boardwalk") return "Onto the boardwalk, out over the swamp.";
   if (k === "platform") return "Onto the platform.";
   if (k === "track_bed" || k === "rail") return "Onto the tracks. Mind the tram.";
-  if (/^(plaza|common|pocket|undecided)$/.test(k)) return `Into ${article(n)} ${n}.`;
+  if (/^(plaza|common|pocket|park|undecided)$/.test(k)) return `Into ${article(n)} ${n}.`;
   if (/^(local|pedestrian|arterial|street)(_grass)?$/.test(k)) return `Onto ${article(n)} ${n}.`;
   if (k === "roof_garden") return "Down into a roof garden.";
-  if (k === "roof") return "Up on a roof.";
+  if (k === "roof" || k === "roof_flat" || k === "cornice") return "Up on a roof.";
   if (k === "canopy_arcade" || k === "canopy_gallery") return `Up on ${article(n)} ${n}.`;
   return null;
 }

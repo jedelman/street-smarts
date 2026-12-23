@@ -47,15 +47,33 @@ def detail_problems(gltf, bin_chunk, table):
     return out
 
 
+def street_problems(table):
+    """Empty when the streets table is absent or well formed; else what's wrong.
+
+    walk.html lays stones along these lines, and hangs lanterns and sets posts
+    from them, so a stretch with no length or no width would draw nonsense."""
+    s = table.get("streets")
+    if not s:
+        return []
+    if s.get("version") != 1:
+        return [f"streets version {s.get('version')}"]
+    bad = [row[0] for row in s["rows"]
+           if len(row) != len(s["fields"]) or not row[3] > 0 or len(row[4]) < 4 or len(row[4]) % 2
+           or not np.isfinite(row[4]).all()]
+    return [f"{len(bad)} streets with no width or no line, like {bad[0]}"] if bad else []
+
+
 failed = False
 for path in sys.argv[1:]:
     gltf, bin_chunk = read_glb(path)
     prims = sum(len(m["primitives"]) for m in gltf.get("meshes", []))
     table = (gltf.get("nodes") or [{}])[0].get("extras", {}).get("streetSmarts")
-    problems = detail_problems(gltf, bin_chunk, table) if table else []
+    problems = detail_problems(gltf, bin_chunk, table) + street_problems(table) if table else []
     ok = prims <= MAX_PRIMITIVES and table and table.get("version") == 1 and table.get("elements") and not problems
     d = (table or {}).get("detail")
     extra = f", {d['openings']['count']} openings, {len(d['shops']['rows'])} shop fronts" if d else ""
+    if table and table.get("streets"):
+        extra += f", {len(table['streets']['rows'])} streets"
     print(f"{'ok' if ok else 'FAIL'} {path}: {prims} primitives, {len(table['elements']) if table else 0} elements{extra}"
           + (f" ({'; '.join(problems)})" if problems else ""))
     failed |= not ok

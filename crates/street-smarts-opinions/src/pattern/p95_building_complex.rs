@@ -31,6 +31,7 @@
 //!   satisfy `presence` and `courtyard` without satisfying the pattern's
 //!   intent that parts "manifest the actual social facts of the situation."
 
+use crate::courts::shared_courts;
 use std::collections::BTreeMap;
 use street_smarts_core::nir::Neighborhood;
 use street_smarts_core::opinion::{Opinion, OpinionFamily, OpinionOutput, SourceCitation};
@@ -76,6 +77,17 @@ impl Opinion for P95BuildingComplexOpinion {
             }
         }
 
+        // Where one pad holds a row of houses round a court (g01), the houses are the
+        // complex's parts, not the pad.
+        for court in shared_courts(n) {
+            let Some(pad) = court.houses[0].parcel_id.as_deref() else { continue };
+            let Some((prefix, _)) = pad.split_once("_P95_cell_") else { continue };
+            if let Some(entry) = complexes.get_mut(prefix).filter(|e| e.pad_ids.len() == 1) {
+                entry.pad_areas_m2 = court.houses.iter().map(|b| b.polygon.area_m2()).collect();
+                entry.has_courtyard = true;
+            }
+        }
+
         for o in &n.open_space {
             if let Some((prefix, _)) = o.id.split_once("_P95_courtyard_p") {
                 if let Some(entry) = complexes.get_mut(prefix) {
@@ -99,7 +111,7 @@ impl Opinion for P95BuildingComplexOpinion {
         let mut headline_parts: Vec<String> = Vec::new();
 
         for (id, complex) in &complexes {
-            let n_pads = complex.pad_ids.len();
+            let n_pads = complex.pad_areas_m2.len();
             let presence = ((n_pads as f64 - 1.0) / 3.0).clamp(0.0, 1.0);
             let courtyard = if complex.has_courtyard { 1.0 } else { 0.0 };
 

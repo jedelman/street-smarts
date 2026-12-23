@@ -22,7 +22,10 @@
 //!    to the nearest building, street, square or common, activity marker,
 //!    transit line or the site's edge: how big a pond could sit there.
 //! 2. Picks up to `max_ponds` of the roomiest points, far enough apart that
-//!    their marshes don't touch.
+//!    their marshes don't touch. A long park (local pattern G4) takes one
+//!    first, drawn out along the park's length and no longer than
+//!    `PARK_POND_SHARE` of it, so most of the park stays lawn. The biggest
+//!    parks go first.
 //! 3. At each, a pond (`GroundCover` kind "pond") with an irregular,
 //!    seeded outline, and a marsh ring round it (kind "marsh", the pond as
 //!    its hole), `marsh_width` of the pond's radius wide.
@@ -68,7 +71,7 @@ use crate::prng::Prng;
 use crate::subdivision::{PatternOperator, Subdivision, SubdivisionTrace};
 use serde::{Deserialize, Serialize};
 use street_smarts_core::geometry::{LngLat, Polygon, PolygonPart};
-use street_smarts_core::nir::{GroundCover, Neighborhood, Tree};
+use street_smarts_core::nir::{GroundCover, Neighborhood, OpenSpaceKind, Tree};
 use street_smarts_core::opinion::SourceCitation;
 
 /// `GroundCover.kind`s this operator adds, and the tree form it plants.
@@ -88,6 +91,10 @@ const STREET_CLEARANCE_M: f64 = 3.0;
 const POND_GAP_M: f64 = 8.0;
 /// The smallest pond worth making, by radius.
 const MIN_RADIUS_M: f64 = 6.0;
+/// The narrowest pond worth making in a long park, by half its width.
+const MIN_PARK_RADIUS_M: f64 = 4.0;
+/// How much of a park's length its pond and marsh may take (ours).
+const PARK_POND_SHARE: f64 = 0.4;
 /// Width of a stream channel.
 const STREAM_WIDTH_M: f64 = 3.0;
 /// Width of a boardwalk, and how far from a street its approach may start.
@@ -218,6 +225,44 @@ fn scaled(ring: &[Pt2], c: Pt2, f: f64) -> Vec<Pt2> {
     ring.iter().map(|p| Pt2::new(c.x + (p.x - c.x) * f, c.y + (p.y - c.y) * f)).collect()
 }
 
+/// A pond for a long park: `outline` drawn out along the park's length. Its middle
+/// sits off the park's own, so the lawn left over is in one large piece. Returns
+/// (centre, half its width, unit outline), or `None` if nothing wide enough fits.
+fn park_pond(park: &[Pt2], obstacles: &Obstacles, params: &P64Params, rng: &mut Prng) -> Option<(Pt2, f64, Vec<Pt2>)> {
+    let n = park.len();
+    let (i, _) = (0..n).map(|i| (i, park[i].dist(park[(i + 1) % n]))).max_by(|a, b| a.1.total_cmp(&b.1))?;
+    let (a, b) = (park[i], park[(i + 1) % n]);
+    let u = Pt2::new((b.x - a.x) / a.dist(b), (b.y - a.y) / a.dist(b));
+    let along = |p: &Pt2| p.x * u.x + p.y * u.y;
+    let across = |p: &Pt2| -p.x * u.y + p.y * u.x;
+    let span = |f: &dyn Fn(&Pt2) -> f64| park.iter().map(f).fold((f64::MAX, f64::MIN), |(l, h), v| (l.min(v), h.max(v)));
+    let ((s0, s1), (t0, t1)) = (span(&along), span(&across));
+    let half_len = (s1 - s0) * PARK_POND_SHARE / 2.0;
+    let side = if rng.next_f64() < 0.5 { 0.3 } else { 0.7 };
+    let (s, t) = (s0 + (s1 - s0) * side, (t0 + t1) / 2.0);
+    let c = Pt2::new(s * u.x - t * u.y, s * u.y + t * u.x);
+    let round = outline(Pt2::new(0.0, 0.0), 1.0, rng);
+    let mut r = obstacles.room(c).min(params.max_radius_m) / params.marsh_width;
+    while r >= MIN_PARK_RADIUS_M {
+        let stretch = (half_len / (r * params.marsh_width)).max(1.0);
+        let unit: Vec<Pt2> = round
+            .iter()
+            .map(|p| {
+                let (l, w) = (along(p) * stretch, across(p));
+                Pt2::new(l * u.x - w * u.y, l * u.y + w * u.x)
+            })
+            .collect();
+        let marsh: Vec<Pt2> = unit.iter().map(|p| Pt2::new(c.x + p.x * r * params.marsh_width, c.y + p.y * r * params.marsh_width)).collect();
+        if marsh.iter().all(|p| planar::point_in_polygon(*p, park) && obstacles.room(*p) > 0.0)
+            && !obstacles.markers.iter().any(|m| planar::point_in_polygon(*m, &marsh))
+        {
+            return Some((c, r, unit));
+        }
+        r *= 0.93;
+    }
+    None
+}
+
 /// A gently meandering channel from a to b, as a closed outline `w` wide.
 fn channel(a: Pt2, b: Pt2, w: f64, rng: &mut Prng) -> Vec<Pt2> {
     let len = a.dist(b);
@@ -274,7 +319,7 @@ impl PatternOperator for P64PoolsAndStreams {
                 .iter()
                 .flat_map(|b| b.polygon.parts_view())
                 .map(|part| with_box(local(&part.outer)))
-                .chain(nbhd.open_space.iter().filter(|o| o.polygon.area_m2() > 0.0).map(|o| with_box(local(&o.polygon.outer))))
+                .chain(nbhd.open_space.iter().filter(|o| o.kind != OpenSpaceKind::Park && o.polygon.area_m2() > 0.0).map(|o| with_box(local(&o.polygon.outer))))
                 .chain(nbhd.transit.iter().flat_map(|l| &l.stations).map(|s| with_box(local(&s.platform.outer))))
                 .collect(),
             lines: nbhd
@@ -310,6 +355,19 @@ impl PatternOperator for P64PoolsAndStreams {
         let origin0 = Pt2::new(0.0, 0.0);
         let mut ponds: Vec<(Pt2, f64)> = Vec::new(); // (centre, pond radius)
         let mut units: Vec<(Vec<Pt2>, f64)> = Vec::new(); // (unit outline, its farthest reach)
+        let mut parks: Vec<Vec<Pt2>> = nbhd.open_space.iter().filter(|o| o.kind == OpenSpaceKind::Park).map(|o| local(&o.polygon.outer)).collect();
+        parks.sort_by(|a, b| planar::area(b).abs().total_cmp(&planar::area(a).abs()));
+        for park in &parks {
+            if ponds.len() as f64 >= params.max_ponds.round() {
+                break;
+            }
+            if let Some((c, r, unit)) = park_pond(park, &obstacles, params, &mut rng) {
+                let reach = unit.iter().map(|q| q.dist(origin0)).fold(0.0, f64::max);
+                ponds.push((c, r));
+                units.push((unit, reach));
+            }
+        }
+        let n_in_parks = ponds.len();
         for &(p, room) in &spots {
             if ponds.len() as f64 >= params.max_ponds.round() {
                 break;
@@ -429,6 +487,16 @@ impl PatternOperator for P64PoolsAndStreams {
             for _ in 0..((r / 6.0).round() as usize).clamp(3, 9) {
                 let p = Pt2::new(at.x + rng.range(-r * 0.22, r * 0.22), at.y + rng.range(-r * 0.22, r * 0.22));
                 plant(p, &mut rng, &mut trees, &mut planted);
+            }
+            if k < n_in_parks {
+                steps.push(format!(
+                    "p64_pond_{k}: a pond {:.0} m wide and {:.0} m long down a long park, a marsh to {:.2}x its edge, {} bald cypress.",
+                    2.0 * r,
+                    2.0 * r * units[k].1,
+                    params.marsh_width,
+                    trees.len() - before
+                ));
+                continue;
             }
             steps.push(format!(
                 "p64_pond_{k}: a pond about {:.0} m across where the open ground has {:.0} m of room, a marsh to {:.2}x its edge, {} bald cypress.",
@@ -619,6 +687,27 @@ mod tests {
         for g in &decks {
             assert!(g.polygon.outer.iter().all(|p| !b(p.lng / M, p.lat / M)), "{} reaches into the building", g.id);
         }
+    }
+
+    /// A park 30 m wide holds a pond drawn out along it, well inside, with most of the park left as lawn.
+    #[test]
+    fn a_long_park_takes_a_long_pond() {
+        let mut n = site();
+        // Buildings either side leave no other ground with room.
+        n.buildings[0].polygon = Polygon::from_ring(ring(5.0, 5.0, 295.0, 130.0));
+        let mut north = n.buildings[0].clone();
+        north.id = "B2".into();
+        north.polygon = Polygon::from_ring(ring(5.0, 170.0, 295.0, 295.0));
+        n.buildings.push(north);
+        n.open_space.push(street_smarts_core::nir::OpenSpace { id: "P".into(), polygon: Polygon::from_ring(ring(80.0, 135.0, 220.0, 165.0)), kind: OpenSpaceKind::Park });
+        let sub = P64PoolsAndStreams.apply(&n, "*", &P64Params { max_ponds: 1.0, ..P64Params::defaults() }, 7).unwrap();
+        let marsh = sub.new_ground_cover.iter().find(|g| g.kind == MARSH).unwrap();
+        let xs: Vec<f64> = marsh.polygon.outer.iter().map(|p| p.lng / M).collect();
+        let ys: Vec<f64> = marsh.polygon.outer.iter().map(|p| p.lat / M).collect();
+        let span = |v: &[f64]| v.iter().fold(f64::MIN, |a, b| a.max(*b)) - v.iter().fold(f64::MAX, |a, b| a.min(*b));
+        assert!(span(&xs) > 1.5 * span(&ys), "{} m by {} m", span(&xs), span(&ys));
+        assert!(xs.iter().all(|x| (80.0..=220.0).contains(x)) && ys.iter().all(|y| (135.0..=165.0).contains(y)));
+        assert!(marsh.polygon.area_m2() + 200.0 < 0.5 * 140.0 * 30.0, "most of the park is still lawn");
     }
 
     #[test]

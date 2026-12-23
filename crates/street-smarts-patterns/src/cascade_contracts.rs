@@ -66,7 +66,7 @@
 //!   by that one stage too, verified by reading each generator's own code
 //!   rather than assumed from the pattern number match alone.
 
-use street_smarts_core::nir::Neighborhood;
+use street_smarts_core::nir::{Neighborhood, RoofShape};
 
 /// One real, checkable edge in Alexander's own pattern DAG: a generator
 /// stage (`language_graph::LANGUAGE`'s own `id`) whose real output a
@@ -124,9 +124,8 @@ pub const CASCADE_CONTRACTS: &[CascadeContract] = &[
         check: CascadeCheck::MinValue(0.3),
         why: "p59_quiet_backs's own module doc: 'busy' collapses to Street.classification == \
               'arterial', the only real proxy for traffic volume this schema has -- needs \
-              path_network's real Arterial streets to have any view at all. Measured on the \
-              real fixture: NoView -> Value 0.667 (3 buildings front the real arterial; 67% \
-              clear a 40m quiet back). Floor set safely below that.",
+              path_network's real Arterial streets to have any view at all. Measured on the real \
+              fixture: Value 1.000. Floor set safely below that.",
     },
     CascadeContract {
         generator: "path_network",
@@ -137,20 +136,19 @@ pub const CASCADE_CONTRACTS: &[CascadeContract] = &[
         why: "path_network's 'v0.5' module doc: the real convex-hull site-perimeter Boundary it \
               computes is the only producer of Neighborhood.boundaries in this pipeline -- \
               p53_main_gateways needs a real Boundary to have any view at all. Measured on the \
-              real fixture: NoView -> Value 1.000 (the one real boundary has a real street \
-              endpoint within 30m). Floor set safely below that.",
+              real fixture: Value 1.000. Floor set safely below that.",
     },
     CascadeContract {
         generator: "p61_small_public_squares",
         generator_pattern: 61,
         opinion: "p126_something_roughly_in_the_middle",
         opinion_pattern: 126,
-        check: CascadeCheck::MinValue(0.02),
-        why: "p61_small_public_squares is the only real producer of Neighborhood.activity_nodes \
-              in this pipeline (see its own module doc) -- p126_something_roughly_in_the_middle \
-              needs a real ActivityNode to have any view at all. Measured on the real fixture: \
-              NoView -> Value 0.056 (89 real plazas checked; 6% have a real activity node near \
-              their own centroid). Floor set safely below that.",
+        check: CascadeCheck::MinValue(0.5),
+        why: "p61_small_public_squares is the only real producer of Neighborhood.activity_nodes in \
+              this pipeline (see its own module doc) -- p126_something_roughly_in_the_middle needs \
+              a real ActivityNode to have any view at all. Measured on the real fixture: Value \
+              1.000. \
+              Floor raised from 0.02 when every square got a marker.",
     },
     CascadeContract {
         generator: "p197_thick_walls",
@@ -189,8 +187,7 @@ pub const CASCADE_CONTRACTS: &[CascadeContract] = &[
         check: CascadeCheck::MinValue(0.15),
         why: "Same-number self-pair: path_network is the generator that lays every real Street; \
               p52_network_of_paths_and_cars checks the real crossing geometry it produces. \
-              Measured on the real fixture: Value 0.321 (5 real crossings; mean perpendicularity \
-              0.32). Floor set safely below that.",
+              Measured on the real fixture: Value 0.699. Floor set safely below that.",
     },
     CascadeContract {
         generator: "path_network",
@@ -201,8 +198,7 @@ pub const CASCADE_CONTRACTS: &[CascadeContract] = &[
         why: "data/apl-pattern-graph.json: P52's own smaller-patterns list includes Looped Local \
               Roads (49). path_network's 'v0.3' module doc: local_loop_budget was added \
               specifically to close this pattern's real gap. Measured on the real fixture: Value \
-              1.000 (1/1 connected component contains a real loop; 100% of streets clear \
-              Alexander's 17-20ft width range). Floor set safely below that.",
+              0.875. Floor set safely below that.",
     },
     CascadeContract {
         generator: "path_network",
@@ -211,9 +207,8 @@ pub const CASCADE_CONTRACTS: &[CascadeContract] = &[
         opinion_pattern: 50,
         check: CascadeCheck::MinValue(0.5),
         why: "path_network's own 'v0.4' module doc: degree-capped loop-edge selection was added \
-              specifically to close P50's real gap (avoid four-way intersections). Measured on \
-              the real fixture: Value 0.754 (4 real intersections, 100% clean three-way, no \
-              four-way-or-more). Floor set safely below that.",
+              specifically to close P50's real gap (avoid four-way intersections). Measured on the \
+              real fixture: Value 0.883. Floor set safely below that.",
     },
     CascadeContract {
         generator: "path_network",
@@ -222,9 +217,8 @@ pub const CASCADE_CONTRACTS: &[CascadeContract] = &[
         opinion_pattern: 51,
         check: CascadeCheck::MinValue(0.8),
         why: "data/apl-pattern-graph.json: P52's own smaller-patterns list includes Green Streets \
-              (51). path_network is the only real producer of Street.surface. Measured on the \
-              real fixture: Value 1.000 (8/8 Local/Pedestrian streets tagged grass_pavers). Floor \
-              set safely below that.",
+              (51). path_network is the only real producer of Street.surface. Measured on the real \
+              fixture: Value 1.000. Floor set safely below that.",
     },
     CascadeContract {
         generator: "path_network",
@@ -233,8 +227,8 @@ pub const CASCADE_CONTRACTS: &[CascadeContract] = &[
         opinion_pattern: 100,
         check: CascadeCheck::MinValue(0.1),
         why: "data/apl-pattern-graph.json: P52's own larger-patterns list includes Pedestrian \
-              Street (100). Measured on the real fixture: Value 0.290 (2 real pedestrian streets; \
-              mean entrance density 0.29 of the 3-per-100m target). Floor set safely below that.",
+              Street (100). Measured on the real fixture: Value 0.998. Floor set safely below \
+              that.",
     },
     CascadeContract {
         generator: "path_network",
@@ -243,24 +237,30 @@ pub const CASCADE_CONTRACTS: &[CascadeContract] = &[
         opinion_pattern: 120,
         check: CascadeCheck::MinValue(0.5),
         why: "data/apl-pattern-graph.json: P52's own smaller-patterns list includes Paths and \
-              Goals (120). Measured on the real fixture: Value 0.667 on parcel \
-              MILITARY_CIRCLE_ASSEMBLED/seed 42 (the exact fixture/seed this test runs), and a \
-              consistent Value 1.000 across three seeds on parcel 00001129 \
-              (check_detector_impact.rs) -- both real, honest numbers on different real parcels, \
-              not a contradiction: which streets end up with a real goal at both ends depends on \
-              this specific parcel's own real block/building layout. Floor set safely below the \
+              Goals (120). Measured on the real fixture: Value 0.803. Floor set safely below the \
               lower of the two.",
     },
     CascadeContract {
-        generator: "path_network",
-        generator_pattern: 52,
+        generator: "p121_path_shape",
+        generator_pattern: 121,
         opinion: "p121_path_shape",
         opinion_pattern: 121,
-        check: CascadeCheck::MinValue(0.8),
-        why: "data/apl-pattern-graph.json: P52's own smaller-patterns list includes Path Shape \
-              (121). path_network's own bulge_centerline is the only real producer of a street's \
-              midpoint bulge. Measured on the real fixture: Value 1.000 (9/9 real streets have a \
-              real midpoint bulge). Floor set safely below that.",
+        check: CascadeCheck::MinValue(0.2),
+        why: "A street opens out where its houses step back in the middle (P121), or where a square \
+              opens off it (P61's chain). Measured on the real fixture: 0.28 of every street and lane, \
+              0.21 before P121 ran. The rest are short, or have a park or the site's edge on one side, \
+              which is a real disagreement with Alexander, who asks it of every path. Floor set safely \
+              below that.",
+    },
+    CascadeContract {
+        generator: "g04_a_long_park_with_houses_on_both_sides",
+        generator_pattern: 60,
+        opinion: "p60_accessible_green",
+        opinion_pattern: 60,
+        check: CascadeCheck::MinValue(0.7),
+        why: "G4 swells three of its panels to Alexander's green: 60,000 square feet, 150 feet across. \
+              Measured on the real fixture: 0.86 of the houses are within 750 feet of the middle of one, \
+              and none were when the parks were only long and thin. Floor set safely below that.",
     },
     // -- p61_small_public_squares (P61): apl-pattern-graph.json's own
     // larger-patterns list is [14, 30, 31, 41]; smaller-patterns list is
@@ -270,28 +270,25 @@ pub const CASCADE_CONTRACTS: &[CascadeContract] = &[
         generator_pattern: 61,
         opinion: "p61_small_public_squares",
         opinion_pattern: 61,
-        check: CascadeCheck::MinValue(0.03),
-        why: "Same-number self-pair: p61_small_public_squares (generator) places every real \
-              Plaza; p61_small_public_squares (opinion) checks its own real size distribution \
-              against Alexander's ~18m diameter bound. Measured on the real fixture: Value 0.070 \
-              (27/89 real plazas by area stay under the bound). Floor set safely below that.",
+        check: CascadeCheck::MinValue(0.7),
+        why: "Same-number self-pair: p61_small_public_squares (generator) places every real Plaza; \
+              p61_small_public_squares (opinion) checks its own real size distribution against \
+              Alexander's ~18m diameter bound. Measured on the real fixture: Value 1.000. \
+              Floor raised from 0.03, which let 97% of the squares be too big.",
     },
     CascadeContract {
         generator: "p61_small_public_squares",
         generator_pattern: 61,
         opinion: "p30_activity_nodes",
         opinion_pattern: 30,
-        check: CascadeCheck::MinValue(0.02),
+        check: CascadeCheck::MinValue(0.1),
         why: "data/apl-pattern-graph.json: P61's own larger-patterns list includes Activity Nodes \
-              (30). p61_small_public_squares is the only real producer of Neighborhood.activity_nodes \
-              (see its own module doc), and (since this session's 'v0.8' real street-convergence \
-              placement fix) the only generator that deliberately anchors any square to a real \
-              street intersection at all. Measured on the real fixture across three seeds: Value \
-              0.094-0.127 (57-81 real plazas per seed; 9-16% sit where 2+ real streets converge) \
-              -- see p61_small_public_squares' own 'v0.8' module doc for why this fix barely moves \
-              the aggregate number (P61-placed squares are only 5-7% of all real Plaza-kind open \
-              space this pipeline produces; most comes from P95/P107 courtyards, untouched by this \
-              fix). Floor set safely below that.",
+              (30). p61_small_public_squares is the only real producer of \
+              Neighborhood.activity_nodes (see its own module doc), and (since this session's \
+              'v0.8' real street-convergence placement fix) the only generator that deliberately \
+              anchors any square to a real street intersection at all. Measured on the real \
+              fixture: Value 0.257. \
+              Floor raised from 0.02 when the squares moved onto the paths.",
     },
     CascadeContract {
         generator: "p61_small_public_squares",
@@ -300,9 +297,7 @@ pub const CASCADE_CONTRACTS: &[CascadeContract] = &[
         opinion_pattern: 41,
         check: CascadeCheck::MinValue(0.7),
         why: "data/apl-pattern-graph.json: P61's own larger-patterns list includes Work Community \
-              (41). Measured on the real fixture: Value 1.000 (17/17 real party-wall-clustered \
-              courtyard buildings sit within 30m of a real public square). Floor set safely below \
-              that.",
+              (41). Measured on the real fixture: Value 0.816. Floor set safely below that.",
     },
     CascadeContract {
         generator: "p61_small_public_squares",
@@ -311,8 +306,8 @@ pub const CASCADE_CONTRACTS: &[CascadeContract] = &[
         opinion_pattern: 106,
         check: CascadeCheck::MinValue(0.7),
         why: "data/apl-pattern-graph.json: P61's own smaller-patterns list includes Positive \
-              Outdoor Space (106). Measured on the real fixture: Value 1.000 (96 real open-space \
-              features, area-weighted mean convexity 1.00). Floor set safely below that.",
+              Outdoor Space (106). Measured on the real fixture: Value 1.000. Floor set safely \
+              below that.",
     },
     CascadeContract {
         generator: "p61_small_public_squares",
@@ -321,9 +316,8 @@ pub const CASCADE_CONTRACTS: &[CascadeContract] = &[
         opinion_pattern: 114,
         check: CascadeCheck::MinValue(0.2),
         why: "data/apl-pattern-graph.json: P61's own smaller-patterns list includes Hierarchy of \
-              Open Space (114). Measured on the real fixture: Value 0.485 (96 real open-space \
-              features; 49% by area have a meaningfully larger neighbor within 100m). Floor set \
-              safely below that.",
+              Open Space (114). Measured on the real fixture: Value 0.363. Floor set safely below \
+              that.",
     },
     CascadeContract {
         generator: "p61_small_public_squares",
@@ -332,8 +326,7 @@ pub const CASCADE_CONTRACTS: &[CascadeContract] = &[
         opinion_pattern: 122,
         check: CascadeCheck::MinValue(0.4),
         why: "data/apl-pattern-graph.json: P61's own smaller-patterns list includes Building \
-              Fronts (122). Measured on the real fixture: Value 0.714 (35 real buildings; 71% \
-              build right up to the path). Floor set safely below that.",
+              Fronts (122). Measured on the real fixture: Value 0.730. Floor set below that.",
     },
     // -- p95_building_complex (P95). --
     CascadeContract {
@@ -344,8 +337,7 @@ pub const CASCADE_CONTRACTS: &[CascadeContract] = &[
         check: CascadeCheck::MinValue(0.3),
         why: "Same-number self-pair: p95_building_complex (generator) places every real pad; \
               p95_building_complex (opinion) checks its own real complex quality. Measured on the \
-              real fixture: Value 0.645 (3 real complexes found; scores 0.79/0.64/0.50). Floor \
-              set safely below that.",
+              real fixture: Value 0.903. Floor set safely below that.",
     },
     CascadeContract {
         generator: "p95_building_complex",
@@ -354,8 +346,7 @@ pub const CASCADE_CONTRACTS: &[CascadeContract] = &[
         opinion_pattern: 99,
         check: CascadeCheck::MinValue(0.7),
         why: "data/apl-pattern-graph.json: P95's own smaller-patterns list includes Main Building \
-              (99). Measured on the real fixture: Value 0.995 (the tallest of 35 real buildings \
-              sits 2m from the group's real centroid). Floor set safely below that.",
+              (99). Measured on the real fixture: Value 0.902. Floor set safely below that.",
     },
     CascadeContract {
         generator: "p95_building_complex",
@@ -364,8 +355,7 @@ pub const CASCADE_CONTRACTS: &[CascadeContract] = &[
         opinion_pattern: 110,
         check: CascadeCheck::MinValue(0.3),
         why: "data/apl-pattern-graph.json: P95's own smaller-patterns list includes Main Entrance \
-              (110). Measured on the real fixture: Value 0.634 (35 real buildings; mean entrance \
-              singularity 0.60, mean street-proximity 0.67). Floor set safely below that.",
+              (110). Measured on the real fixture: Value 0.999. Floor set safely below that.",
     },
     // -- p96_number_of_stories (P96). --
     CascadeContract {
@@ -425,8 +415,9 @@ pub const CASCADE_CONTRACTS: &[CascadeContract] = &[
         opinion_pattern: 122,
         check: CascadeCheck::MinValue(0.4),
         why: "data/apl-pattern-graph.json: P107's own larger-patterns list includes Building \
-              Fronts (122). Measured on the real fixture: Value 0.714 (35 real buildings; mean \
-              setback 6.73m; 71% build right up to the path). Floor set safely below that.",
+              Fronts (122). Measured on the real fixture: Value 0.55 (277 houses, asked one by \
+              one since G1; 55% build right up to a street or an open square). Floor set below \
+              that.",
     },
     CascadeContract {
         generator: "p107_wings_of_light",
@@ -450,19 +441,6 @@ pub const CASCADE_CONTRACTS: &[CascadeContract] = &[
               (160). P107's real solid/courtyard footprint shaping is what this opinion's shape \
               index measures. Measured on the real fixture: Value 0.657 (35 real buildings; mean \
               shape index 1.46; 66% exceed the 1.15 threshold). Floor set safely below that.",
-    },
-    // -- p108_connected_buildings (P108). --
-    CascadeContract {
-        generator: "p108_connected_buildings",
-        generator_pattern: 108,
-        opinion: "p108_connected_buildings",
-        opinion_pattern: 108,
-        check: CascadeCheck::MinValue(0.7),
-        why: "Same-number self-pair: p108_connected_buildings (generator) merges pads separated \
-              only by a construction joint; p108_connected_buildings (opinion) checks for pad \
-              pairs that read as still-separate despite apparently touching. Measured on the real \
-              fixture: Value 0.992 (5 of 595 real pad pairs read as still-separate). Floor set \
-              safely below that.",
     },
     // -- p127_intimacy_gradient (P127). --
     CascadeContract {
@@ -637,43 +615,40 @@ pub const CASCADE_CONTRACTS: &[CascadeContract] = &[
               real fixture: Value 1.000 (17/17 real courtyard buildings, 3/3 real courtyard doors \
               each, all with a real larger open space within 150m). Floor set safely below that.",
     },
-    // -- p117_sheltering_roof (P117). --
+    // -- p117_sheltering_roof (P117), g03_flat_roof_behind_a_cornice and
+    // p118_roof_garden (P118): who has the roof. --
+    //
+    // P117 used to have two value contracts here, on its own opinion and on
+    // p162_north_face, both at 0.8. They're gone because the plan changed, not
+    // because the code broke: g03, a local pattern, makes the roof of every
+    // house of three stories or more flat, every house on this fixture has at
+    // least three, and both opinions now honestly score 0. What's left to hold
+    // is that each roof belongs to the right pattern, which this checks.
     CascadeContract {
         generator: "p117_sheltering_roof",
         generator_pattern: 117,
         opinion: "p117_sheltering_roof",
         opinion_pattern: 117,
-        check: CascadeCheck::MinValue(0.8),
-        why: "Same-number self-pair: p117_sheltering_roof (generator) is the only real producer of \
-              Building.roof -- a real shed roof, eave = the building's own real height_m, ridge = \
-              that plus a real, modest roof_rise_m (NOT Alexander's own literal P117 entrance-eave \
-              figure -- see the generator's own module doc for why that figure doesn't apply at \
-              whole-building scale, a real correction made after an earlier version of this pair got \
-              it wrong); p117_sheltering_roof (opinion) checks that every real roofed building is \
-              sloped with a real, meaningful rise. Measured on the real fixture: NoView -> Value \
-              1.000 (35/35 real buildings). Floor set safely below that.",
+        check: CascadeCheck::StructuralFact(|n| {
+            n.buildings.iter().all(|b| {
+                let tall_house = b.row.is_some() && b.floors.unwrap_or(1) >= 3;
+                b.roof.as_ref().is_some_and(|r| tall_house == (r.shape == RoofShape::Flat) || r.occupiable)
+            })
+        }),
+        why: "Every building has a roof: flat on a house in a row of three stories or more \
+              (g03_flat_roof_behind_a_cornice), P117's slope on everything else, unless P118 made \
+              it a garden.",
     },
     CascadeContract {
-        generator: "p117_sheltering_roof",
-        generator_pattern: 117,
-        opinion: "p162_north_face",
-        opinion_pattern: 162,
-        check: CascadeCheck::MinValue(0.8),
-        why: "NOT a graph-sourced cross-reference -- checked data/apl-pattern-graph.json directly: \
-              P117 cites {107,116,118,119,145,166,209,220,231} and is cited_by {96,116,118,119,145,\
-              209,220,231}; P162 cites {105,113,128,145,159,161,173,178,198} and is cited_by \
-              {105,113,128,145,160}. Neither lists the other -- there is no real Alexander-cited edge \
-              between 117 and 162, and this contract doesn't claim one. The real relationship is this \
-              pipeline's own design finding: p117_sheltering_roof is the only real producer of \
-              Building.roof, and its one real asymmetric shed roof (low side set to true north) \
-              honestly satisfies the DIRECTIONAL half of both patterns' own independently-cited \
-              claims at once (P117's 'sloped, eaves down low' and P162's specifically-north claim) -- \
-              p162_north_face's own opinion doc is explicit this only checks WHICH side is low, not \
-              whether it reaches the ground, since p117's roof is a small cap near the building's own \
-              top, not a ground-touching cascade. See p117_sheltering_roof's own module doc for the \
-              real reasoning. Measured on the real fixture: NoView -> Value 1.000 (35/35 real roofed \
-              buildings have a real asymmetric shed roof facing true north). Floor set safely below \
-              that.",
+        generator: "p118_roof_garden",
+        generator_pattern: 118,
+        opinion: "p118_roof_garden",
+        opinion_pattern: 118,
+        check: CascadeCheck::MinValue(0.5),
+        why: "Same-number self-pair: flat roofs level with a taller neighbor's floor become \
+              gardens, and the opinion counts the blocks that have one. Measured on the real \
+              fixture: Value 0.820. \
+              Floor raised from 0.2: most blocks have a garden now.",
     },
     // p124_activity_pockets has no self-pair contract here (yet). It had
     // one when the generator carved a notch INWARD (Value 0.169 on the

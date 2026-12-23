@@ -332,7 +332,7 @@ mod tests {
             roof: None,
             roof_segments: vec![],
             canopies: vec![],
-            wall_niches: vec![], floor_uses: vec![],
+            wall_niches: vec![], floor_uses: vec![], row: None, finish: None,
         };
         FootprintCollider::from_building(&building, origin).unwrap()
     }

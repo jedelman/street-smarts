@@ -8,7 +8,7 @@ use street_smarts_patterns::Parameters;
 #[test]
 fn schema_matches_hand_written_values() {
     let schema = P37Params::schema();
-    assert_eq!(schema.len(), 9);
+    assert_eq!(schema.len(), 12);
 
     let by_name: std::collections::HashMap<_, _> =
         schema.iter().map(|s| (s.name.as_str(), s)).collect();
@@ -46,13 +46,13 @@ fn as_vector_is_in_schema_order() {
     let d = P37Params::defaults();
     assert_eq!(
         d.as_vector(),
-        vec![7000.0, 2.0, 12.0, 10.0, 0.5, 1500.0, 0.26, 150.0, 0.0]
+        vec![7000.0, 2.0, 12.0, 10.0, 0.5, 1500.0, 0.26, 150.0, 0.0, 0.0, 0.0, 0.0]
     );
 }
 
 #[test]
 fn from_vector_round_trips_and_clamps() {
-    let v = vec![9000.0, 3.0, 15.0, 12.0, 0.8, 2000.0, 0.2, 200.0, 1.0];
+    let v = vec![9000.0, 3.0, 15.0, 12.0, 0.8, 2000.0, 0.2, 200.0, 1.0, 12.0, 10.0, 16.0];
     let p = P37Params::from_vector(&v);
     assert_eq!(p.as_vector(), v);
 

@@ -16,6 +16,7 @@ import { buildBenches, buildPeople } from "./people.js";
 import { buildTrees } from "./trees.js";
 import { buildFrontages } from "./frontages.js";
 import { buildLamps } from "./lamps.js";
+import { layStones, hangLanterns, furnish } from "./streetfloor.js";
 import { seeThrough, solid, update as updateSee } from "./seethrough.js";
 import { loadWalkMask } from "./walkmask.js";
 import { loadSignFaces } from "./signs.js";
@@ -27,8 +28,9 @@ import { renderPlan } from "./sitemap.js";
 import { sound } from "./sound.js";
 import { smoothDamp, smoothDampAngle, angleTo, shotWeight, bankFor, fovFor, swingToward, distanceToShow } from "./camerawork.js";
 import { createGovernor, median, scaleRange } from "./governor.js";
-import { touchable, promptOf, answerOf, arrivalOf, patternsOf, PATTERNS } from "./answers.js";
-import { makeVoices, pickOpinion, lineFor, questionLine, tidy } from "./chorus.js";
+import { touchable, promptOf, answerOf, arrivalOf, patternsOf, labelOf, byPattern, PATTERNS } from "./answers.js";
+import { pickOpinion, lineFor, questionLine, tidy } from "./chorus.js";
+import { makeVoices } from "./murmur.js";
 import { computeFlows, lineFor as flowLineFor, summaryLine as flowSummary } from "./flows.js";
 import { buildFlowLines } from "./flowlines.js";
 
@@ -110,6 +112,7 @@ function logLine(text, kind = "note") {
   while (box.children.length > MAX_LINES) box.firstChild.remove();
   setTimeout(() => line.classList.add("old"), FADE_MS);
   setTimeout(() => line.remove(), FADE_MS + 1500);
+  return line;
 }
 
 // ---------------------------------------------------------------- state
@@ -127,13 +130,14 @@ let wetland = null; // P64's ponds and marsh, dressed: cattails, lily pads, cypr
 let panels = null, plan = null; // the flyout panels, the site map's image
 let peek = null; // a panel offered in context (surface below)
 let lamps = null; // streetlights (lamps.js)
+let street = null; // the streets' own stones, lanterns and posts, where the model carries its streets' lines (streetfloor.js)
 let buildings = null; // the buildings as measured, streamed (measured.js)
 let lastPlace = null; // the last place touched that has a card
 let lastLot = null; // the last lot touched (a parcel), card or not: where Money and Day to day speak from
 const rendered = new Set(); // the site's own panels, rendered the first time each opens
 let flowModel = null, flowLines = null; // the flow overlay, built the first time it's switched on
 let chorus = null, talk = null; // talk: { lines, k, speakers, who } while someone is talking
-const voices = makeVoices(), heard = new Set();
+const voices = makeVoices((syllables, volume) => sound.murmur(syllables, volume)), heard = new Set();
 let goal = null; // { point, el, stopDist, arrived(), stuckT, lastPos }
 let tour = null; // { def, stops: [...], i, waitUntil }
 let TOUR_LABEL = "Show me around"; // the tour button's own words, from the page
@@ -201,7 +205,7 @@ let present = [];
     trees = buildTrees(scene, site.trees, site.elements, (x, z, fromY) => {
       const hit = castDownModel(x, fromY, z, fromY + 5);
       return hit ? hit.point.y : world.floorY;
-    }, blobTexture(), { clumps: await crownsReady, coarse: COARSE });
+    }, blobTexture(), { clumps: await crownsReady, grown: SITE.trees === "grown" && !ARCHIVED, coarse: COARSE });
     for (const tr of trees.list) {
       if (!tr.el) continue;
       tr.el.center = new THREE.Vector3(tr.x, tr.cy, tr.z);
@@ -228,6 +232,17 @@ let present = [];
   if (site.detail) frontages = buildFrontages(scene, site.detail, { coarse: COARSE, measured: !!buildings, uses: new Map(site.elements.filter((e) => e.uses).map((e) => [e.source, e.uses])) });
   // The streetlights a site's data places (Ghent's, from Dominion's records).
   if (site.detail && site.detail.lights.length) lamps = buildLamps(scene, site.detail.lights, { coarse: COARSE });
+  // Where the model carries its streets' lines (Eastside): their stones, and the lanterns, doorstones and posts.
+  if (site.detail && site.streets.length) {
+    layStones(site, site.streets, { coarse: COARSE });
+    const lanterns = hangLanterns(site.streets, site.detail, (x, y, z, dx, dz, far) => {
+      const hit = site.raycastFirst(_ray.set(_tmp.set(x, y, z), _tmp2.set(dx, 0, dz)), far);
+      return hit ? { point: hit.point, el: site.elementOfHit(hit) } : null;
+    });
+    lamps = buildLamps(scene, [...site.detail.lights, ...lanterns, ...squareLights()], { coarse: COARSE });
+    street = furnish(scene, site.streets, site.detail, openStreet, { coarse: COARSE });
+    street.lanterns = lanterns.length;
+  }
   // What stands up (buildings, roofs, canopies, trees, every front's parts and the lamps) thins out by its normals
   // where it comes between you and the camera (seethrough.js); the ground, streets and squares never do.
   const STANDING = new Set(["buildings", "canopies", "wall_niches", "context"]);
@@ -235,7 +250,7 @@ let present = [];
     const { groups, kinds } = m.userData;
     if (solid(m.material) && ([...groups].some((g) => STANDING.has(g)) || (kinds.size && [...kinds].every((k) => /^platform_(canopy|post)$/.test(k))))) seeThrough(m.material);
   }
-  for (const m of [...(trees ? trees.meshes : []), ...(frontages ? frontages.meshes : []), ...(lamps ? lamps.meshes : [])]) if (solid(m.material)) seeThrough(m.material);
+  for (const m of [...(trees ? trees.meshes : []), ...(frontages ? frontages.meshes : []), ...(lamps ? lamps.meshes : []), ...(street ? street.meshes : [])]) if (solid(m.material)) seeThrough(m.material);
   applyEra(false);
   // P34's light rail: a tram on the line (the line is data; the timetable is ours).
   if (site.transit.length) tram = buildTram(scene, site.transit[0]);
@@ -246,7 +261,7 @@ let present = [];
   people = populate();
   if (CHORUS_URL) fetch(CHORUS_URL).then((r) => (r.ok ? r.json() : null)).then((c) => { if (c && c.version === 1) chorus = c; }).catch(() => {});
   indexTouchables();
-  present = [...new Set([...site.elements, ...shopTouchables].flatMap((e) => patternsOf(e)))].sort((a, b) => a - b);
+  present = [...new Set([...site.elements, ...shopTouchables].flatMap((e) => patternsOf(e)))].sort(byPattern);
   try { for (const n of JSON.parse(localStorage.getItem(metKey()) || "[]")) if (present.includes(n)) met.add(n); } catch { /* fresh */ }
   updateMet();
   spawn();
@@ -257,7 +272,7 @@ let present = [];
   director.crane();
   setupUI();
   $("loading").classList.add("hidden");
-  if (params.has("debug")) window.__walk = { bird, camera, site, benches, people, trees, frontages, get buildings() { return buildings; }, get lamps() { return lamps; }, get walkMask() { return walkMask; }, surface, warp: warpTo, get sculptures() { return sculptures; }, get wetland() { return wetland; }, get tram() { return tram; }, get riding() { return riding; }, placeBird, get chorus() { return chorus; }, get talk() { return talk; }, eavesdrop, touch, tapAt, toggleFlows, get flows() { return flowLines && { model: flowModel, lines: flowLines }; }, get era() { return era; }, toggleEra,
+  if (params.has("debug")) window.__walk = { bird, camera, site, benches, people, trees, frontages, get buildings() { return buildings; }, get lamps() { return lamps; }, get street() { return street; }, get walkMask() { return walkMask; }, surface, warp: warpTo, get sculptures() { return sculptures; }, get wetland() { return wetland; }, get tram() { return tram; }, get riding() { return riding; }, placeBird, get chorus() { return chorus; }, get talk() { return talk; }, eavesdrop, touch, tapAt, toggleFlows, get flows() { return flowLines && { model: flowModel, lines: flowLines }; }, get era() { return era; }, toggleEra,
     state() { return { air: bird.air, onGround: bird.onGround, y: +bird.pos.y.toFixed(2), route: goal && goal.route, up: intent.up, down: intent.down, move: +intent.move.length().toFixed(2), holdDownFor: +holdDownFor.toFixed(2) }; },
     goTo(p) { goal = { point: new THREE.Vector3(p.x, p.y, p.z), el: null, stopDist: 0.6, land: true, arrived: () => { window.__arrived = (window.__arrived || 0) + 1; } }; }, director, get goal() { return goal; }, get tour() { return tour; }, get focus() { return focus; }, governor };
   renderer.setAnimationLoop(frame);
@@ -745,8 +760,8 @@ function meet(el) {
     if (met.has(n) || !present.includes(n)) continue;
     met.add(n);
     try { localStorage.setItem(metKey(), JSON.stringify([...met])); } catch { /* not kept */ }
-    logLine(`New: P${n} ${PATTERNS[n].name} (${met.size} of ${present.length})`, "new");
-    sound.chime(n);
+    logLine(`New: ${labelOf(n)} ${PATTERNS[n].name} (${met.size} of ${present.length})`, "new");
+    sound.chime(typeof n === "number" ? n : present.indexOf(n)); // a local pattern has no number to pitch
     updateMet();
   }
 }
@@ -757,8 +772,8 @@ function updateMet() {
   list.innerHTML = "";
   for (const n of present) {
     const li = document.createElement("li");
-    if (met.has(n)) li.innerHTML = `<b>P${n}</b> ${PATTERNS[n].name}<span>${PATTERNS[n].gist}</span>`;
-    else { li.className = "unmet"; li.innerHTML = `<b>P${n}</b> <span>not met yet</span>`; }
+    if (met.has(n)) li.innerHTML = `<b>${labelOf(n)}</b> ${PATTERNS[n].name}<span>${PATTERNS[n].gist}</span>`;
+    else { li.className = "unmet"; li.innerHTML = `<b>${labelOf(n)}</b> <span>not met yet</span>`; }
     list.appendChild(li);
   }
 }
@@ -790,7 +805,7 @@ function indexTouchables() {
   }
 }
 const REACH = { open: [0.6, 1.2], marker: [1.8, 3.2], canopy: [1.3, 3.4], garden: [0.9, 1.5], nook: [1.1, 2.6] };
-const reachOf = (el) => (el.kind === "bench" ? [0.9, 0.6] : /^(plaza|common|pocket|undecided)$/.test(el.kind) ? REACH.open
+const reachOf = (el) => (el.kind === "bench" ? [0.9, 0.6] : /^(plaza|common|pocket|park|undecided)$/.test(el.kind) ? REACH.open
   : el.kind === "roof_garden" ? REACH.garden : el.kind === "wall_niche" ? REACH.nook
   : el.kind.startsWith("canopy") ? REACH.canopy : REACH.marker);
 const PERSON_REACH = 3;
@@ -827,7 +842,7 @@ function nearestOn(el, p, out) {
 function anchorOf(el, out) {
   if (el.kind === "person") return people.headOf(el.person, out).add(_tmp2.set(0, 0.3, 0));
   const b = el.box;
-  if (/^(plaza|common|pocket|undecided)$/.test(el.kind)) {
+  if (/^(plaza|common|pocket|park|undecided)$/.test(el.kind)) {
     // A big space: glint where you are in it, near you.
     out.set(clamp(bird.pos.x, b.min.x + 0.3, b.max.x - 0.3), b.max.y + 0.35, clamp(bird.pos.z, b.min.z + 0.3, b.max.z - 0.3));
     if (out.distanceTo(bird.pos) < 0.6) out.copy(el.center).setY(b.max.y + 0.35);
@@ -853,7 +868,7 @@ function reachScan() {
       if (el.kind === "bench" && bird.onBench) continue;
       _tmp.subVectors(el.center, bird.pos).setY(0);
       const facing = _tmp.lengthSq() > 0.01 ? _tmp.normalize().dot(_fwd) : 1;
-      const big = /^(plaza|common|pocket|undecided)$/.test(el.kind) ? 0.9 : 0;
+      const big = /^(plaza|common|pocket|park|undecided)$/.test(el.kind) ? 0.9 : 0;
       found.push({ el, score: dh + dy * 0.3 + big - facing * 0.3 });
     }
   }
@@ -937,7 +952,7 @@ function touch(el, { look = true } = {}) {
   }
   meet(el);
   const k = el.kind;
-  if (/^(plaza|common|pocket|undecided)$/.test(k) || k === "wall_niche") {
+  if (/^(plaza|common|pocket|park|undecided)$/.test(k) || k === "wall_niche") {
     sparrow.sit(true); sound.sit();
     setTimeout(() => { sparrow.chirp(); sound.chirp(); }, 700);
   } else if (k === "roof_garden") {
@@ -985,6 +1000,7 @@ function eavesdrop(i) {
   showPrompt();
   nextLine();
 }
+let saidLine = null; // the line being said, in the log
 function nextLine() {
   if (!talk) return;
   if (++talk.k >= talk.lines.length) { endTalk(); return; }
@@ -994,12 +1010,12 @@ function nextLine() {
   talk.who = line.who;
   $("bubble-text").textContent = line.text;
   $("bubble").hidden = false;
-  logLine(`“${line.text}”`, "said");
+  saidLine = logLine(`“${line.text}”`, "said");
   // The source, and (room permitting) the opinion's own words, so the plain version can be checked.
   logLine(line.plain && !COARSE ? `${line.cite}: “${tidy(line.finding, 110)}”` : line.cite, "pattern");
   const away = people.people[line.who].pos.distanceTo(camera.position);
-  const ms = voices.say(line.speech, line.who * 7 + 3, {
-    muted: sound.muted, volume: clamp(1.15 - away / 25, 0.25, 1),
+  const ms = voices.say(line.text, line.who * 7 + 3, {
+    mood: line.mood, muted: sound.muted, volume: clamp(1.1 - away / 60, 0.6, 1),
     done: () => { if (!talk) return; people.speak(line.who, 0.2); setTimeout(nextLine, 380); },
   });
   people.speak(line.who, ms / 1000 + 1, faceTo);
@@ -1022,12 +1038,17 @@ function placeBubble() {
   camera.updateMatrixWorld();
   _head.project(camera);
   const b = $("bubble");
-  if (far || _head.z > 1) { b.style.visibility = "hidden"; return; }
-  b.style.visibility = "visible";
+  const shown = !far && _head.z <= 1;
+  b.style.visibility = shown ? "visible" : "hidden";
+  // The words show once: in the bubble if you can see who's talking, in the log if you can't.
+  if (saidLine) saidLine.classList.toggle("in-bubble", shown);
+  if (!shown) return;
   // Off the edge of the frame (a tall talker over a small bird), it waits at the edge.
   const w = b.offsetWidth, h = b.offsetHeight;
   const x = clamp(((_head.x + 1) / 2) * innerWidth, w / 2 + 12, innerWidth - w / 2 - 12);
-  const y = clamp(((1 - _head.y) / 2) * innerHeight, h + 64, innerHeight - 90);
+  const log = $("log").getBoundingClientRect(); // and clear of the log, where they'd meet
+  const low = x - w / 2 < log.right ? Math.min(innerHeight - 90, log.top - 12) : innerHeight - 90;
+  const y = clamp(((1 - _head.y) / 2) * innerHeight, h + 64, Math.max(h + 64, low));
   b.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
 }
 
@@ -1041,7 +1062,7 @@ function tapAt(x, y) {
   const hit = firstHit(2500);
   // A person under the tap (people aren't in the model's collider): go to them and eavesdrop.
   // A tap squarely on something to touch (a sculpture, a shop) wants that, unless it's right on someone.
-  const OPEN = /^(plaza|common|pocket|undecided|local|pedestrian|arterial|street|meadow|track_bed|rail|marsh|pond|stream|boardwalk|bridge|walkway|shared_lane)(_grass)?$/;
+  const OPEN = /^(plaza|common|pocket|park|undecided|local|pedestrian|arterial|street|meadow|track_bed|rail|marsh|pond|stream|boardwalk|bridge|walkway|shared_lane)(_grass)?$/;
   const onThing = !!(hit && hit.el && !OPEN.test(hit.el.kind || ""));
   const who = pickPerson(x, y, hit ? hit.distance : Infinity, onThing ? 14 : null);
   if (who >= 0) {
@@ -1073,7 +1094,7 @@ function tapAt(x, y) {
   if (tour) endTour("You take it from here.");
   lastInputT = t;
   // Open ground (a square, a street) is somewhere to go; anything else is something to go and touch.
-  const isOpen = !el || /^(plaza|common|pocket|undecided|local|pedestrian|arterial|street|meadow|track_bed|rail|bridge|walkway|shared_lane)(_grass)?$/.test(el.kind);
+  const isOpen = !el || /^(plaza|common|pocket|park|undecided|local|pedestrian|arterial|street|meadow|track_bed|rail|bridge|walkway|shared_lane)(_grass)?$/.test(el.kind);
   if (el && el.tree) {
     // A tree: fly up and perch on top of its crown, then say what it is.
     const tr = el.tree;
@@ -1168,7 +1189,7 @@ function startTour(def = TOURS[0]) {
   if (!stops.length) return;
   tour = { def, stops, i: -1, waitUntil: 0 };
   $("tour").setAttribute("aria-pressed", "true");
-  $("tour").textContent = "Stop the tour";
+  $("tour").textContent = "Stop";
   if (active) logLine("Follow me.", "note");
   nextStop();
 }
@@ -1490,6 +1511,27 @@ const director = (() => {
   };
 })();
 
+// ---------------------------------------------------------------- posts and lights on the ground
+/** The height of open street or square at a spot, or null: a building's there, a park, or a tree's trunk. */
+function openStreet(x, z, kinds = /^(pedestrian|local|street|plaza)(_grass)?$/) {
+  if (trees && trees.list.some((t) => Math.abs(t.x - x) < 0.7 && Math.abs(t.z - z) < 0.7)) return null;
+  const hit = castDownModel(x, world.floorY + 2.4, z, 8), el = hit && site.elementOfHit(hit);
+  return el && kinds.test(el.kind) ? hit.point.y : null;
+}
+/** Two lamp posts to a square, between where its benches go (placeBenches): the lanes' lanterns hang on their walls. */
+function squareLights() {
+  const out = [];
+  for (const sq of site.elements.filter((e) => e.kind === "plaza" && e.center && patternsOf(e).includes(61))) {
+    const r = Math.min(sq.box.max.x - sq.box.min.x, sq.box.max.z - sq.box.min.z) * 0.33;
+    if (r < 2) continue;
+    for (const a of [0.3 + Math.PI / 4, 0.3 + (5 * Math.PI) / 4]) {
+      const x = sq.center.x + Math.sin(a) * r, z = sq.center.z + Math.cos(a) * r;
+      if ([[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].every(([i, j]) => openStreet(x + i, z + j, /^plaza$/) != null)) out.push([x, z, "colonial", "fiberglass", 0]);
+    }
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------- benches and people
 /**
  * Benches where the patterns ask for sitting: around each P126 "something
@@ -1501,7 +1543,7 @@ const director = (() => {
 function placeBenches() {
   const out = [];
   const max = COARSE ? 36 : 70;
-  const open = /^(plaza|common|pocket)$/;
+  const open = /^(plaza|common|pocket|park)$/;
   const groundOf = (x, z) => {
     const hit = castDownModel(x, site.bounds.max.y + 20, z, site.bounds.max.y + 60);
     const top = hit && site.elementOfHit(hit);
@@ -1546,7 +1588,7 @@ function placeBenches() {
     tryBench(sp.center.x, sp.center.z, facing(SUN_DIR.x, SUN_DIR.z)); // facing the sun
   }
   const area = (e) => (e.box.max.x - e.box.min.x) * (e.box.max.z - e.box.min.z);
-  for (const e of els.filter((e) => e.group === "plazas" && /^(plaza|common)$/.test(e.kind) && area(e) > 120).sort((a, b) => area(b) - area(a))) {
+  for (const e of els.filter((e) => e.group === "plazas" && /^(plaza|common|park)$/.test(e.kind) && area(e) > 120).sort((a, b) => area(b) - area(a))) {
     const a = (e.index * 1.7) % (Math.PI * 2);
     tryBench(e.center.x + Math.sin(a) * 2, e.center.z + Math.cos(a) * 2, a);
   }
@@ -1560,7 +1602,7 @@ function populate() {
   const spots = [], groups = [];
   for (const e of site.elements) {
     if (!e.center) continue;
-    if (e.group === "plazas" && /^(plaza|common|pocket)$/.test(e.kind) && openSky(e)) {
+    if (e.group === "plazas" && /^(plaza|common|pocket|park)$/.test(e.kind) && openSky(e)) {
       spots.push({ x: e.center.x, y: e.box.max.y, z: e.center.z });
       // A square gets a group or two standing about in it.
       const sx = e.box.max.x - e.box.min.x, sz = e.box.max.z - e.box.min.z;
@@ -1603,7 +1645,8 @@ function populate() {
   // each door gets a front walk to the nearest sidewalk.
   const doors = [];
   for (const s of frontages ? frontages.shops : []) {
-    const hit = castDownModel(s.door.x, site.bounds.max.y + 20, s.door.z, site.bounds.max.y + 60);
+    // From just over the door, not from the sky: a porch stacked up over a shop would put its customers on its top deck.
+    const hit = castDownModel(s.door.x, world.floorY + 2.4, s.door.z, 8);
     if (!hit) continue;
     if (walkMask) {
       const to = walkMask.nearest(s.door.x, s.door.z, 25);
@@ -1726,6 +1769,7 @@ function frame() {
   if (trees && eraHides("trees")) for (const m of trees.meshes) m.visible = false;
   if (frontages && eraHides("detail")) for (const m of frontages.meshes) m.visible = false;
   if (lamps) lamps.update(camera);
+  if (street) street.update(camera);
   if (flowLines) flowLines.update(t, dt);
   waterTime.value = t;
   if (wetland) wetland.update(t);
@@ -1932,7 +1976,7 @@ function setupUI() {
   setupIterations();
   for (const a of document.querySelectorAll("[data-model]")) {
     const isCurrent = a.dataset.model === "cluster" ? GLB_URL.includes("cluster_interior") : GLB_URL.includes("clean_baseline") && !params.get("iteration");
-    a.setAttribute("aria-current", isCurrent ? "page" : "false");
+    a.hidden = isCurrent; // you're there already
   }
   if (STATS) $("stats").hidden = false;
   $("hint").textContent = COARSE ? "Tap to go · drag to look · ▲ to fly" : "WASD to hop · hold Space to fly · drag to look · E to touch · T for a tour";
@@ -2171,7 +2215,7 @@ function toggleFlows() {
 }
 function toggleMute() {
   const m = sound.toggle();
-  if (m && globalThis.speechSynthesis) speechSynthesis.cancel(); // a line in progress stops; the words stay on screen
+  if (m) voices.hush(); // the words stay on screen
   $("mute").setAttribute("aria-pressed", String(m));
   $("mute").textContent = m ? "♪ off" : "♪";
 }

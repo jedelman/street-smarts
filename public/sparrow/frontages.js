@@ -71,6 +71,8 @@ export async function readDetail(parser, table) {
     walls: new Float32Array(w, 0, d.walls.count * 9), nWalls: d.walls.count,
     openings: new Uint16Array(o, 0, d.openings.count * 6), nOpenings: d.openings.count,
     shops: d.shops.rows, strings: table.strings,
+    // A house's own door color, by building (local pattern G2).
+    doors: new Map((d.doors && d.doors.rows) || []),
     // Ghent's house fronts (tools/ghent/build.py): what the yard grammar grows from.
     yards: (table.yards && table.yards.version === 1 && table.yards.rows) || [],
     // Ghent's streetlights (lamps.js draws them).
@@ -608,7 +610,8 @@ export function buildFrontages(scene, detail, { coarse = false, uses = null, mea
     const framed = (color) => add("windows", w, along, cy, 0.03, width + 2 * FRAME_M, height + 2 * FRAME_M, 1, color);
     if (door) {
       const yd = grownYards.get(wi);
-      framed(yd ? yd.doorColor : w.courtyard ? "#5a3a26" : "#3a2a1e"); // the leaf, framed
+      const own = detail.doors && detail.doors.get(w.building);
+      framed(yd ? yd.doorColor : own || (w.courtyard ? "#5a3a26" : "#3a2a1e")); // the leaf, framed
       add("glass", w, along, bottom + height * 0.72, 0.04, width * 0.55, height * 0.32, 1, "#d8b77a");
       continue;
     }

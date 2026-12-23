@@ -135,10 +135,13 @@ impl Opinion for P159LightOnTwoSides {
                 continue;
             }
 
-            if is_courtyard {
+            // A house cut from a courtyard ring is a piece of the same ring, the
+            // same depth, so it's judged by the same rule.
+            let on_court = |o: &Opening| o.on_hole || b.is_court_wall(o.ring_index);
+            if is_courtyard || b.row.as_ref().is_some_and(|r| !r.court_walls.is_empty()) {
                 n_courtyard += 1;
-                let has_outer = windows.iter().any(|o| !o.on_hole);
-                let has_inner = windows.iter().any(|o| o.on_hole);
+                let has_outer = windows.iter().any(|o| !on_court(o));
+                let has_inner = windows.iter().any(|o| on_court(o));
                 let qualifies = has_outer && has_inner;
                 let building_total: f64 = windows.iter().map(|w| w.width_m).sum();
                 let building_qualifying = if qualifies { building_total } else { 0.0 };
@@ -331,7 +334,7 @@ mod tests {
             ],
             wall_thickness_m: None,
             roof: None,
-        canopies: vec![], roof_segments: vec![], wall_niches: vec![], floor_uses: vec![], };
+        canopies: vec![], roof_segments: vec![], wall_niches: vec![], floor_uses: vec![], row: None, finish: None, };
         let n = nbhd(vec![b]);
         let out = P159LightOnTwoSides.evaluate(&n);
         match out {
@@ -365,7 +368,7 @@ mod tests {
             openings: vec![win(0, false, 0.5), win(0, true, 0.5)],
             wall_thickness_m: None,
             roof: None,
-        canopies: vec![], roof_segments: vec![], wall_niches: vec![], floor_uses: vec![], };
+        canopies: vec![], roof_segments: vec![], wall_niches: vec![], floor_uses: vec![], row: None, finish: None, };
         let n = nbhd(vec![b]);
         let out = P159LightOnTwoSides.evaluate(&n);
         match out {
@@ -394,7 +397,7 @@ mod tests {
             openings: vec![win(0, false, 0.5), win(1, false, 0.5)],
             wall_thickness_m: None,
             roof: None,
-        canopies: vec![], roof_segments: vec![], wall_niches: vec![], floor_uses: vec![], };
+        canopies: vec![], roof_segments: vec![], wall_niches: vec![], floor_uses: vec![], row: None, finish: None, };
         let n = nbhd(vec![b]);
         let out = P159LightOnTwoSides.evaluate(&n);
         match out {
