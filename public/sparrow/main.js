@@ -40,6 +40,10 @@ import { computeFlows, lineFor as flowLineFor, summaryLine as flowSummary } from
 import { buildFlowLines } from "./flowlines.js";
 
 const $ = (id) => document.getElementById(id);
+// Every script is here: the page's own watch (the lines at the top of its <head>) can stand down.
+window.walkStarted = true;
+try { sessionStorage.removeItem("street-smarts-retry"); } catch { /* not kept */ }
+if ($("loading-again")) { $("loading-again").hidden = true; $("loading-msg").className = ""; }
 const params = new URLSearchParams(location.search);
 // The site: its page names its bundle (public/sites/<id>/site.json), which says
 // what the walk loads (the model and what's published beside it), its tours,
@@ -47,7 +51,7 @@ const params = new URLSearchParams(location.search);
 // site; the page carries the site's words.
 const SITE_URL = (document.querySelector('meta[name="street-smarts-site"]') || {}).content || "/sites/eastside-commons/site.json";
 const SITE = await fetch(SITE_URL).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${r.status} for ${SITE_URL}`))))
-  .catch((e) => { fail(`Couldn’t load this site (${e.message}). Try reloading.`); throw e; });
+  .catch((e) => { fail(`Couldn’t load this site (${e.message}).`); throw e; });
 const fromSite = (url) => (url ? new URL(url, new URL(SITE_URL, location.href)).pathname : null);
 // The site's model, unless the address asks for another (an archived iteration, one cluster).
 const GLB_URL = params.get("glb") || fromSite(SITE.model);
@@ -84,7 +88,7 @@ let renderer;
 try {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: false, powerPreference: "low-power" });
 } catch (e) {
-  fail("This needs WebGL, which this browser didn't offer.");
+  fail("This needs WebGL, which this browser didn't offer.", false);
   throw e;
 }
 const range = scaleRange(devicePixelRatio, COARSE);
@@ -99,10 +103,11 @@ addEventListener("resize", () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 
-function fail(msg) {
-  const l = $("loading");
-  l.classList.remove("hidden");
-  l.innerHTML = `<p class="err">${msg}</p>`;
+function fail(msg, reload = true) {
+  const p = $("loading-msg"), again = $("loading-again");
+  $("loading").classList.remove("hidden");
+  p.textContent = msg; p.className = "err"; p.setAttribute("role", "alert");
+  if (again) again.hidden = !reload;
 }
 const setLoading = (msg, p) => { $("loading-msg").textContent = msg; if (p != null) toPage({ type: "progress", p }); };
 
@@ -185,7 +190,7 @@ let present = [];
         .sort((a, b) => (b.area || 0) - (a.area || 0))[0] || null;
     }
   } catch (e) {
-    fail(`Couldn’t load the model (${e && e.message ? e.message : "network error"}). Try reloading.`);
+    fail(`Couldn’t load the model (${e && e.message ? e.message : "network error"}).`);
     return;
   }
   for (const m of site.meshes) { m.updateMatrix(); scene.add(m); }

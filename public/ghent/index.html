@@ -5,6 +5,40 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>street-smarts — Ghent Streets, as a bird</title>
 <meta name="description" content="Ghent, in Norfolk, Virginia, with every ground floor the Ghent Streets proposal would open to a small shop, café or office, in the buildings that stand there now, and its streets gone car-free. Fly through it as a house sparrow, or any of eighteen other birds.">
+<script>
+// A script that never arrives stops the walk without a word, and so do new and old files that meet in the middle of an
+// update. So: load the page again once, by itself, and if that doesn't help, say so. main.js sets `walkStarted` once
+// everything it needs is here. (The same lines on all three walks: tools/sparrow/boot.test.mjs.)
+(function () {
+  var KEY = "street-smarts-retry", done = false;
+  function started() { var l = document.getElementById("loading"); return !!window.walkStarted || !!(l && l.classList.contains("hidden")); }
+  function say(text) {
+    if (started()) return;
+    var p = document.getElementById("loading-msg"), b = document.getElementById("loading-again");
+    if (!p || !b) { addEventListener("DOMContentLoaded", function () { say(text); }); return; }
+    p.textContent = text; p.className = "err"; p.setAttribute("role", "alert"); b.hidden = false;
+  }
+  function failed() {
+    if (done || started()) return;
+    done = true;
+    var last = 0;
+    try { last = +sessionStorage.getItem(KEY) || 0; sessionStorage.setItem(KEY, String(Date.now())); } catch (e) { last = Date.now(); } // can't remember, so can't be sure of stopping
+    if (Date.now() - last > 60000) setTimeout(function () { if (!started()) location.reload(); }, 1000);
+    else say("Part of this page didn\u2019t arrive. Loading it again usually fixes that.");
+  }
+  addEventListener("error", function (e) {
+    var t = e.target;
+    if (t && t !== window) {
+      if (t.tagName === "SCRIPT") failed();
+      else if (t.tagName === "LINK" && t.rel === "stylesheet" && !t.dataset.again) setTimeout(function () { // the walk runs without it, so just ask for it again
+        var l = t.cloneNode(); l.dataset.again = "1"; t.parentNode.replaceChild(l, t);
+      }, 1000);
+    }
+    else if (String(e.filename || "").indexOf(location.origin + "/") === 0) failed();
+  }, true);
+  setTimeout(function () { if (!done) say("This is taking longer than it should. If it\u2019s stuck, load it again."); }, 20000);
+})();
+</script>
 <link rel="stylesheet" href="/sparrow/walk.css">
 <meta name="street-smarts-site" content="/sites/ghent-streets/site.json">
 </head>
@@ -106,16 +140,16 @@
   </div>
 </aside>
 
-<div id="loading"><div class="bird" aria-hidden="true">&#x1F426;</div><p id="loading-msg">Laying the streets&hellip;</p></div>
+<div id="loading"><div class="bird" aria-hidden="true">&#x1F426;</div><p id="loading-msg">Laying the streets&hellip;</p><button type="button" id="loading-again" onclick="location.reload()" hidden>Load it again</button></div>
 <div id="fade"></div>
 <div id="stats" hidden></div>
 
 <script type="importmap">
 {
   "imports": {
-    "three": "https://unpkg.com/three@0.185.1/build/three.module.min.js",
-    "three/addons/": "https://unpkg.com/three@0.185.1/examples/jsm/",
-    "three-mesh-bvh": "https://unpkg.com/three-mesh-bvh@0.9.18/build/index.module.js"
+    "three": "/vendor/three-0.185.1/three.module.min.js",
+    "three/addons/": "/vendor/three-0.185.1/addons/",
+    "three-mesh-bvh": "/vendor/three-mesh-bvh-0.9.18/index.module.js"
   }
 }
 </script>
