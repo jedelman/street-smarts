@@ -44,8 +44,10 @@ export async function loadSite(url, onProgress, apart = null) {
   });
   // Open water's outlines (Ghent's Hague), for a hole in the walk's ground disc where the water lies below it.
   const water = table && table.water && table.water.version === 1 ? table.water : null;
+  // The greens that lie below the land to hold rain (Eastside's), the same way: their outlines, and the land's level.
+  const sunk = table && table.sunk && table.sunk.version === 1 ? table.sunk : null;
   const index = await apart;
-  return { ...assemble(parts, index ? new Set(index.tiles.flatMap((t) => t.els)) : null), trees, detail, transit: (table && table.transit) || [], facts: (table && table.facts) || null, waypoints, overlays: (table && table.overlays) || [], water,
+  return { ...assemble(parts, index ? new Set(index.tiles.flatMap((t) => t.els)) : null), trees, detail, transit: (table && table.transit) || [], facts: (table && table.facts) || null, waypoints, overlays: (table && table.overlays) || [], water, sunk,
     /** Each street's line, for the floor laid on it (streetfloor.js): pack_glb.py's rows. */
     streets: (table && table.streets && table.streets.version === 1 && table.streets.rows) || [] };
 }

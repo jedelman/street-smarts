@@ -94,10 +94,12 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import Patch
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 import numpy as np
-from shapely.geometry import LineString as ShapelyLine, Polygon as ShapelyPolygon
+from shapely.geometry import LineString as ShapelyLine, Point as ShapelyPoint, Polygon as ShapelyPolygon
 from shapely.ops import unary_union
 
+import greens
 import pack_glb
+import rain
 
 M_PER_DEG_LAT = 110_540.0
 M_PER_DEG_LNG = 111_320.0
@@ -428,6 +430,87 @@ def lawn_without_water(part, water):
     back = lambda r: [{"lng": x, "lat": y} for x, y in r.coords]
     pieces = [g for g in getattr(left, "geoms", [left]) if g.geom_type == "Polygon" and g.area > park.area * 1e-3]
     return [{"outer": back(g.exterior), "holes": [back(h) for h in g.interiors]} for g in pieces]
+
+
+def sunken_greens(nbhd, origin_lng, origin_lat):
+    """Eastside's long greens, sunk to hold rain (greens.py), as deep as rain.py works out from the surveyed ground, with
+    its channels coming in. {} for any other plan: there's no surveyed ground to work from."""
+    parks = [o for o in nbhd.get("open_space", []) if o.get("kind") == "park"]
+    if not parks or not parks[0]["id"].startswith("MILITARY_CIRCLE_ASSEMBLED"):
+        return {}
+    area = lambda ring: ShapelyPolygon(ring_to_xy(ring, origin_lng, origin_lat)).buffer(0)
+    below, mouths = rain.greens_for(nbhd)
+    lawns = {o["id"]: area(o["polygon"]["outer"]) for o in parks if o["id"] in below}
+    all_lawn = unary_union(list(lawns.values()))
+    cover = lambda *kinds: unary_union([area(g["polygon"]["outer"]) for g in nbhd.get("ground_cover", []) if g.get("kind") in kinds])
+    lines = {s["id"]: (ShapelyLine([project(p["lng"], p["lat"], origin_lng, origin_lat) for p in s["centerline"]]), s.get("row_width_m") or 4.0)
+             for s in nbhd.get("streets", []) if len(s.get("centerline", [])) > 1}
+    # A narrow path that goes right across a green stays level, on a bridge; any other paving that reaches in is taken off the green's edge.
+    over = {k: v for k, v in lines.items() if v[1] <= 4.0 and v[0].intersection(all_lawn).length > 20}
+    paved = unary_union([line.buffer(w / 2, cap_style="flat") for k, (line, w) in lines.items() if k not in over]
+                        + [area(g["polygon"]["outer"]) for g in nbhd.get("ground_cover", []) if g.get("kind") == "paving" and g["id"].removesuffix("_floor") not in over])
+    street = unary_union([line.buffer(w / 2, cap_style="flat") for k, (line, w) in lines.items() if k not in over])
+    bridges = unary_union([line.buffer(w / 2 + 0.3, cap_style="flat") for line, w in over.values()])
+    streams, wet, walks = cover("stream"), cover("marsh", "pond", "stream"), cover("boardwalk")
+    trunks = [ShapelyPoint(*project(t["location"]["lng"], t["location"]["lat"], origin_lng, origin_lat)) for t in nbhd.get("trees", [])]
+    dry = unary_union([p for t in nbhd.get("transit", []) for p in (
+        ShapelyLine([project(q["lng"], q["lat"], origin_lng, origin_lat) for q in t["centerline"]]).buffer(TRACK_BED_HALF_M + 0.3, cap_style="flat"),
+        *(area(s["platform"]["outer"]).buffer(0.6) for s in t.get("stations", []) if s.get("platform")))])
+    out = {k: greens.Green(lawn.difference(paved), below[k], STREET_THICKNESS_M, PLAZA_THICKNESS_M, dry) for k, lawn in lawns.items()}
+    ins = [(*project(lng, lat, origin_lng, origin_lat), w) for lng, lat, w in mouths]
+    lost = short = 0
+    for g in out.values():
+        g.stone, cuts = [], []
+        taken = unary_union([*(t.buffer(0.55) for t in trunks if g.area.distance(t) < 10), bridges, walks])
+        for x, y, w in sorted((m for m in ins if min(out.values(), key=lambda h: h.area.distance(ShapelyPoint(m[0], m[1]))) is g), key=lambda m: -m[2]):
+            cut = g.channel(x, y, w, wet, taken, street)
+            if cut is None:
+                lost += 1
+                continue
+            line, before, foot = cut
+            short += street.distance(ShapelyPoint(line.coords[0])) > 0.1
+            stone, under = g.channel_stone(line, before, w, rain.CHANNEL_DEEP, STREET_THICKNESS_M, wet.distance(ShapelyPoint(line.coords[-1])) > 0.5)
+            g.stone += [(stone, "channel")] + ([(under, "throat")] if under is not None else [])
+            cuts.append(foot)
+            taken = unary_union([taken, foot.buffer(0.5)])
+        mouths_out, dark, holes, g.throats = g.culverts(streams)
+        if mouths_out:
+            g.stone += [(greens.one(mouths_out), "culvert"), (greens.one(dark), "throat")]
+            cuts += holes
+            taken = unary_union([taken, *holes])
+        for wedge, foot in g.ramps(unary_union([taken, wet])):
+            g.stone.append((wedge, "ramp"))
+        for line, w in over.values():
+            if line.intersects(g.area) and (piers := g.piers(line, w)) is not None:
+                g.stone.append((piers, "pier"))
+        grass, under = g.ground(wet, unary_union(cuts), unary_union(holes), MEADOW_THICKNESS_M)
+        g.grass, g.under = greens.one(grass), greens.one(under)
+    print(f"sank {len(out)} greens {min(below.values()):.2f} to {max(below.values()):.2f} m below their streets, with "
+          f"{sum(k == 'channel' for g in out.values() for _, k in g.stone)} stone channels ({short} of them short of a street, {lost} with no clear way in), "
+          f"{sum(k == 'ramp' for g in out.values() for _, k in g.stone)} ramps and {len(over)} bridges")
+    return out
+
+
+def sunken_cover(g, parts, sunk, origin_lng, origin_lat):
+    """One ground-cover record where the greens are sunk: the meadow bends down under each lawn, and P64's water, marsh and
+    boardwalks go down with it. Yields (solid, kind)."""
+    kind = g.get("kind") or "meadow"
+    top, thick = GROUND_TOP_M.get(kind, MEADOW_TOP_M), GROUND_THICKNESS_M.get(kind, MEADOW_THICKNESS_M)
+    whole = unary_union([ShapelyPolygon(ring_to_xy(p["outer"], origin_lng, origin_lat), [ring_to_xy(h, origin_lng, origin_lat) for h in p.get("holes", []) if len(h) > 3]).buffer(0) for p in parts])
+    level = greens.one(greens.slab(whole.difference(unary_union([q.area for q in sunk])), top - thick, top))
+    if level is not None and kind != "stream":   # between the greens a stream runs under the street
+        yield level, kind
+    for q in sunk:
+        if kind == "meadow":
+            yield q.under, kind
+            continue
+        # Water and marsh lie on the lawn's floor, the bank standing over their edges; a boardwalk runs on into the bank.
+        here = whole.intersection(q.area if kind == "boardwalk" else q.lawn)
+        if kind == "stream" and not here.is_empty:
+            here = unary_union([here, *(t for t in q.throats if t.intersects(here))])
+        here = greens.one(greens.slab(here, top - thick + q.floor - PLAZA_THICKNESS_M, top + q.floor - PLAZA_THICKNESS_M))
+        if here is not None:
+            yield here, kind
 
 
 def street_ground(line, width, floor, built, squares):
@@ -1753,6 +1836,7 @@ def build_scene(nbhd, context_path=None, include_interior_walls=False, punch_rea
     # the ground-level slab reads as the pocket's own activity surface, the
     # refill is what makes the adjacent building's upper floors read as
     # intact mass instead of a floor-to-roof slot.
+    sunk = sunken_greens(nbhd, origin_lng, origin_lat)
     plaza_solids = []
     plaza_prov = Provenance(plaza_solids)
     water = [ShapelyPolygon([(p["lng"], p["lat"]) for p in g["polygon"]["outer"]]).buffer(0)
@@ -1771,6 +1855,9 @@ def build_scene(nbhd, context_path=None, include_interior_walls=False, punch_rea
                 squares.append(floor)
                 height = STREET_THICKNESS_M
         parts = o["polygon"].get("parts") or [{"outer": o["polygon"]["outer"], "holes": o["polygon"].get("holes", [])}]
+        if o["id"] in sunk:
+            plaza_solids.append((sunk[o["id"]].grass, "park"))
+            continue
         if o.get("kind") == "park":
             parts = [q for part in parts for q in lawn_without_water(part, water)]
         for part in parts:
@@ -1790,12 +1877,20 @@ def build_scene(nbhd, context_path=None, include_interior_walls=False, punch_rea
         parts = g["polygon"].get("parts") or [{"outer": g["polygon"]["outer"], "holes": g["polygon"].get("holes", [])}]
         if g.get("kind") == "paving":
             continue  # drawn as the street it belongs to
+        if sunk:
+            for shapes, kind in sunken_cover(g, parts, sunk.values(), origin_lng, origin_lat):
+                ground_solids.append((shapes, kind))
+            continue
         for part in parts:
             kind = g.get("kind") or "meadow"
             thick = GROUND_THICKNESS_M.get(kind, MEADOW_THICKNESS_M)
             solid = extrude_polygon(part["outer"], part.get("holes", []), thick, origin_lng, origin_lat)
             if solid is not None:
                 ground_solids.append((solid.translate((0, 0, GROUND_TOP_M.get(kind, MEADOW_TOP_M) - thick)), kind))
+    for park_id, green in sunk.items():
+        for k, (stone, kind) in enumerate(green.stone):
+            ground_prov.mark({"id": f"{park_id}_{kind}_{k}"})
+            ground_solids.append((stone, kind))
     ground_prov.close()
 
     # Transit (P34 Interchange) -- a green track bed with two rails along each
@@ -1871,7 +1966,8 @@ def build_scene(nbhd, context_path=None, include_interior_walls=False, punch_rea
     for t in nbhd.get("trees", []):
         x, y = project(t["location"]["lng"], t["location"]["lat"], origin_lng, origin_lat)
         trees.append({"id": t["id"], "x": x, "y": y, "height_m": t["height_m"],
-                      "crown_radius_m": t["crown_radius_m"], "form": t.get("form") or "grove"})
+                      "crown_radius_m": t["crown_radius_m"], "form": t.get("form") or "grove",
+                      "z": next((h - PLAZA_THICKNESS_M for h in (g.height(x, y) for g in sunk.values()) if h is not None), 0.0)})
 
     # Streets -- thin slabs along the centerline, row_width_m wide, or wall to wall.
     street_solids = []
@@ -1975,6 +2071,7 @@ def build_scene(nbhd, context_path=None, include_interior_walls=False, punch_rea
         "plazas": plaza_solids,
         "streets": street_solids,
         "ground": ground_solids,
+        "sunk": [list(g.area.exterior.coords)[:-1] for g in sunk.values()],
         "transit": transit_solids,
         "transit_lines": transit_lines,
         "street_lines": street_lines,
@@ -2041,6 +2138,11 @@ COLORS = {
     "pond": "#3a3424",  # P64: blackwater, dark and tea-coloured, as in the cypress swamps at First Landing
     "stream": "#463e29",
     "boardwalk": "#8f7354",  # P64's boardwalks: weathered wood
+    "channel": "#b1a794",  # the greens' stone (greens.py): the channels, the ramps down and the bridges' piers
+    "ramp": "#bcae94",
+    "culvert": "#a69c89",
+    "throat": "#1d1a16",
+    "pier": "#9b9384",
     "marsh": "#7c8148",  # P64: rushes and sedges, olive against the meadow
     "meadow": "#8ea85f",  # P172: grasses and flowers, a warmer, yellower green
     # than "common" (mown shared lawn) and the tree crowns above it.
@@ -2902,6 +3004,7 @@ def export_glb(scene, out_path):
         # P34's lines as polylines, for the walk's tram.
         pack_glb.add_transit_file(out_path, scene.get("transit_lines") or [])
         pack_glb.add_streets_file(out_path, scene.get("street_lines") or [])
+        pack_glb.add_sunk_file(out_path, scene.get("sunk") or [], MEADOW_TOP_M - MEADOW_THICKNESS_M)
         print(f"wrote {out_path} (packed {before} primitives into {after}, plus {n_trees} instanced trees, "
               f"{len(detail.get('openings', []))} openings on {len(detail.get('walls', []))} walls, "
               f"{len(detail.get('shops', []))} shop fronts)")

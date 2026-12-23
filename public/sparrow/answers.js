@@ -185,6 +185,11 @@ export function nounOf(el) {
     case "marsh": return "marsh";
     case "stream": return "stream";
     case "boardwalk": return "boardwalk";
+    case "channel": return "stone channel";
+    case "ramp": return "stone path down";
+    case "pier": return "bridge's stone pier";
+    case "culvert":
+    case "throat": return "stone culvert";
     case "track_bed": return "light rail track, grass between the rails";
     case "rail": return "rail";
     case "platform": return "light rail platform";
@@ -254,6 +259,11 @@ export function answerOf(el) {
   if (el.group === "transit" || el.kind === "activity_transit") {
     lines.push("The line is a sketch from the direction of the Tide's Newtown Road station, not HRT's route; where the station stands is the pipeline's choice.");
   }
+  // The greens' stone (tools/vibe-render/greens.py) belongs to the rain, not to a pattern.
+  if (el.kind === "channel") lines.push("The lanes' rain comes down it to the green. Hard and smooth, it needs less fall than grass, so the green can stay shallow, above the water table.");
+  if (el.kind === "ramp") lines.push("One foot down in every twenty along, easy for wheels and strollers.");
+  if (el.kind === "culvert" || el.kind === "throat") lines.push("The stream goes under the street here, to the next green.");
+  if (el.kind === "pier") lines.push("It holds the path level across a green that lies low to hold rain.");
   const floorsLine = usesLine(el.uses);
   if (floorsLine) lines.push(floorsLine);
   if (el.group === "shops") {
@@ -305,6 +315,8 @@ export function arrivalOf(el) {
   if (k === "marsh") return "Into the marsh, among the rushes.";
   if (k === "pond" || k === "stream") return `Down on the ${k}'s water.`;
   if (k === "boardwalk") return "Onto the boardwalk, out over the swamp.";
+  if (k === "channel") return "Down in a stone channel. Dry until it rains.";
+  if (k === "ramp") return "Down the stone path to the lawn.";
   if (k === "platform") return "Onto the platform.";
   if (k === "track_bed" || k === "rail") return "Onto the tracks. Mind the tram.";
   if (/^(plaza|common|pocket|park|undecided)$/.test(k)) return `Into ${article(n)} ${n}.`;

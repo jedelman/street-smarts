@@ -189,7 +189,8 @@ let present = [];
   // With open water below the land (Ghent's Hague), the ground disc stays at the land's level and leaves the water open.
   let landY = Infinity;
   for (const m of site.meshes) if (![...m.userData.kinds].some((k) => /^(water|bank|bridge)$/.test(k))) landY = Math.min(landY, m.geometry.boundingBox.min.y);
-  world = buildWorld(scene, site.bounds, site.water && isFinite(landY) ? { floorY: landY, holes: site.water.rings } : {});
+  world = buildWorld(scene, site.bounds, site.water && isFinite(landY) ? { floorY: landY, holes: site.water.rings }
+    : site.sunk ? { floorY: site.sunk.land, holes: site.sunk.rings } : {});
   sparrow = buildSparrow();
   sparrow.root.scale.setScalar(SIZE);
   scene.add(sparrow.root);
@@ -1062,7 +1063,7 @@ function tapAt(x, y) {
   const hit = firstHit(2500);
   // A person under the tap (people aren't in the model's collider): go to them and eavesdrop.
   // A tap squarely on something to touch (a sculpture, a shop) wants that, unless it's right on someone.
-  const OPEN = /^(plaza|common|pocket|park|undecided|local|pedestrian|arterial|street|meadow|track_bed|rail|marsh|pond|stream|boardwalk|bridge|walkway|shared_lane)(_grass)?$/;
+  const OPEN = /^(plaza|common|pocket|park|undecided|local|pedestrian|arterial|street|meadow|track_bed|rail|marsh|pond|stream|boardwalk|channel|ramp|bridge|walkway|shared_lane)(_grass)?$/;
   const onThing = !!(hit && hit.el && !OPEN.test(hit.el.kind || ""));
   const who = pickPerson(x, y, hit ? hit.distance : Infinity, onThing ? 14 : null);
   if (who >= 0) {
@@ -1094,7 +1095,7 @@ function tapAt(x, y) {
   if (tour) endTour("You take it from here.");
   lastInputT = t;
   // Open ground (a square, a street) is somewhere to go; anything else is something to go and touch.
-  const isOpen = !el || /^(plaza|common|pocket|park|undecided|local|pedestrian|arterial|street|meadow|track_bed|rail|bridge|walkway|shared_lane)(_grass)?$/.test(el.kind);
+  const isOpen = !el || /^(plaza|common|pocket|park|undecided|local|pedestrian|arterial|street|meadow|track_bed|rail|channel|ramp|bridge|walkway|shared_lane)(_grass)?$/.test(el.kind);
   if (el && el.tree) {
     // A tree: fly up and perch on top of its crown, then say what it is.
     const tr = el.tree;
@@ -1603,7 +1604,9 @@ function populate() {
   for (const e of site.elements) {
     if (!e.center) continue;
     if (e.group === "plazas" && /^(plaza|common|pocket|park)$/.test(e.kind) && openSky(e)) {
-      spots.push({ x: e.center.x, y: e.box.max.y, z: e.center.z });
+      // A green may lie lower than its edge: stand on what's there.
+      const mid = e.kind === "park" ? castDownModel(e.center.x, site.bounds.max.y + 20, e.center.z, site.bounds.max.y + 60) : null;
+      spots.push({ x: e.center.x, y: mid ? mid.point.y : e.box.max.y, z: e.center.z });
       // A square gets a group or two standing about in it.
       const sx = e.box.max.x - e.box.min.x, sz = e.box.max.z - e.box.min.z;
       for (let k = 0, nG = sx * sz > 900 ? 2 : 1; k < nG; k++) {

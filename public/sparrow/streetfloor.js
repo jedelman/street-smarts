@@ -58,17 +58,18 @@ if (vWall < 0.5) {
   if (mode > 0.0) {
     vec2 n = vec2(-d.y, d.x), fw = vec2(abs(dot(px, d)) + abs(dot(py, d)), abs(dot(px, n)) + abs(dot(py, n)));
     vec3 base = diffuseColor.rgb;
-    if (mode < 1.5) { // a lane: slabs in rows across it, the low line down the middle, a grate now and then
+    if (mode < 1.5) { // a lane: slabs in rows across it, and down its low middle the channel that carries the rain to the greens (rain.py): long stone lids with a slot between them, a grate now and then
       vec2 s = stones(p, fw, 0.42, 0.72, 0.014, seed);
       // Gray stone, some of it warmer, a little darker toward the low line, where the wet stands.
       vec3 stone = mix(vec3(0.275, 0.262, 0.24), vec3(0.35, 0.305, 0.24), smoothstep(-0.2, 1.0, s.y)) * (1.0 + 0.12 * s.y);
       stone *= 1.0 - 0.16 * exp(-p.y * p.y / 0.7);
-      float run = clamp((0.13 + fw.y * 0.5 - abs(p.y)) / max(fw.y, 0.002), 0.0, 1.0) * min(1.0, 0.26 / max(fw.y, 0.26));
+      float run = clamp((0.23 + fw.y * 0.5 - abs(p.y)) / max(fw.y, 0.002), 0.0, 1.0) * min(1.0, 0.46 / max(fw.y, 0.46));
       vec2 r = stones(p + 0.31, fw, 0.9, 40.0, 0.014, seed + 3.0);
-      stone = mix(stone, stone * (0.84 + 0.05 * r.y), run);
+      stone = mix(stone, vec3(0.243, 0.232, 0.213) * (1.0 + 0.06 * r.y), run);
       s.x = mix(s.x, r.x, run);
       stone *= 1.0 - 0.52 * s.x;
-      vec2 g = vec2(mod(p.x + seed * 5.0, 16.0) - 8.0, p.y);
+      stone *= 1.0 - 0.8 * clamp((0.014 + fw.y * 0.5 - abs(p.y)) / max(fw.y, 0.002), 0.0, 1.0) * min(1.0, 0.028 / max(fw.y, 0.028));
+      vec2 g = vec2(mod(p.x + seed * 5.0, 12.0) - 6.0, p.y);
       if (abs(g.x) < 0.38 && abs(g.y) < 0.21) stone = vec3(0.03) + 0.05 * joint(g.x, 0.076, 0.03, fw.x);
       diffuseColor.rgb = stone;
     } else if (mode < 2.5) { // a green street: stones set in the grass, some of them long since grown over

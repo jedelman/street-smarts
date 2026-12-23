@@ -223,8 +223,8 @@ We read the photographs for what's there, not for measurements.
 **Where we differ from El Born.** Half its bollards stand along its lanes, holding cars to one
 side. Ours stand only at the mouths, because cars aren't let in.
 
-**Not worked out.** The plan has no levels, so the low line is drawn, not drained. (The rain has
-been run over today's ground since; see "Where the rain goes".) A fire engine
+**Not worked out.** The streets are drawn flat. Their low line is a stone channel now, with a
+lid of long stones and a slot down it, sized in "Where the rain goes". A fire engine
 has to get past the posts, so some must lift out or fold down. That's another question for the
 fire marshal.
 
@@ -290,18 +290,32 @@ or another window now, and 0.72 is what's really open.
 2024 laser survey measured. The long read shows the results (`read.html#rain`). In short, for a
 ten-year storm with a fifth more rain, let out no faster than a meadow would:
 
-- **As drawn, a fifth of it fits.** The ponds and marsh have room for 2,700 of the 13,700 cubic
+- **The ponds and marsh alone hold a fifth of it.** They have room for 2,700 of the 13,700 cubic
   metres that would be left standing.
 - **No block has to move.** Every piece of ground reaches a green within 360 m, along the streets.
-- **G4's greens have to sit low.** Each needs to hold a foot of water, with its floor two and a
-  half to four feet below today's ground, so the streets can drain into it.
+- **G4's greens have to sit low.** Each needs to hold a foot of water, low enough that the
+  streets can drain into it.
+- **Hard channels carry the rain, not swales.** Norfolk's design manual discourages soaking rain
+  into the ground, "due to the presence of a high ground water table and poor soils", and a swale
+  the groundwater has come up into is already full. Stone channels a foot deep need less fall than
+  grass (2 in 1,000 against 3), and the soil dug from each green raises the lowest streets around
+  it. So the floors sit 1.2 to 2.5 feet below today's ground. With swales it would be 2.4 to 4.3.
 - **G3's flat roofs have a job.** Three inches of rain held behind the cornice and let out over a
   day, on three quarters of each roof, takes nearly half the load off the greens.
 - **Together, 99% fits.** The two smallest catchments' greens, D and E, run 3% to 7% over.
 
-The 3D model doesn't show any of this yet: its greens are still level with the streets. Three
-things could break it, and none is known: the water table under the greens, how the 49 closed
-courts drain, and what the city's pipes can take.
+**In the model.** `tools/vibe-render/greens.py` draws each green below the street beside it, by
+the depth `rain.py` works out (1.5 to 2.4 feet): a level edge, a bank at one in four, stone
+channels in from the street, a stone path down at one in twenty (any steeper and federal rules want handrails), and culverts where a stream
+passes under a street. The tram's track and platform cross on level ground, and the channels go
+under them. Drawn that way the greens hold 10,800 cubic metres, against the 10,400 `rain.py`
+counts on. The slopes and sizes of the edge, bank and path are ours. The streets
+stay flat, so the soil that raises some of them is counted but not drawn.
+
+**What could break it.** How high the water table comes matters most. With it a foot down, the
+greens hold about half of that storm; two feet down, 94%. Nobody has published a boring. Nor do
+we know how the 49 closed courts drain, or what the city's pipes can take. The channels are also
+flat enough to need sweeping.
 
 ## Detectors that changed
 

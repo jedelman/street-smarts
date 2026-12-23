@@ -15,7 +15,8 @@ export const SUN_DIR = new THREE.Vector3(-0.78, 0.32, 0.36).normalize();
 
 /**
  * The sky, the sun and a wide ground disc. opts.floorY: the land's level, where the disc goes, when there's water
- * below it (Ghent's Hague); opts.holes: rings of [x, z, x, z, ...] where the disc stays open over that water.
+ * or a sunken green below it (Ghent's Hague, Eastside's greens); opts.holes: rings of [x, z, x, z, ...] where the disc
+ * stays open over that.
  */
 export function buildWorld(scene, bounds, opts = {}) {
   const size = bounds.getSize(new THREE.Vector3());
@@ -66,7 +67,7 @@ export function buildWorld(scene, bounds, opts = {}) {
   sky.frustumCulled = false;
   scene.add(sky);
 
-  // Ground: a wide disc just under the model, fading into the fog; open where there's water below the land.
+  // Ground: a wide disc just under the model, fading into the fog; open where there's water, or a sunken green, below the land.
   const floorY = opts.floorY ?? bounds.min.y;
   let discGeo;
   if (opts.holes && opts.holes.length) {
