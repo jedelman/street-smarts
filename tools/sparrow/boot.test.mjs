@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
+import worker from "../../worker/index.js";
 
 const PUBLIC = new URL("../../public/", import.meta.url).pathname;
 const PAGES = ["index.html", "ghent/index.html", "downtown/index.html"].map((f) => fs.readFileSync(path.join(PUBLIC, f), "utf8"));
@@ -39,8 +40,8 @@ test("everything the walk imports is served from here", () => {
       todo.push(to);
     }
   }
-  for (const f of ["/vendor/three-0.185.1/three.module.min.js", "/vendor/three-0.185.1/addons/loaders/GLTFLoader.js", "/vendor/three-mesh-bvh-0.9.18/index.module.js", "/sparrow/birdpicker.js"]) assert.ok(seen.has(f), f);
-  assert.ok(fs.existsSync(path.join(PUBLIC, "vendor/three-0.185.1/three.core.min.js"))); // (minified: its import isn't at the start of a line)
+  for (const f of ["/lib/three-0.185.1/three.module.min.js", "/lib/three-0.185.1/addons/loaders/GLTFLoader.js", "/lib/three-mesh-bvh-0.9.18/index.module.js", "/sparrow/birdpicker.js"]) assert.ok(seen.has(f), f);
+  assert.ok(fs.existsSync(path.join(PUBLIC, "lib/three-0.185.1/three.core.min.js"))); // (minified: its import isn't at the start of a line)
 });
 
 /** The watch, in a page of its own: `say(event)` hands it an error, `later(ms)` runs its clocks. */
@@ -72,6 +73,17 @@ function page(store = {}, broken = false) {
   return out;
 }
 const LOST = { target: { tagName: "SCRIPT" } };
+
+test("a file that isn't there yet is never remembered as missing", async () => {
+  // While a new version spreads, a server still on the old one answers "not found" for a new file; public/_headers
+  // would have a browser keep that answer for a year.
+  const ask = (status) => worker.fetch(new Request("https://here/lib/three-9/three.module.min.js"), { ASSETS: { fetch: async () => new Response("x", { status, headers: { "cache-control": "public, max-age=31536000, immutable", "x-kept": "1" } }) } });
+  const gone = await ask(404);
+  assert.equal(gone.status, 404);
+  assert.equal(gone.headers.get("cache-control"), "no-store");
+  assert.equal(gone.headers.get("x-kept"), "1");
+  assert.match((await ask(200)).headers.get("cache-control"), /immutable/);
+});
 
 test("a lost script: once more by itself, then a word and a button", () => {
   const store = {}, one = page(store);
