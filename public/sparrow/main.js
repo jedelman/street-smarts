@@ -40,10 +40,6 @@ import { computeFlows, lineFor as flowLineFor, summaryLine as flowSummary } from
 import { buildFlowLines } from "./flowlines.js";
 
 const $ = (id) => document.getElementById(id);
-// Every script is here: the page's own watch (the lines at the top of its <head>) can stand down.
-window.walkStarted = true;
-try { sessionStorage.removeItem("street-smarts-retry"); } catch { /* not kept */ }
-if ($("loading-again")) { $("loading-again").hidden = true; $("loading-msg").className = ""; }
 const params = new URLSearchParams(location.search);
 // The site: its page names its bundle (public/sites/<id>/site.json), which says
 // what the walk loads (the model and what's published beside it), its tours,
@@ -52,6 +48,9 @@ const params = new URLSearchParams(location.search);
 const SITE_URL = (document.querySelector('meta[name="street-smarts-site"]') || {}).content || "/sites/eastside-commons/site.json";
 const SITE = await fetch(SITE_URL).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${r.status} for ${SITE_URL}`))))
   .catch((e) => { fail(`Couldn’t load this site (${e.message}).`); throw e; });
+// Every script is here, and the site: the page's own watch (the lines at the top of its <head>) can stand down.
+window.walkStarted = true;
+try { sessionStorage.removeItem("street-smarts-retry"); } catch { /* not kept */ }
 const fromSite = (url) => (url ? new URL(url, new URL(SITE_URL, location.href)).pathname : null);
 // The site's model, unless the address asks for another (an archived iteration, one cluster).
 const GLB_URL = params.get("glb") || fromSite(SITE.model);
@@ -104,12 +103,23 @@ addEventListener("resize", () => {
 });
 
 function fail(msg, reload = true) {
+  clearTimeout(quiet);
   const p = $("loading-msg"), again = $("loading-again");
+  window.walkStarted = true; // it says what's wrong itself
   $("loading").classList.remove("hidden");
   p.textContent = msg; p.className = "err"; p.setAttribute("role", "alert");
   if (again) again.hidden = !reload;
 }
-const setLoading = (msg, p) => { $("loading-msg").textContent = msg; if (p != null) toPage({ type: "progress", p }); };
+let quiet = 0;
+const setLoading = (msg, p) => {
+  $("loading-msg").textContent = msg; $("loading-msg").className = "";
+  const again = $("loading-again");
+  if (again) again.hidden = true;
+  if (p != null) toPage({ type: "progress", p });
+  // Nothing more for twenty seconds: say so, and leave it running.
+  clearTimeout(quiet);
+  quiet = setTimeout(() => { if (!$("loading").classList.contains("hidden")) fail("This is taking longer than it should. If it’s stuck, load it again."); }, 20000);
+};
 
 // ---------------------------------------------------------------- the log
 const MAX_LINES = COARSE ? 4 : 7, FADE_MS = COARSE ? 6500 : 9000;
@@ -176,6 +186,7 @@ let present = [];
   // Each tree's clumps of branches, where the site has them (trees.js); without them its trees are round.
   const CROWNS_URL = ARCHIVED ? beside("trees.bin") : fromSite(SITE.crowns);
   const crownsReady = CROWNS_URL ? fetch(CROWNS_URL).then((r) => (r.ok ? r.arrayBuffer() : null)).then((b) => b && new Uint8Array(b)).catch(() => null) : Promise.resolve(null);
+  setLoading("Laying the streets…");
   try {
     const [s, v] = await Promise.all([
       loadSite(GLB_URL, (p) => setLoading(p == null ? "Laying the streets…" : `Laying the streets… ${Math.round(p * 100)}%`, p), tilesReady),

@@ -46,20 +46,29 @@ test("everything the walk imports is served from here", () => {
 /** The watch, in a page of its own: `say(event)` hands it an error, `later(ms)` runs its clocks. */
 function page(store = {}, broken = false) {
   let now = 1e12;
-  const clocks = [], heard = [], p = { textContent: "Laying the streets…", className: "", setAttribute(k, v) { this[k] = v; } }, b = { hidden: true };
-  const loading = { classList: { contains: () => loading.gone }, gone: false }, out = { reloads: 0, p, b, loading, store };
+  const clocks = [], ticks = new Set(), heard = [], p = { textContent: "Laying the streets…", className: "", setAttribute(k, v) { this[k] = v; } }, b = { hidden: true };
+  const loading = { classList: { contains: () => loading.gone }, gone: false }, out = { files: 3, reloads: 0, p, b, loading, store };
   const nope = () => { throw new Error("blocked"); };
   const w = {
     document: { getElementById: (id) => ({ loading, "loading-msg": p, "loading-again": b })[id] },
     sessionStorage: broken ? { getItem: nope, setItem: nope } : { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } },
     location: { origin: "https://here", reload: () => { out.reloads++; } },
+    setInterval: (f) => { ticks.add(f); return f; }, clearInterval: (f) => ticks.delete(f),
+    performance: { getEntriesByType: () => ({ length: out.files }) },
     setTimeout: (f, ms) => { clocks.push([now + ms, f]); }, addEventListener: (k, f) => { if (k === "error") heard.push(f); }, Date: { now: () => now },
   };
   const win = w.window = {}; // (its own object: node's vm hands back something else for the sandbox itself)
   vm.runInNewContext(watchOf(PAGES[0]), w);
   out.window = win;
   out.hear = (e) => heard.forEach((f) => f({ target: win, ...e }));
-  out.later = (ms) => { now += ms; for (const c of clocks.splice(0)) { if (c[0] <= now) c[1](); else clocks.push(c); } };
+  out.later = (ms, arriving = false) => {
+    for (; ms > 0; ms -= 1000) {
+      now += Math.min(ms, 1000);
+      if (arriving) out.files++;
+      if (ms >= 1000) for (const f of [...ticks]) f();
+      for (const c of clocks.splice(0)) { if (c[0] <= now) c[1](); else clocks.push(c); }
+    }
+  };
   return out;
 }
 const LOST = { target: { tagName: "SCRIPT" } };
@@ -86,14 +95,25 @@ test("files that don't fit each other count as lost; other people's scripts and 
 });
 
 test("a slow page says so and keeps going; one that has started is left alone", () => {
-  const slow = page(); slow.later(19000);
+  const slow = page(); slow.later(19000, true);
   assert.equal(slow.b.hidden, true);
-  slow.later(2000);
+  slow.later(2000, true);
   assert.equal(slow.b.hidden, false);
   assert.equal(slow.reloads, 0);
   const up = page(); up.window.walkStarted = true; up.hear(LOST); up.later(30000);
   assert.equal(up.reloads, 0);
   assert.equal(up.b.hidden, true);
+});
+
+test("a file that starts and never finishes counts as lost, after twelve quiet seconds", () => {
+  const store = {}, one = page(store);
+  one.later(8000, true); one.later(11000);
+  assert.equal(one.reloads, 0);
+  one.later(3000);
+  assert.equal(one.reloads, 1);
+  const two = page(store); two.later(16000);
+  assert.equal(two.reloads, 0);
+  assert.match(two.p.textContent, /didn’t arrive/);
 });
 
 test("a lost stylesheet is asked for again, once, without a reload", () => {
