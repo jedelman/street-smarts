@@ -258,11 +258,12 @@ length and paving of the walking lanes (© OpenStreetMap contributors, ODbL).
 **Ours.** The size and color of every stone, and the spacing of the lanterns, grates and posts.
 We read the photographs for what's there, not for measurements.
 
-**The birds** are for company, and no score counts them. They're eighteen of the kinds
+**The birds** are for company, and no score counts them. They're nineteen of the kinds
 [Dawn Chorus](https://jason-edelman.org/dawn-chorus/) lists for Norfolk: the ones that live here all
 year, and three that come for the winter. Each is where it would be. White-throated sparrows are at the
 foot of the beds, waxwings in the winterberries, goldfinches on the switchgrass, a kingfisher in a
-tree over the pond. How many of each there are is ours.
+tree over the pond, house sparrows by the benches and the shop doors. How many of each there are is
+ours. You can be any of them, and the ones of your own kind answer when you sing.
 
 **Where we differ from El Born.** Half its bollards stand along its lanes, holding cars to one
 side. Ours stand only at the mouths, because cars aren't let in.

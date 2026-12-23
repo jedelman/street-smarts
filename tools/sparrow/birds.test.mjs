@@ -6,7 +6,8 @@ import { answerOf, nounOf, promptOf, patternsOf } from "../../public/sparrow/ans
 
 test("every bird has its sizes, its colors, a line and a voice", () => {
   const names = Object.keys(BIRDS);
-  assert.equal(names.length, 18);
+  assert.equal(names.length, 19);
+  assert.equal(names[0], "House Sparrow", "the one you are until you choose");
   for (const n of names) {
     const b = BIRDS[n];
     assert.equal(b.mm.length, 6, n);
@@ -15,6 +16,7 @@ test("every bird has its sizes, its colors, a line and a voice", () => {
     for (const look of [b.look, b.mate || {}]) for (const v of Object.values(look)) assert.ok(typeof v === "number" || /^(#[0-9a-f]{6}|song|duck|dove)$/.test(v), `${n}: ${v}`);
     assert.match(b.line, /^[A-Z].*\.$/s, n);
     assert.ok(["hop", "run", "walk", "perch", "cling", "float"].includes(b.habit), n);
+    assert.equal(!!b.fresh, n === "Wood Duck", "the one that keeps to fresh water");
     assert.ok(b.sings > 0 && b.sings <= 1, n);
   }
 });

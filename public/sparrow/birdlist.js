@@ -7,10 +7,17 @@
 // The lines for the warbler, robin, dove, mallard and bufflehead are from their Wikipedia articles, and the sparrow's is from
 // Cornell's All About Birds (both read December 2026); its song is ours, after Cornell's "Oh-sweet-canada".
 //
-// `at`: where it lives here (birds.js finds the places). `flocks`, `size`: how many, together. `habit`: how it moves.
+// `at`: where it lives here (birds.js finds the places). `fresh`: only on fresh water. `flocks`, `size`: how many, together. `habit`: how it moves.
 // `sings`: how readily it sings in winter, 0 to 1, from Dawn Chorus. `voice`: [kind, from Hz, to Hz, seconds, gap after];
 // w a whistle, b a buzz, t a trill, n a knock or rattle, h a harsh call.
 export const BIRDS = {
+  "House Sparrow": {
+    sci: "Passer domesticus", mm: [26.5, 13.5, 7.4, 17.9, 74.9, 57.2], guest: false, at: "crumbs", flocks: 6, size: 4, habit: "hop", sings: 0.6,
+    look: { shape: "song", back: "#8f6238", belly: "#cfc9bc", head: "#8a4a26", wing: "#7a5230", tail: "#5e4630", bill: "#22201e", cap: "#878b90", bib: "#1c1a18", cheek: "#d8d4c8", bars: "#f0ece0" },
+    mate: { back: "#8c7355", belly: "#c8c0b0", head: "#94806a", wing: "#79634a", tail: "#66543f", bill: "#a08a62", cap: "#8a7660", bib: "#c8c0b0", cheek: "#ab9b85", brow: "#dccdab", bars: "#d9ccb2" },
+    line: "A hundred birds from England were released in Brooklyn in 1851. It lives where people do, and it evicts native birds from their nests.",
+    voice: [["w", 5040, 5460, 0.13, 0.2], ["b", 4240, 2860, 0.16, 0.2], ["w", 5250, 3350, 0.2, 0]],
+  },
   "Carolina Wren": {
     sci: "Thryothorus ludovicianus", mm: [19, 16.9, 3.9, 21.4, 59.4, 50.7], guest: false, at: "foot", flocks: 6, size: 2, habit: "hop", sings: 1,
     look: { shape: "song", back: "#a8582a", belly: "#e8c38a", head: "#a8582a", wing: "#8a4520", tail: "#7c3f1e", bill: "#4a3a2c", brow: "#fff4dc", throat: "#f6e7c8", tailUp: 1 },
@@ -79,7 +86,7 @@ export const BIRDS = {
     voice: [["n", 3700, 2600, 0.065, 0.035], ["n", 3700, 2600, 0.065, 0.035], ["n", 3700, 2600, 0.065, 0.035], ["n", 3700, 2600, 0.065, 0.035], ["n", 3700, 2600, 0.065, 0.035], ["n", 3700, 2600, 0.065, 0.035], ["n", 3700, 2600, 0.065, 0.035], ["n", 3700, 2600, 0.065, 0.035], ["n", 3700, 2600, 0.065, 0.035], ["n", 3700, 2600, 0.065, 0.035], ["n", 3700, 2600, 0.065, 0.035], ["n", 3700, 2600, 0.065, 0.035]],
   },
   "Wood Duck": {
-    sci: "Aix sponsa", mm: [657.6, 38.6, 11.4, 32.9, 220.5, 106.8], guest: false, at: "water", flocks: 2, size: 2, habit: "float", sings: 0.15,
+    sci: "Aix sponsa", mm: [657.6, 38.6, 11.4, 32.9, 220.5, 106.8], guest: false, at: "water", fresh: true, flocks: 2, size: 2, habit: "float", sings: 0.15,
     look: { shape: "duck", back: "#3a3340", belly: "#e9d6a6", head: "#1f6a50", wing: "#2b3a66", tail: "#25222c", bill: "#d8452a", throat: "#f6f4ee", breast: "#7a2f2a", crest: 0.8 },
     mate: { back: "#6b6258", belly: "#cfc6b4", head: "#7d766c", wing: "#4d5260", breast: "#8d7f6e", bill: "#6a6a6e" },
     line: "Early in the 1900s it was thought to be heading for extinction, from hunting and the cutting of big trees. Legal protection and nest boxes brought it back.",

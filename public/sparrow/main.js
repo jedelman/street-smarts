@@ -1,4 +1,4 @@
-// Walk/fly through a street-smarts model as a house sparrow.
+// Walk/fly through a street-smarts model as a house sparrow, or any of eighteen other birds (you.js).
 //
 // Performance first: the model arrives as ~15 meshes (see model.js), drawn
 // with Lambert materials, no shadows, no environment map, no antialiasing,
@@ -10,7 +10,10 @@ import * as THREE from "three";
 import { streamBuildings } from "./measured.js";
 import { loadSite, waterTime } from "./model.js";
 import { buildWorld, blobTexture, SUN_DIR } from "./world.js";
-import { buildSparrow } from "./sparrow.js";
+import { buildYou, rememberBird, whichBird } from "./you.js";
+import { callOf, gaitOf } from "./gait.js";
+import { BIRDS } from "./birdlist.js";
+import { asYou, setupBirdPicker } from "./birdpicker.js";
 import { buildGlints, buildPigeons } from "./life.js";
 import { buildBenches, buildPeople } from "./people.js";
 import { buildTrees } from "./trees.js";
@@ -18,7 +21,7 @@ import { buildFrontages } from "./frontages.js";
 import { buildLamps } from "./lamps.js";
 import { layStones, hangLanterns, furnish } from "./streetfloor.js";
 import { plantBeds } from "./beds.js";
-import { buildBirds } from "./birds.js";
+import { buildBirds, SCALE } from "./birds.js";
 import { seeThrough, solid, update as updateSee } from "./seethrough.js";
 import { loadWalkMask } from "./walkmask.js";
 import { loadSignFaces } from "./signs.js";
@@ -135,6 +138,7 @@ let lamps = null; // streetlights (lamps.js)
 let street = null; // the streets' own stones, lanterns and posts, where the model carries its streets' lines (streetfloor.js)
 let beds = null; // the green streets' planting (beds.js)
 let flock = null; // the other birds (birds.js)
+let picker = null; // which bird you are (birdpicker.js)
 let buildings = null; // the buildings as measured, streamed (measured.js)
 let lastPlace = null; // the last place touched that has a card
 let lastLot = null; // the last lot touched (a parcel), card or not: where Money and Day to day speak from
@@ -195,11 +199,9 @@ let present = [];
   for (const m of site.meshes) if (![...m.userData.kinds].some((k) => /^(water|bank|bridge)$/.test(k))) landY = Math.min(landY, m.geometry.boundingBox.min.y);
   world = buildWorld(scene, site.bounds, site.water && isFinite(landY) ? { floorY: landY, holes: site.water.rings }
     : site.sunk ? { floorY: site.sunk.land, holes: site.sunk.rings } : {});
-  sparrow = buildSparrow();
-  sparrow.root.scale.setScalar(SIZE);
-  scene.add(sparrow.root);
+  become(whichBird(params));
   shadow = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.22 * SIZE, 0.22 * SIZE).rotateX(-Math.PI / 2),
+    new THREE.PlaneGeometry(0.22 * SCALE, 0.22 * SCALE).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false, fog: false }),
   );
   shadow.renderOrder = 2;
@@ -265,18 +267,6 @@ let present = [];
   // P34's light rail: a tram on the line (the line is data; the timetable is ours).
   if (site.transit.length) tram = buildTram(scene, site.transit[0]);
   pigeons = buildPigeons(scene, pigeonSpots());
-  // The birds that live here, where the model says what its streets are planted with (Eastside).
-  if (beds) {
-    flock = buildBirds(scene, {
-      elements: site.elements, trees, beds: beds.beds, stalks: wetland ? wetland.stalks : [],
-      look: (x, z) => { const hit = castDownModel(x, world.floorY + 2.4, z, 8), el = hit && site.elementOfHit(hit); return el && el.group !== "buildings" ? { y: hit.point.y, kind: el.kind } : null; },
-      clear: (a, b) => { // no building between them, a little above the lower of the two
-        const from = new THREE.Vector3(a.x, Math.min(a.y, b.y) + 1.2, a.z), to = new THREE.Vector3(b.x, from.y, b.z), far = from.distanceTo(to);
-        const hit = site.raycastFirst(new THREE.Ray(from, to.sub(from).normalize()), far), el = hit && site.elementOfHit(hit);
-        return !el || el.group !== "buildings";
-      },
-    }, { coarse: COARSE });
-  }
   benches = placeBenches();
   benchSet = buildBenches(scene, benches);
   walkMask = await maskReady;
@@ -291,6 +281,7 @@ let present = [];
     setLoading("Raising the houses…", 1);
     await buildings.ready(bird.pos, 90, 5000);
   }
+  settleBirds();
   director.crane();
   setupUI();
   $("loading").classList.add("hidden");
@@ -460,9 +451,48 @@ function openSky(el, x = el.center.x, z = el.center.z) {
 }
 
 // The bird's body is a capsule: radius R, from R to R + SEG above its feet.
-// A plump sparrow, about 21 cm tall: real size reads as a speck from a flying camera.
-const SIZE = 1.3;
-const R = 0.055 * SIZE, SEG = 0.05 * SIZE, GRAVITY = 9.8;
+// A house sparrow stands about 21 cm tall (SCALE), and the other birds are in proportion: `gait` says how each one is.
+const GRAVITY = 9.8;
+let R = 0.055 * SCALE, SEG = 0.05 * SCALE, gait = gaitOf(BIRDS["House Sparrow"]);
+/** Be a bird of this kind, where you stand. */
+function become(name) {
+  const was = sparrow && sparrow.root;
+  sparrow = buildYou(name);
+  gait = gaitOf(BIRDS[name]);
+  sparrow.root.scale.setScalar(SCALE * (name === "House Sparrow" ? 1 : gait.drawn));
+  if (was) { sparrow.root.position.copy(was.position); sparrow.root.rotation.copy(was.rotation); scene.remove(was); }
+  scene.add(sparrow.root);
+  bird.kind = name;
+  R = 0.055 * SCALE * gait.girth; SEG = 0.05 * SCALE * gait.girth;
+}
+/** Change into another, by choice: it's remembered, and it says so. */
+function changeInto(name) {
+  if (name === bird.kind) return;
+  become(name);
+  rememberBird(name);
+  if (picker) picker.set(name);
+  if (!$("intro").hidden) { sparrow.chirp(); sound.unlock(); sound.song(BIRDS[name].voice, 0.9); return; }
+  logLine(`You're ${asYou(name)}.`, "what");
+  logLine(BIRDS[name].line, "pattern");
+  singOut(false);
+}
+/** What you say in passing: a sparrow's chirp, or the start of your kind's song. */
+function say() { sparrow.chirp(); if (bird.kind === "House Sparrow") sound.chirp(); else sound.song(callOf(BIRDS[bird.kind].voice), 0.9); }
+/** Your whole song, to nobody in particular; one of your own kind, if there's one in earshot, sings back. */
+function singOut(note = true) {
+  const { voice } = BIRDS[bird.kind], long = voice.reduce((s, n) => s + n[3] + n[4], 0);
+  sparrow.chirp(); sound.song(voice, 0.9);
+  const i = flock && !eraHides("trees") ? flock.kin(bird.pos, bird.kind) : -1;
+  if (i < 0) return;
+  setTimeout(() => {
+    const b = flock.list[i];
+    if (!b || b.name !== bird.kind || b.state !== "rest") return;
+    const d = b.pos.distanceTo(bird.pos);
+    flock.greet(i, bird);
+    sound.song(b.B.voice, Math.max(0.15, 0.8 * (1 - d / 55)));
+    if (note) logLine(`Another ${bird.kind} answers, ${d < 6 ? "right beside you" : `${Math.round(d)} m off`}.`, "note");
+  }, long * 1000 + 350);
+}
 const seg = new THREE.Line3(), cbox = new THREE.Box3(), triPt = new THREE.Vector3(), capPt = new THREE.Vector3();
 const push = new THREE.Vector3(), newPos = new THREE.Vector3();
 function collide(dt) {
@@ -665,7 +695,7 @@ let holdDownFor = 0;
 const before = new THREE.Vector3();
 function physics(dt) {
   if (holdDownFor > 0) { holdDownFor -= dt; if (bird.air) intent.down = true; }
-  const maxSpeed = bird.air ? (intent.fast ? 15 : 7.5) : (intent.fast ? 4.2 : 2.0);
+  const maxSpeed = bird.air ? (intent.fast ? gait.dash : gait.air) : (intent.fast ? gait.fast : gait.ground) * (bird.afloat ? 1.25 : 1);
   const resp = bird.air ? 2.6 : 10;
   const k = Math.min(1, resp * dt);
   bird.vel.x += (intent.move.x * maxSpeed - bird.vel.x) * k;
@@ -745,7 +775,7 @@ function probeGround() {
     bird.under = null;
     shadow.position.set(bird.pos.x, tram.roofY + 0.006, bird.pos.z);
     shadow.material.opacity = 1;
-    shadow.scale.setScalar(1);
+    shadow.scale.setScalar(gait.girth);
     if (!saidRiding && !bird.air) { saidRiding = true; logLine("Riding the tram.", "arrive"); }
     return;
   }
@@ -759,8 +789,8 @@ function probeGround() {
   const h = bird.pos.y - bird.groundAt;
   shadow.position.set(bird.pos.x, bird.groundAt + 0.006, bird.pos.z);
   shadow.material.opacity = clamp(1 - h / 6, 0, 1);
-  shadow.scale.setScalar(1 + h * 0.15);
-  shadow.visible = director.eyes < 0.5;
+  shadow.scale.setScalar(gait.girth * (1 + h * 0.15));
+  shadow.visible = director.eyes < 0.5 && !(bird.afloat && gait.floats);
   // Stepping onto something new: say so, once it has settled.
   if (!bird.onGround || bird.air) return;
   const key = bird.onBench ? "bench" : el ? `${el.kind}|${el.source}` : null;
@@ -851,6 +881,7 @@ const birdEls = [];
 /** Another bird as a touchable, like a person: one stable object each. */
 function birdEl(i) {
   const b = flock.list[i], el = birdEls[i] || (birdEls[i] = { kind: "bird", group: "birds", bird: i, name: b.name, center: new THREE.Vector3(), box: new THREE.Box3() });
+  el.name = b.name; // (on a big site, another can take its place once you've gone)
   flock.headOf(i, el.center);
   el.box.min.copy(b.pos).addScalar(-0.15);
   el.box.max.copy(el.center).addScalar(0.15);
@@ -924,7 +955,7 @@ function reachScan() {
       found.push({ el, score: dh * 0.6 - 1.2 - facing * 0.5 });
     }
   }
-  if (flock) {
+  if (flock && !eraHides("trees")) {
     flock.list.forEach((b, i) => {
       if (!b.near || b.state !== "rest" || b.down > 0) return;
       const dh = Math.hypot(b.pos.x - bird.pos.x, b.pos.z - bird.pos.z), dy = Math.abs(b.pos.y - bird.pos.y);
@@ -970,7 +1001,7 @@ let flare = 0, flareEl = null;
 /** Touch an element: its words in the log, a chirp, and the camera turned to it unless `look` is false (a
  * waypoint or a link has already framed the view it wants). */
 function touch(el, { look = true } = {}) {
-  if (!el) { sparrow.chirp(); sound.chirp(); return; } // nothing in reach: a chirp anyway
+  if (!el) { singOut(); return; } // nothing in reach: a song anyway
   if (el.kind === "bench") { hopOnto(el.bench); return; }
   if (el.kind === "person") { eavesdrop(el.person); return; }
   if (el.kind === "bird") { meetBird(el); return; }
@@ -1005,18 +1036,18 @@ function touch(el, { look = true } = {}) {
   const k = el.kind;
   if (/^(plaza|common|pocket|park|undecided)$/.test(k) || k === "wall_niche") {
     sparrow.sit(true); sound.sit();
-    setTimeout(() => { sparrow.chirp(); sound.chirp(); }, 700);
+    setTimeout(() => { say(); }, 700);
   } else if (k === "roof_garden" || k === "bed") {
     sound.rustle();
     sparrow.peck();
     setTimeout(() => sparrow.peck(), 450);
     setTimeout(() => sparrow.peck(), 900);
   } else if (k.startsWith("activity_")) {
-    sparrow.chirp(); sound.chirp();
+    say();
     setTimeout(() => sound.chime(el.index), 180);
     flare = 1; flareEl = el;
   } else {
-    sparrow.chirp(); sound.chirp();
+    say();
   }
   if (el.center && look) director.frame(el);
 }
@@ -1028,7 +1059,7 @@ function meetBird(el) {
   logLine(what, "what");
   logLine(about, "pattern");
   if (!birdNote) { birdNote = true; logLine("The birds, their sizes and their songs are from Dawn Chorus, at jason-edelman.org/dawn-chorus.", "note"); }
-  sparrow.chirp(); sound.chirp();
+  say();
   flock.greet(el.bird, bird);
   setTimeout(() => sound.song(b.B.voice, 0.9), 450);
 }
@@ -1160,6 +1191,10 @@ function tapAt(x, y) {
     pingAt(goal.point);
     return;
   }
+  // Yourself: you sing.
+  _tmp.copy(bird.pos).setY(bird.pos.y + 0.1 * gait.girth).project(camera);
+  const me = _tmp.z < 1 ? Math.hypot(((_tmp.x + 1) / 2) * innerWidth - x, ((1 - _tmp.y) / 2) * innerHeight - y) : Infinity;
+  if (me < 30 && director.eyes < 0.5) { lastInputT = t; singOut(); return; }
   let point, el = null;
   if (hit) { point = hit.point.clone(); el = hit.el; }
   else {
@@ -1514,7 +1549,7 @@ const director = (() => {
     },
     update(dt) {
       const air = bird.air;
-      const speed01 = clamp(bird.speed / (air ? 15 : 4.2), 0, 1);
+      const speed01 = clamp(bird.speed / (air ? gait.dash : gait.fast), 0, 1);
       const following = t - lastLookT > 1.4 && bird.speed > 0.35;
       if (following) {
         const k = 1 - Math.exp(-dt * (air ? 1.6 : 0.9));
@@ -1537,14 +1572,14 @@ const director = (() => {
       }
       const attract = HERO && !active; // the hero's attract tour: higher and wider, so the place reads
       if (attract) pitchT += (0.28 - pitchT) * Math.min(1, dt * 0.8);
-      const base = (air ? 1.5 + 1.9 * speed01 : 1.15) * (idle ? 1.35 : 1) * (tour ? 1.25 : 1) * (attract ? 2.4 : 1);
+      const base = (air ? 1.5 + 1.9 * speed01 : 1.15) * gait.back * (idle ? 1.35 : 1) * (tour ? 1.25 : 1) * (attract ? 2.4 : 1);
       lastBase = base;
       if (hold && (air || Math.hypot(bird.pos.x - hold.x, bird.pos.z - hold.z) > 2.5)) { hold = null; distSlowUntil = t + 2.5; }
       [dist, distV] = smoothDamp(dist, hold ? Math.max(base * zoom, hold.dist) : base * zoom, distV, t < distSlowUntil ? 1.2 : 0.35, dt);
       const eyesT = zoom < 0.42 ? 1 : 0;
       eyes += (eyesT - eyes) * Math.min(1, dt * 6);
 
-      lookT.copy(bird.pos).y += 0.1;
+      lookT.copy(bird.pos).y += 0.1 * gait.girth;
       lookT.x += Math.sin(bird.heading) * (air ? 0.6 * speed01 : 0.06);
       lookT.z += Math.cos(bird.heading) * (air ? 0.6 * speed01 : 0.06);
       damp3(look, lookV, lookT, air ? 0.2 : 0.1, dt);
@@ -1818,7 +1853,31 @@ function hopOnto(b) {
   bird.heading = b.yaw;
   sparrow.land();
   sound.hop();
-  setTimeout(() => { sparrow.chirp(); sound.chirp(); }, 350);
+  setTimeout(() => { say(); }, 350);
+}
+
+// ---------------------------------------------------------------- the birds that live here (birds.js)
+const WHOLE_M = 1200; // a site no longer than this has all its birds out at once; on a bigger one they settle round you
+function settleBirds() {
+  const across = (k) => trees.list.reduce(([lo, hi], q) => [Math.min(lo, q[k]), Math.max(hi, q[k])], [Infinity, -Infinity]).reduce((lo, hi) => hi - lo);
+  const whole = !trees || !trees.list.length || Math.max(across("x"), across("z")) <= WHOLE_M, sky = site.bounds.max.y + 20;
+  const near = (x, z) => castDownModel(x, world.floorY + 2.4, z, 8), open = (x, z) => castDownModel(x, sky, z, sky + 60);
+  flock = buildBirds(scene, {
+    elements: site.elements, trees, beds: beds ? beds.beds : [], stalks: wetland ? wetland.stalks : [],
+    crumbs: [...benches, ...(frontages ? frontages.shops.map((s) => ({ x: s.door.x, z: s.door.z, r: 2.2 })) : [])], // clear of the front steps
+    // Yard shrubs and hedges the laser saw, in the tiles that have come so far (measured.js).
+    shrubs: () => (buildings ? buildings.tiles : []).flatMap((q) => (q.state === "up" ? [...(q.shrubs || []).map(([x, y, r, h]) => ({ x, z: -y, r, h })),
+      ...(q.hedges || []).flatMap(([x0, y0, x1, y1, w, h]) => Array.from({ length: 1 + Math.ceil(Math.hypot(x1 - x0, y1 - y0) / w) }, (_, i, n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / w)) => ({ x: x0 + ((x1 - x0) * i) / n, z: -(y0 + ((y1 - y0) * i) / n), r: w * 0.58, h })))] : [])),
+    look: (x, z) => {
+      const hit = (whole ? near : open)(x, z), el = hit && site.elementOfHit(hit);
+      return el && el.group !== "buildings" ? { y: hit.point.y, kind: el.kind, green: site.greenAt(hit) } : null;
+    },
+    clear: (a, b) => { // no building between them, a little above the lower of the two
+      const from = new THREE.Vector3(a.x, Math.min(a.y, b.y) + 1.2, a.z), to = new THREE.Vector3(b.x, from.y, b.z), far = from.distanceTo(to);
+      const hit = site.raycastFirst(new THREE.Ray(from, to.sub(from).normalize()), far), el = hit && site.elementOfHit(hit);
+      return !el || el.group !== "buildings";
+    },
+  }, { coarse: COARSE, whole, start: bird.pos });
 }
 
 // ---------------------------------------------------------------- pigeons live on the open spaces
@@ -1879,19 +1938,21 @@ function frame() {
   if (active) surfaceNear();
   sparrow.root.position.copy(bird.pos);
   sparrow.root.rotation.y = bird.heading;
-  sparrow.update({ dt, t, air: bird.air, speed: bird.speed, vy: bird.vel.y, turn: bird.turn, climbing: bird.air && intent.up, reduced: REDUCED });
+  bird.afloat = !bird.air && !riding && !bird.onBench && !!bird.under && /^(pond|water|stream)$/.test(bird.under.kind || "");
+  sparrow.update({ dt, t, air: bird.air, speed: bird.speed, vy: bird.vel.y, turn: bird.turn, climbing: bird.air && intent.up, afloat: bird.afloat, down: bird.afloat && intent.down, reduced: REDUCED });
   if (bird.speed > 0.3 || bird.air) sparrow.sit(false);
   sparrow.root.updateMatrixWorld(true);
   if (people && people.update(dt, t, bird, camera.position).crumb) {
     logLine("Someone on the bench drops you a crumb.", "note");
     sparrow.peck();
-    setTimeout(() => { sparrow.peck(); sound.chirp(); }, 500);
+    setTimeout(() => { sparrow.peck(); say(); }, 500);
   }
   const burst = pigeons.update(dt, t, bird, camera.position);
-  if (flock) {
+  if (flock && !eraHides("trees")) {
+    flock.settle(bird.pos, COARSE ? 1.5 : 2.5);
     if (flock.update(dt, t, bird, camera.position)) sound.flutter();
     birdsong();
-  }
+  } else if (flock) for (const m of flock.meshes) m.visible = false;
   if (burst) { sound.flutter(); if (Math.random() < 0.5) setTimeout(() => sound.coo(), 400); }
   director.update(dt);
   world.follow(camera);
@@ -1977,7 +2038,7 @@ function setupUI() {
   addEventListener("keydown", firstGesture);
 
   addEventListener("keydown", (e) => {
-    if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+    if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName) && (e.target.type !== "radio" || /^(Arrow|Space|Tab)/.test(e.code))) return;
     if (!active) return;
     if (!$("intro").hidden) { if (e.code === "Escape") closeIntro(false); return; } // buttons take Enter themselves
     if (HERO && e.code === "Escape") { toPage({ type: "done" }); return; }
@@ -2047,6 +2108,7 @@ function setupUI() {
   $("mute").addEventListener("click", toggleMute);
   if (flowsReady()) { $("flows").hidden = false; $("flows").addEventListener("click", toggleFlows); }
   $("mute").setAttribute("aria-pressed", String(sound.muted));
+  picker = setupBirdPicker(renderer, { current: bird.kind, choose: changeInto, here: () => (flock ? flock.kinds : []) });
   panels = setupPanels({
     open(name) {
       if (peek) peek.hide();
@@ -2241,7 +2303,7 @@ function introSeen() { try { return localStorage.getItem(INTRO_KEY) === "1"; } c
 function openIntro() {
   $("intro").hidden = false;
   hintGone = true; $("hint").classList.add("gone");
-  setTimeout(() => $("intro-tour").focus(), 50);
+  setTimeout(() => $("intro-tour").focus({ preventScroll: true }), 50);
 }
 function closeIntro(tourToo) {
   $("intro").hidden = true;
