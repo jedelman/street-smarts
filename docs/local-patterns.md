@@ -223,7 +223,8 @@ We read the photographs for what's there, not for measurements.
 **Where we differ from El Born.** Half its bollards stand along its lanes, holding cars to one
 side. Ours stand only at the mouths, because cars aren't let in.
 
-**Not worked out.** The plan has no levels, so the low line is drawn, not drained. A fire engine
+**Not worked out.** The plan has no levels, so the low line is drawn, not drained. (The rain has
+been run over today's ground since; see "Where the rain goes".) A fire engine
 has to get past the posts, so some must lift out or fold down. That's another question for the
 fire marshal.
 
@@ -279,11 +280,28 @@ what downtown's Granby sub-district sold in FY2023.
 
 **The wetland is what the houses cost.** Most of the old plan's ponds stood on the ground
 the new blocks fill. What's left is a pond down each of eight parks, under a third of the
-wet ground there was. How much rain the site has to hold, and whether this is enough, isn't
-modeled.
+wet ground there was. It isn't enough on its own: see "Where the rain goes".
 
 **Why P165 fell.** The old score counted overlapping glass twice. No window crosses a door
 or another window now, and 0.72 is what's really open.
+
+## Where the rain goes
+`tools/vibe-render/rain.py` runs NOAA's storms over the plan on every deploy, on the ground the
+2024 laser survey measured. The long read shows the results (`read.html#rain`). In short, for a
+ten-year storm with a fifth more rain, let out no faster than a meadow would:
+
+- **As drawn, a fifth of it fits.** The ponds and marsh have room for 2,700 of the 13,700 cubic
+  metres that would be left standing.
+- **No block has to move.** Every piece of ground reaches a green within 360 m, along the streets.
+- **G4's greens have to sit low.** Each needs to hold a foot of water, with its floor two and a
+  half to four feet below today's ground, so the streets can drain into it.
+- **G3's flat roofs have a job.** Three inches of rain held behind the cornice and let out over a
+  day, on three quarters of each roof, takes nearly half the load off the greens.
+- **Together, 99% fits.** The two smallest catchments' greens, D and E, run 3% to 7% over.
+
+The 3D model doesn't show any of this yet: its greens are still level with the streets. Three
+things could break it, and none is known: the water table under the greens, how the 49 closed
+courts drain, and what the city's pipes can take.
 
 ## Detectors that changed
 

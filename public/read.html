@@ -97,6 +97,9 @@
     color: var(--ink);
     white-space: nowrap;
   }
+  .voice-name { min-width: 0; overflow-wrap: anywhere; }  /* long pattern names wrap on a phone */
+  #generate-section label { max-width: 100%; }
+  #generate-section select { max-width: 100%; box-sizing: border-box; }
   .voice-value.abstain { color: var(--abstain); font-style: italic; font-weight: normal; font-size: 0.95rem; }
   .voice-method {
     color: var(--ink);
@@ -688,6 +691,15 @@
   .adds-how summary { cursor: pointer; color: var(--muted); }
   .adds-how ul { padding-left: 1.1rem; margin: 0.6rem 0; }
   .adds-how li { margin: 0 0 0.45rem; }
+  .groundtable td:last-child, .groundtable th:last-child { text-align: right; white-space: nowrap; }
+  .groundtable tr.total td { font-weight: 650; }
+  .rainmap { margin: 0.6rem 0 1rem; }
+  .rainmap .frame { position: relative; }
+  .rainmap img { display: block; width: 100%; height: auto; aspect-ratio: 1318 / 1152; }
+  .rainmap figcaption { color: var(--muted); font-size: 0.84rem; margin-top: 0.3rem; }
+  #rain-labels b { position: absolute; transform: translate(-50%, -50%); width: 1.5rem; height: 1.5rem; display: grid; place-items: center; border-radius: 50%; background: #fbf8f1; color: #23301f; font-size: 0.85rem; box-shadow: 0 0 0 1px rgba(35, 48, 31, 0.35); }
+  .rain-open { padding-left: 1.1rem; margin: 0.4rem 0 0.6rem; }
+  .rain-open li { margin: 0 0 0.5rem; }
   .adds-sources { color: var(--muted); font-size: 0.84rem; }
   /* How it got here: archived iterations (/archive/index.json). */
   .iterations { margin: 0 0 2rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--line); }
@@ -779,13 +791,13 @@
 
   <section class="adds-up" id="adds-up" aria-labelledby="adds-up-h">
     <h2 id="adds-up-h">What it would cost, and who would pay</h2>
-    <p class="adds-lede">This is public finance before it's retail: about <b data-n="costB">$3.1B</b> of building on land the public already owns. The plan's own measurements, taken on every deploy, run through sourced figures and stated assumptions. A sense of scale, not a pro forma.</p>
+    <p class="adds-lede">This is public finance before it's retail: about <b data-n="costB">$3.1B</b> of building, on a site the city holds only part of. (It owns the mall; Sentara owns the old J.C. Penney building and much of the parking.) The plan's own measurements, taken on every deploy, run through sourced figures and stated assumptions. A sense of scale, not a pro forma.</p>
     <div class="stats">
-      <div class="stat"><b data-n="costB">$3.1B</b><span>to build: homes <span data-n="costHomes">$1.6B</span>, workplaces <span data-n="costWork">$1.0B</span>, shops <span data-n="costShops">$498M</span>, and the land at what the public paid for it, <span data-n="costLand">$13M</span>. Before the streets and utilities.</span></div>
+      <div class="stat"><b data-n="costB">$3.1B</b><span>to build: homes <span data-n="costHomes">$1.6B</span>, workplaces <span data-n="costWork">$1.0B</span>, shops <span data-n="costShops">$498M</span>, and the public's part of the land at what it paid, <span data-n="costLand">$13M</span>. The streets, pipes and greens come on top: <a href="#ground-cost">about <span data-n="siteLo">$150M</span> to <span data-n="siteHi">$260M</span></a>.</span></div>
       <div class="stat"><b>4 or 5</b><span>phases of about <span data-n="phase5">$623M</span> to <span data-n="phase4">$779M</span> each (our guess). Norfolk's housing authority puts the next stage of St. Paul's, Young Terrace and Calvert Square, at $1 billion, in phases from 2027.</span></div>
-      <div class="stat"><b data-n="noiM">$138M</b><span>a year after running costs and vacancy, at today's Norfolk rents: <span data-n="noiYield">4.4</span>% of what it costs. Private buyers price finished buildings at 5.6 to 7.7%, and developers want 1 to 1.5 points more.</span></div>
-      <div class="stat"><b data-n="payRate">1.9%</b><span>the interest rate at which that pays the whole cost back in 30 years. Norfolk itself borrows at up to 4.1%; Virginia Housing lends at about 6.2%.</span></div>
-      <div class="stat"><b data-n="freeNeed">36%</b><span>of the money would have to come as grants and tax credits for it to pay its way, with the city lending a third of the rest. One St. Paul's building got 41%.</span></div>
+      <div class="stat"><b data-n="noiM">$123M</b><span>a year after running costs and vacancy, at today's Norfolk rents: <span data-n="noiYield">3.9</span>% of what it costs. Private buyers price finished buildings at 5.6 to 7.7%, and developers want 1 to 1.5 points more.</span></div>
+      <div class="stat"><b data-n="payRate">1.1%</b><span>the interest rate at which that pays the whole cost back in 30 years. Norfolk itself borrows at up to 4.1%; Virginia Housing lends at about 6.2%.</span></div>
+      <div class="stat"><b data-n="freeNeed">43%</b><span>of the money would have to come as grants and tax credits for it to pay its way, with the city lending a third of the rest. One St. Paul's building got 41%.</span></div>
       <div class="stat"><b data-n="taxM">$29M</b><span>a year in property tax, assessed at what the buildings cost. The land stays the public's under ground leases, as at St. Paul's.</span></div>
     </div>
 
@@ -795,8 +807,15 @@
     <p>The city's part sits mostly outside the stack. It builds the new streets and utilities, $60.6M across the phases, and counts them as an in-kind contribution. The land stays the housing authority's: it's ground-leased to each phase, with an option to buy the building back after 15 years. The homes stay affordable for 30 to 50 years. And Norfolk borrows cheaply: its 2025 bonds, rated AAA by S&amp;P, sold at yields of 2.3 to 4.1%.</p>
     <p>It hasn't been quick or cheap. Virginia Housing flagged that building's cost a home as over its limit ($501,470 against $331,194). The new streets went from about $26M to $61M. The 2022 promise of completion by 2025 now runs to 2028. And the housing authority counts 101 of 618 Tidewater Gardens families back so far.</p>
 
+    <h3 id="ground-cost">What the ground between the buildings would cost</h3>
+    <p>None of the figures above include the ground: about <b data-n="siteLo">$150M</b> to <b data-n="siteHi">$260M</b>, or <span data-n="siteHomeLo">$38,000</span> to <span data-n="siteHomeHi">$67,000</span> a home. The new streets and utilities at St. Paul's come to about $85,000 a home, with fewer homes on each street. If the city didn't pay for this part, and the buildings had to carry it, grants and tax credits would need to cover <span data-n="freeLo">45</span> to <span data-n="freeHi">47%</span> of everything instead of <span data-n="freeNeed">43%</span>.</p>
+    <table class="captable groundtable">
+      <thead><tr><th>Part</th><th>Priced by</th><th>Cost</th></tr></thead>
+      <tbody id="adds-ground"></tbody>
+    </table>
+
     <h3>The same shape, here</h3>
-    <p>The city already owns most of this site, as the housing authority owns St. Paul's. Say it keeps the land, leases it to each phase and builds the streets, and the money comes the way St. Paul's money did. Grants and tax credits cost the project nothing to carry. The city lends at its own rate. A first mortgage covers the rest. Move the shares:</p>
+    <p>At St. Paul's the housing authority owns the land. Here the city holds the mall but not all of the site. Say it got the rest, kept the land, leased it to each phase and built the streets, and the money came the way St. Paul's money did. Grants and tax credits cost the project nothing to carry. The city lends at its own rate. A first mortgage covers the rest. Move the shares:</p>
     <div class="stack-controls">
       <label>Grants and tax credits <input type="range" id="stack-free" min="0" max="60" step="1" value="41"> <b id="stack-free-v">41%</b></label>
       <label>The city's share of what's borrowed <input type="range" id="stack-city" min="0" max="100" step="5" value="35"> <b id="stack-city-v">35%</b></label>
@@ -867,7 +886,7 @@
         <li><b>Measured from the plan</b> on every deploy (<code>tools/vibe-render/plan_numbers.py</code>): floor area is each building's footprint times its floors; upper floors are that minus the ground floor; shop fronts are the ones the render opens at street-facing doors.</li>
         <li><b>Homes:</b> the floors given to living &times; 85% usable &divide; 900 sq ft a home, our assumption (range: 80% and 1,000 sq ft, to 88% and 800). Every floor of offices means fewer homes and a bigger lunch crowd. <b>People:</b> 2.27 a household, Norfolk's average.</li>
         <li><b>Ground floors per resident:</b> Paris, 60,846 ground-floor shops, bars, restaurants and services, 28 per 1,000 residents (Apur's 2023 census); Barcelona, 61,875 ground-floor businesses, 3.7 per 100 (2024), of which 21,167 are shops and 33,740 services; its residents (about 1.67 million) are implied by those two figures. City-wide figures, with visitors' and commuters' spending in them, so a ceiling for what residents alone carry; Barcelona's census credits its density to &ldquo;urban compactness and the large number of visitors.&rdquo;</li>
-        <li><b>What it earns:</b> the homes at Norfolk's average effective rent, $1.80 a square foot a month ($1,598 a unit; Cushman &amp; Wakefield | Thalhimer, Q3 2026; Class A across Hampton Roads asks $2,110, Northmarq), less 5% vacancy and 28% running costs, property tax included (BAE's Seattle assumptions; Norfolk's vacancy is 3.1%). The offices at Norfolk's Class A full-service asking rent, $26.78 (Thalhimer, Q3 2026), less 10% vacancy (ours; Norfolk's is 14.1%) and 32% running costs (BAE), before fitting them out ($40&ndash;50 a square foot, ODU). The shops at $27 before running costs, less 5% vacancy (ours). What buyers pay for finished buildings: apartments 5.6%, offices 7.3&ndash;7.5% (MSCI Real Capital Analytics, February 2026), Hampton Roads offices 7.7% (ODU), multi-tenant retail 7.08% (Northmarq).</li>
+        <li><b>What it earns:</b> the homes at Norfolk's average effective rent, $1.80 a square foot a month ($1,598 a unit; Cushman &amp; Wakefield | Thalhimer, Q3 2026; Class A across Hampton Roads asks $2,110, Northmarq), less 5% vacancy and 28% running costs, property tax included (BAE's Seattle assumptions; Norfolk's vacancy is 3.1%). Rent is charged on the usable 85% of the homes' and offices' floors, not on stairs, halls and walls. (Until December 23, 2026 this page charged it on every foot, which made the plan look better than it is: $138M a year instead of $123M.) The offices at Norfolk's Class A full-service asking rent, $26.78 (Thalhimer, Q3 2026), less 10% vacancy (ours; Norfolk's is 14.1%) and 32% running costs (BAE), before fitting them out ($40&ndash;50 a square foot, ODU). The shops at $27 before running costs, less 5% vacancy (ours). What buyers pay for finished buildings: apartments 5.6%, offices 7.3&ndash;7.5% (MSCI Real Capital Analytics, February 2026), Hampton Roads offices 7.7% (ODU), multi-tenant retail 7.08% (Northmarq).</li>
         <li><b>The stack:</b> grants and tax credits carry nothing; the city's share of the borrowing is at its 2025 bond yield, 4.11%; the rest is a first mortgage at 6.18%, Virginia Housing's rate in the St. Paul's building above (its rate sheet showed 6.154% on November 25, 2026); both are paid off over 30 years (our term). Phases, tax-exempt bond limits, construction loans and lease-up aren't modeled. The phases are four or five, our guess, equal in cost.</li>
         <li><b>St. Paul's:</b> the building is Tidewater Gardens B-2 at Kindred, from its 2025 application for 4% tax credits to Virginia Housing: $50,939,077 in all, with $25.72M of tax-exempt bonds during construction. The sources above are its permanent ones; the shares are of the total, and $0.4M is unaccounted for in the application's own list. The developer is Brinshore; the master developer for Young Terrace and Calvert Square is Gilbane. The city's streets and utilities ($60,575,654.71) are from the city manager's letter in the application; the streets' cost rise and delay from the city council's October 2025 acceptance of federal BUILD money; the cost limit from Virginia Housing's own form; the return count from the housing authority's October 2026 board packet. Norfolk's 2025 bonds: $241.3M tax-exempt and $14.8M taxable, yields 2.320&ndash;4.110%.</li>
         <li><b>What the space costs:</b>
@@ -885,11 +904,12 @@
         <li><b>Spending:</b> $15,662 a household a year on food at home and out, clothes, alcohol, furnishings, housekeeping, personal care, reading and a quarter of entertainment (BLS, 2023, middle income fifth where published).</li>
         <li><b>Live, work, play:</b> each floor's use is P9 Scattered Work's, from the pipeline: ground floors with shop doors are play (shop fronts take about <span data-n="frontShare">87</span>% of them; entrances and common rooms the rest), ground floors without them are workshops, and upper floors are homes with work added a floor at a time until it reaches 30% of the floor area, a share inside the report's band. The report's shares are of real estate inventory by square footage. Its optimal mix, found by a random-forest model balancing place-based GDP and value per square foot, averages 42.0% work (90% band 23.8&ndash;61.7%), 31.8% living (22.8&ndash;46.6%) and 26.2% play (17.0&ndash;31.0%); downtowns are 69.7% work, 15.9% living and 14.5% play. It sets aside suburban WalkUPs, &ldquo;redevelopment of edge cities&rdquo; among them, which is what this site would be. The grocery threshold is from the same report.</li>
         <li><b>Tax:</b> Norfolk's real estate rate, $1.23 per $100 of assessed value, on the middle of RLB's Charlotte hard costs: $248 a square foot for shops (strip retail, $205&ndash;290), $298 for homes (multifamily, $220&ndash;375) and $318 for work (secondary offices, $265&ndash;370). Assessments needn't match cost; land isn't counted.</li>
-        <li><b>Water:</b> P64 Pools and Streams puts a pond down each of the bigger long parks, then wherever else the open ground has room, each in a ring of marsh, bald cypress in the shallows, streams along the fewest links that join them, and a boardwalk out to each pond a street is near enough to: across the marsh, then along the shallows to a platform. The pattern asks for paths and footbridges along the water; the boardwalks take the shape of the Bald Cypress Trail at First Landing State Park, whose trail guide promises &ldquo;boardwalk scenic swamp overviews&rdquo; and turtles &ldquo;sunbathing on logs in the swamps.&rdquo; The park is a National Natural Landmark as &ldquo;the northernmost location on the East Coast where subtropical and temperate plants grow and thrive together.&rdquo; In the walk, the swamp's dark water, Spanish moss, turtles, herons and egrets are ours, after it. There was no natural pond to keep (the site was a mall and its parking), so this is a stormwater wetland: the pattern's own call to keep rainwater above ground. No grading, depth or drainage is modeled; the site's levels aren't in the data.</li>
+        <li><b>Water:</b> P64 Pools and Streams puts a pond down each of the bigger long parks, then wherever else the open ground has room, each in a ring of marsh, bald cypress in the shallows, streams along the fewest links that join them, and a boardwalk out to each pond a street is near enough to: across the marsh, then along the shallows to a platform. The pattern asks for paths and footbridges along the water; the boardwalks take the shape of the Bald Cypress Trail at First Landing State Park, whose trail guide promises &ldquo;boardwalk scenic swamp overviews&rdquo; and turtles &ldquo;sunbathing on logs in the swamps.&rdquo; The park is a National Natural Landmark as &ldquo;the northernmost location on the East Coast where subtropical and temperate plants grow and thrive together.&rdquo; In the walk, the swamp's dark water, Spanish moss, turtles, herons and egrets are ours, after it. There was no natural pond to keep (the site was a mall and its parking), so this is a stormwater wetland: the pattern's own call to keep rainwater above ground. How much rain it holds is worked out in <a href="#rain">where the rain goes</a>.</li>
         <li><b>Wastewater and SWIFT:</b> 100 gallons a day a resident and 15 a desk, Virginia's design flows for new sewage works (9VAC25-790-460, Table 3: dwellings, per person, which already allows for a little infiltration and small businesses; offices aren't listed, so the low end of factories, 15&ndash;35 per person per 8-hour shift). Design flows run high on purpose, so this is a ceiling. SWIFT: HRSD's James River plant will recharge the Potomac Aquifer with up to 16 million gallons a day, up to two million per well, for $500&ndash;600 million, under construction since spring 2022 (HRSD); its Research Center in Suffolk already puts a million gallons a day back. HRSD serves 1.9 million people in 20 cities and counties. USGS describes the recharge as a way to combat land subsidence.</li>
         <li><b>Heights:</b> El Born's, not Alexander's: the pipeline caps ordinary buildings at six floors, stepping down to four at the site's edge (P21's own default is four, and the P21 opinion marks the plan down for it), with a few widely spaced houses at eight or nine.</li>
-        <li><b>Not modeled:</b> visitors, competition from nearby stores, office attendance below five days a week, the site's own streets, utilities and landscaping, and the shopkeeper living upstairs at cost too, which would lower the pay a shop has to cover.</li>
-        <li><b>The acreage disagrees:</b> the site's perimeter in the data measures 69 acres. The city's site page and its 2020 announcement of the RFQ say about 74 for the mall, its parking and outparcels. The RFQ itself says about 89 with parking and outparcels, and the project page says 97.7. Nothing here is per acre.</li>
+        <li><b>Not modeled:</b> visitors, competition from nearby stores, office attendance below five days a week, cleaning up the soil, and the shopkeeper living upstairs at cost too, which would lower the pay a shop has to cover.</li>
+        <li><b>The ground:</b> measured from the plan by <code>tools/vibe-render/rain.py</code>. <span data-n="streetKm">5.9</span> km of streets at $5,900 to $8,700 a foot, pipes and drains included: Norfolk's own contracts at St. Paul's, phase 1 ($16.3M for 2,750 feet) and phase 2 ($60.6M for 7,000 feet, with a bridge and a traffic signal in it). Those streets are wider than these and carry cars. Lanes, squares and courts at $18 to $33 a square foot of permeable pavers, planting at $7 to $16 a square foot, trees at $566 to $1,522 and taking up the parking at $13 to $31 a square yard, all from the <a href="/sites/ghent-streets/streetprices.json">sourced price list</a> behind the Ghent page. Greens from planting alone up to St. Paul's Blue/Greenway, $25M for nine acres of stormwater wetland. Roofs that hold rain at $1 to $4 a square foot more than an ordinary roof (Habitat, 2012), raised by half for prices since: our adjustment.</li>
+        <li><b>Acres:</b> the plan covers <span data-n="acres">98</span>, near the 97.7 on the city's project page. The city's site page and its 2020 announcement say about 74 for the mall, its parking and outparcels, and the RFQ says about 89. So the $13M paid for land covers only part of the plan, and the rest would have to be bought or leased.</li>
       </ul>
       <p class="adds-sources">Sources:
         <a href="https://www.cushmanwakefield.com/en/united-states/insights/reimagining-cities-disrupting-the-urban-doom-loop" target="_blank" rel="noopener">Cushman &amp; Wakefield and Places Platform, Reimagining Cities: Disrupting the Urban Doom Loop</a> ·
@@ -897,6 +917,10 @@
         <a href="https://www.paris.fr/pages/avec-28-commerces-pour-1000-habitants-paris-maintient-sa-densite-commerciale-a-un-haut-niveau-26008" target="_blank" rel="noopener">Ville de Paris / Apur (2023)</a> ·
         <a href="https://ajuntament.barcelona.cat/comerc/en/commercial-census-2024" target="_blank" rel="noopener">Barcelona commercial census (2024)</a> ·
         <a href="https://virginiahousing.stylelabs.cloud/api/public/content/NorfolkKindred_App-4pct-2025" target="_blank" rel="noopener">Kindred TWG B-2, tax credit application (2025)</a> ·
+        <a href="https://www.hrpdcva.gov/DocumentCenter/View/7340/UPC_117138_StPauls_Infrastructure_Improvements_Phase_1-PDF" target="_blank" rel="noopener">St. Paul's streets, phase 1 (VDOT record)</a> ·
+        <a href="https://www.norfolk.gov/DocumentCenter/View/76168/St-Pauls-Redevelopment-Phase-2" target="_blank" rel="noopener">St. Paul's streets, phase 2 (City of Norfolk)</a> ·
+        <a href="https://www.habitatmag.com/Publication-Content/Board-Operations/2012/2012-May/Installing-Green-Roof-White-Roof-Blue-Roof" target="_blank" rel="noopener">Habitat, roofs that hold rain (2012)</a> ·
+        <a href="https://www.whro.org/business-growth/2025-08-07/officials-wonder-about-role-of-norfolks-economic-development-arm-after-military-circle-transfer" target="_blank" rel="noopener">WHRO, who holds the site (2025)</a> ·
         <a href="https://nrha.us/document-public/247-20261009164230-8293477-1" target="_blank" rel="noopener">NRHA board packet (October 2026)</a> ·
         <a href="https://nrha.us/redevelopment-initiatives/st-pauls-area-transformation/housing" target="_blank" rel="noopener">NRHA, St. Paul's housing</a> ·
         <a href="https://www.norfolk.gov/DocumentCenter/View/106536/R-05-Acceptance-of-earmarked-federal-funds---BUILD-Project" target="_blank" rel="noopener">Norfolk City Council, BUILD acceptance (October 2025)</a> ·
@@ -946,6 +970,64 @@
         <a href="https://gohrt.com/2020/01/naval-station-norfolk-transit-corridor-project/" target="_blank" rel="noopener">HRT, Naval Station Norfolk Transit Corridor</a> ·
         <a href="https://www.whro.org/local-news/2021-08-16/hrt-looking-more-closely-at-light-rail-route-to-military-circle" target="_blank" rel="noopener">WHRO (2021)</a> ·
         <a href="https://www.yahoo.com/news/end-line-light-rail-hampton-173700441.html" target="_blank" rel="noopener">The Virginian-Pilot (July 2025)</a>
+      </p>
+    </details>
+  </section>
+
+  <section class="adds-up rain" id="rain" aria-labelledby="rain-h">
+    <h2 id="rain-h">Where the rain goes</h2>
+    <p class="adds-lede">Military Circle sits about 14 feet above the sea, outside FEMA's flood zones, and it's nearly flat. So the danger here is rain with nowhere to go. We ran NOAA's design storms through the plan, and again with a fifth more rain, which is what the region's planning commission advises Norfolk to allow for. A first look, not an engineer's drainage study.</p>
+    <div class="stats">
+      <div class="stat"><b data-r="hard">82%</b><span>of the plan is roof, stone or water. Today's mall is <span data-r="hardToday">85%</span> hard. Trading parking for buildings barely changes what runs off.</span></div>
+      <div class="stat"><b data-r="drawn">20%</b><span>of what a heavy ten-year storm leaves standing fits in the ponds and marsh as drawn. That storm is <span data-r="inches">6.6</span> inches in a day.</span></div>
+      <div class="stat"><b data-r="both">99%</b><span>fits if every green sits lower than its streets, to hold a foot of water, and the flat roofs hold back 3 inches behind their cornices. The greens would be walkable again a few hours after the worst of it.</span></div>
+      <div class="stat"><b data-r="rush">A third</b><span>of the rush the mall sends down the drains today, in that same storm: <span data-r="outCfs">134</span> cubic feet a second instead of <span data-r="mallCfs">413</span>.</span></div>
+    </div>
+    <h3>No block has to move</h3>
+    <p>Every piece of ground is within <span data-r="farFt">1,170</span> feet of a green, and half of it within <span data-r="midFt">230</span>, following the streets around the buildings. Each color below drains to the green inside it.</p>
+    <figure class="rainmap">
+      <div class="frame"><img src="/vibe-render/clean_baseline_rain.png" alt="Map of the plan in six colors, one for the ground each long green serves, with the greens and their ponds in the middle of each" loading="lazy"><div id="rain-labels" aria-hidden="true"></div></div>
+      <figcaption>North is up. Buildings are the darker shade. Drawn from the plan on every deploy.</figcaption>
+    </figure>
+    <table class="captable">
+      <thead><tr><th>Green</th><th>Ground it serves</th><th>How full, heavy ten-year storm</th><th>Floor below today's ground</th></tr></thead>
+      <tbody id="rain-greens"></tbody>
+    </table>
+    <h3>How much of each storm fits</h3>
+    <table class="captable">
+      <thead><tr><th>Storm</th><th>As drawn</th><th>Greens hold a foot</th><th>Roofs hold 3 inches too</th></tr></thead>
+      <tbody id="rain-storms"></tbody>
+    </table>
+    <p>&ldquo;Fits&rdquo; means the plan lets water out no faster than a meadow would. Norfolk asks for less: a ten-year storm must leave no faster than it does today. Today's mall is nearly all pavement, so by our sums the ponds as drawn already pass that. We don't think matching a parking lot is good enough for the people downstream.</p>
+    <p>The greens aren't sized for a hundred-year storm. In the heaviest one we ran, what doesn't fit would stand about <span data-r="streetIn">3</span> inches deep if it spread evenly over the streets, squares and courts. It won't spread evenly: the south end is about a foot and a half lower than the north. So every ground floor needs to sit a few inches above the street, with the paving sloped up to each door so there's no step, and higher than that at the south end.</p>
+    <h3>What this leaves open</h3>
+    <ul class="rain-open">
+      <li><b>The water table.</b> The greens' floors would be <span data-r="floorLo">2.4</span> to <span data-r="floorHi">4.3</span> feet below today's ground. The federal soil survey maps poorly drained soil here, with water naturally near the surface. If the greens fill from below, they can't hold rain. The city's soil borings, due next year, will say.</li>
+      <li><b>The courts.</b> All <span data-r="courts">49</span> of them have buildings on every side, so their rain has no way out above ground. Each needs a drain under a building, or a garden low enough to keep its own rain. The numbers above assume the drains.</li>
+      <li><b>The pipes.</b> The city doesn't publish where its storm drains run or how much they carry.</li>
+      <li><b>The roofs.</b> Three inches of water weighs about <span data-r="psf">16</span> pounds a square foot. A structural engineer has to say yes.</li>
+      <li><b>Clean water.</b> Virginia also wants a rebuilt site to send at least 20% less phosphorus downstream, and has its own test for streams. We haven't checked either.</li>
+    </ul>
+    <details class="adds-how">
+      <summary>How the rain is worked out</summary>
+      <ul>
+        <li><b>Storms:</b> NOAA Atlas 14 at the site, a day long with the worst burst in the middle.</li>
+        <li><b>What runs off:</b> the federal curve numbers: 98 for anything hard, 80 for lawns and 78 for a meadow on wet, slow soil. If the soil drains better, the greens fill less.</li>
+        <li><b>What the greens hold:</b> a foot of water over the ponds and marsh, and over three quarters of each lawn. The roofs: 3 inches on three quarters of each, let out over a day. The foot over a wetland is the limit in Delaware's draft standard. The rest are our choices.</li>
+        <li><b>The bar:</b> a meadow's own rush in today's ten-year storm. A stricter one, a meadow's one-year storm, would need about 60% more room than these greens have.</li>
+        <li><b>The ground:</b> the federal elevation map from the 2024 laser survey. Channels fall 3 feet in every 1,000, our choice. The code is <code>tools/vibe-render/rain.py</code>.</li>
+        <li><b>Today's cover:</b> the city's building outlines, and greenery in the 2025 federal aerial photograph.</li>
+      </ul>
+      <p class="adds-sources">Sources:
+        <a href="https://hdsc.nws.noaa.gov/" target="_blank" rel="noopener">NOAA Atlas 14</a> ·
+        <a href="https://www.hrtpo.org/DocumentCenter/View/15009/HRPDC-Regional-Resilient-Design-Guidelines-PDF" target="_blank" rel="noopener">Hampton Roads Planning District Commission, design guidelines (2024)</a> ·
+        <a href="https://www.norfolk.gov/DocumentCenter/View/88177/Norfolk-Design-and-Construction-Manual_7-01-2024" target="_blank" rel="noopener">Norfolk Design and Construction Manual (2024)</a> ·
+        <a href="https://law.lis.virginia.gov/admincode/title9/agency25/chapter875/section600/" target="_blank" rel="noopener">9VAC25-875-600, how much water</a> ·
+        <a href="https://law.lis.virginia.gov/admincode/title9/agency25/chapter875/section580/" target="_blank" rel="noopener">9VAC25-875-580, how clean</a> ·
+        <a href="https://www.hydrocad.net/pdf/TR-55%20Manual.pdf" target="_blank" rel="noopener">USDA, TR-55 (1986)</a> ·
+        <a href="https://documents.dnrec.delaware.gov/Admin/Public-Notices/WSS20260001/12-0-Constructed-Wetlands-DRAFT.pdf" target="_blank" rel="noopener">Delaware, constructed wetlands (draft, 2026)</a> ·
+        <a href="https://coast.noaa.gov/States/stories/norfolk.html" target="_blank" rel="noopener">NOAA, Norfolk's Blue/Greenway</a> ·
+        <a href="https://www.whro.org/local-government/2026-09-01/260901-militarycircle-saunders" target="_blank" rel="noopener">WHRO, the city's studies (September 2026)</a>
       </p>
     </details>
   </section>
@@ -1237,7 +1319,7 @@
   // built". If the measurements don't load, the figures measured on 2026-11-26 stand in.
   // Homes, desks and their spending share the walk's flow model's figures (sparrow/flows.js),
   // so the page and the walk's Flows can't disagree.
-  import { A, SF, whole, ann, borrowFactor } from "/sites/eastside-commons/economics.js";
+  import { A, SF, whole, ann, borrowFactor, freeShare } from "/sites/eastside-commons/economics.js";
   (function () {
     var cap = "public", n = null;
     var num = function (v) { return Math.round(v).toLocaleString("en-US"); };
@@ -1302,6 +1384,23 @@
         bcnServices: num(Math.round(people * A.bcnServices / (A.bcnAll / 0.037) / 10) * 10),
         frontShare: num(Math.min(100, n.shop_fronts * A.shopSf / (floorSf - upperSf) * 100)),
       };
+      // The ground between the buildings, low to high, and the stack if the buildings had to carry it.
+      if (W.site) {
+        var S0 = W.site, to = function (x, step) { return Math.round(x / step) * step; }, range = function (r) { return money(r[0]) + " to " + money(r[1]); };
+        v.siteLo = money(to(S0.total[0], 1e7)); v.siteHi = money(to(S0.total[1], 1e7));
+        v.siteHomeLo = "$" + num(to(S0.total[0] / homes, 1000)); v.siteHomeHi = "$" + num(to(S0.total[1] / homes, 1000));
+        v.freeLo = num(freeShare(noi.total, cost.total + S0.total[0]) * 100); v.freeHi = num(freeShare(noi.total, cost.total + S0.total[1]) * 100) + "%";
+        v.streetKm = (n.site.main_street_m / 1000).toFixed(1); v.acres = num(n.site.area_m2 / 4046.86);
+        document.getElementById("adds-ground").innerHTML = [
+          ["Streets, with their pipes and drains", "Norfolk's own contracts at St. Paul's, by the foot", S0.parts.streets],
+          ["Lanes, squares and courts", "permeable pavers", S0.parts.paving],
+          ["Greens dug and planted to hold rain", "planting alone, up to St. Paul's Blue/Greenway", S0.parts.greens],
+          ["Roofs that hold rain back", "the extra over an ordinary flat roof", S0.parts.roofs],
+          ["Trees, and planting at the edges", "Virginia road contracts and Maryland projects", S0.parts.planting],
+          ["Taking up the mall's parking", "Virginia road contracts", S0.parts.takeUp],
+        ].map(function (r) { return "<tr><td>" + r[0] + "</td><td>" + r[1] + "</td><td>" + range(r[2]) + "</td></tr>"; }).join("") +
+          '<tr class="total"><td>All of it</td><td></td><td>' + range(S0.total) + "</td></tr>";
+      }
       document.querySelectorAll("#adds-up [data-n]").forEach(function (el) { if (v[el.dataset.n] != null) el.textContent = v[el.dataset.n]; });
       bars("adds-fronts", [
         ["In the plan", "shop fronts", n.shop_fronts, num(n.shop_fronts), true],
@@ -1371,10 +1470,40 @@
     }
     ["stack-free", "stack-city"].forEach(function (id) { document.getElementById(id).addEventListener("input", renderStack); });
     // Measured 2026-12-22, until the live figures arrive.
-    n = { floor_area_m2: 754302, upper_floor_area_m2: 601109, live_m2: 383659, work_m2: 226706, play_m2: 143937, shop_fronts: 1601, p87_shop_fronts: 1601, frontage_m: 10444, trees: 2167, cypress: 61, ponds: 8, water_m2: 4128, marsh_m2: 4780, station_path_m: 0 };
+    n = { floor_area_m2: 754302, upper_floor_area_m2: 601109, live_m2: 383659, work_m2: 226706, play_m2: 143937, shop_fronts: 1601, p87_shop_fronts: 1601, frontage_m: 10444, trees: 2167, cypress: 61, ponds: 8, water_m2: 4128, marsh_m2: 4780, station_path_m: 0,
+      site: {area_m2: 397639, main_street_m: 5919, lane_m2: 33449, square_m2: 9959, court_m2: 62436, green_m2: 42430, edge_m2: 38769, roof_m2: 157066, held_roof_m2: 117800, paving_today_m2: 247331} };
     fill();
     fetch("/vibe-render/clean_baseline_numbers.json").then(function (r) { return r.ok ? r.json() : null; })
       .then(function (m) { if (m && m.version === 1) { n = m; fill(); } }).catch(function () {});
+  })();
+</script>
+
+<script type="module">
+  // Where the rain goes: tools/vibe-render/rain.py's results, on every deploy. The page's own words hold the figures
+  // measured on 2026-12-23 until they arrive.
+  (function () {
+    var num = function (v) { return Math.round(v).toLocaleString("en-US"); }, pct = function (v) { return Math.round(v * 100) + "%"; };
+    function fill(R) {
+      var heavy = R.storms.find(function (s) { return s.years === 10 && s.more > 1; }), worst = R.storms.find(function (s) { return s.years === 100 && s.more > 1; });
+      var share = heavy.out_cms / heavy.mall_cms, floors = R.greens.map(function (g) { return g.floor_below_ft; });
+      var v = {
+        hard: pct(R.hard_share), hardToday: pct(R.hard_share_today), drawn: pct(heavy.as_drawn.fits), both: pct(heavy.greens_and_roofs.fits), inches: heavy.inches.toFixed(1),
+        rush: share > 0.3 && share < 0.37 ? "A third" : pct(share), outCfs: num(heavy.out_cms * 35.3147), mallCfs: num(heavy.mall_cms * 35.3147),
+        farFt: num(Math.round(R.walk_m[1] * 3.28084 / 10) * 10), midFt: num(Math.round(R.walk_m[0] * 3.28084 / 10) * 10), streetIn: num(worst.street_in),
+        floorLo: Math.min.apply(null, floors).toFixed(1), floorHi: Math.max.apply(null, floors).toFixed(1), courts: num(R.shut_courts), psf: num(R.roof_psf),
+      };
+      document.querySelectorAll("#rain [data-r]").forEach(function (el) { if (v[el.dataset.r] != null) el.textContent = v[el.dataset.r]; });
+      document.getElementById("rain-labels").innerHTML = R.greens.map(function (g) { return '<b style="left:' + g.at[0] * 100 + "%;top:" + g.at[1] * 100 + '%">' + g.letter + "</b>"; }).join("");
+      document.getElementById("rain-greens").innerHTML = R.greens.map(function (g) {
+        return "<tr><td><b>" + g.letter + "</b></td><td>" + (g.serves_m2 / 4046.86).toFixed(0) + " acres</td><td>" + pct(g.full) + (g.full > 1 ? ", a little over" : "") + "</td><td>" + g.floor_below_ft.toFixed(1) + " feet</td></tr>";
+      }).join("");
+      document.getElementById("rain-storms").innerHTML = R.storms.filter(function (s) { return s.years > 1; }).map(function (s) {
+        return "<tr><td>" + (s.years === 10 ? "Ten-year" : "Hundred-year") + (s.more > 1 ? ", a fifth heavier" : "") + "<small>" + s.inches.toFixed(1) + " inches in a day</small></td><td>" +
+          [s.as_drawn, s.greens_sunk, s.greens_and_roofs].map(function (t) { return pct(t.fits); }).join("</td><td>") + "</td></tr>";
+      }).join("");
+    }
+    fill({"version": 1, "site_m2": 397639, "hard_share": 0.818, "hard_share_today": 0.853, "roof_share": 0.395, "wet_m2": 8960, "green_m2": 42430, "ground_ft": [12.1, 13.8, 15.1], "walk_m": [71, 356], "shut_courts": 49, "shut_courts_m2": 62406, "roof_in": 3.0, "roof_psf": 15.6, "city_rule": {"hold_m3": 817, "room_m3": 2676, "over_m3": 0, "fits": 1.0, "dry_h": 0.2}, "storms": [{"years": 1, "more": 1.0, "inches": 2.95, "rain_m3": 29795, "mall_cms": 5.6, "meadow_cms": 1.4, "out_cms": 3.8, "as_drawn": {"hold_m3": 2420, "room_m3": 2676, "over_m3": 278, "fits": 0.885, "dry_h": 0.7}, "greens_sunk": {"hold_m3": 2420, "room_m3": 10352, "over_m3": 0, "fits": 1.0, "dry_h": 0.7}, "greens_and_roofs": {"hold_m3": 413, "room_m3": 10352, "over_m3": 0, "fits": 1.0, "dry_h": 0.3}, "street_in": 0.0}, {"years": 10, "more": 1.0, "inches": 5.53, "rain_m3": 55853, "mall_cms": 9.6, "meadow_cms": 3.8, "out_cms": 3.8, "as_drawn": {"hold_m3": 9462, "room_m3": 2676, "over_m3": 6786, "fits": 0.283, "dry_h": 1.6}, "greens_sunk": {"hold_m3": 9462, "room_m3": 10352, "over_m3": 575, "fits": 0.939, "dry_h": 1.6}, "greens_and_roofs": {"hold_m3": 4220, "room_m3": 10352, "over_m3": 0, "fits": 1.0, "dry_h": 0.9}, "street_in": 0.0}, {"years": 10, "more": 1.2, "inches": 6.64, "rain_m3": 67024, "mall_cms": 11.7, "meadow_cms": 3.8, "out_cms": 3.8, "as_drawn": {"hold_m3": 13703, "room_m3": 2676, "over_m3": 11027, "fits": 0.195, "dry_h": 2.1}, "greens_sunk": {"hold_m3": 13703, "room_m3": 10352, "over_m3": 3351, "fits": 0.755, "dry_h": 2.1}, "greens_and_roofs": {"hold_m3": 7472, "room_m3": 10352, "over_m3": 67, "fits": 0.991, "dry_h": 1.5}, "street_in": 0.0}, {"years": 100, "more": 1.0, "inches": 9.24, "rain_m3": 93324, "mall_cms": 13.8, "meadow_cms": 7.0, "out_cms": 3.8, "as_drawn": {"hold_m3": 20607, "room_m3": 2676, "over_m3": 17931, "fits": 0.13, "dry_h": 3.2}, "greens_sunk": {"hold_m3": 20607, "room_m3": 10352, "over_m3": 10255, "fits": 0.502, "dry_h": 3.2}, "greens_and_roofs": {"hold_m3": 16109, "room_m3": 10352, "over_m3": 5758, "fits": 0.643, "dry_h": 2.8}, "street_in": 1.1}, {"years": 100, "more": 1.2, "inches": 11.09, "rain_m3": 111989, "mall_cms": 16.7, "meadow_cms": 7.0, "out_cms": 3.8, "as_drawn": {"hold_m3": 28564, "room_m3": 2676, "over_m3": 25889, "fits": 0.094, "dry_h": 4.2}, "greens_sunk": {"hold_m3": 28564, "room_m3": 10352, "over_m3": 18213, "fits": 0.362, "dry_h": 4.2}, "greens_and_roofs": {"hold_m3": 25020, "room_m3": 10352, "over_m3": 14668, "fits": 0.414, "dry_h": 3.8}, "street_in": 2.9}], "greens": [{"letter": "A", "serves_m2": 140753, "lawn_m2": 15408, "pond_m2": 3454, "full": 0.59, "farthest_m": 303, "ground_ft": 13.7, "floor_below_ft": 2.9, "at": [0.347, 0.587]}, {"letter": "B", "serves_m2": 82807, "lawn_m2": 4677, "pond_m2": 2698, "full": 0.81, "farthest_m": 290, "ground_ft": 14.1, "floor_below_ft": 3.8, "at": [0.538, 0.301]}, {"letter": "C", "serves_m2": 76610, "lawn_m2": 7277, "pond_m2": 1079, "full": 0.71, "farthest_m": 346, "ground_ft": 12.4, "floor_below_ft": 2.5, "at": [0.594, 0.814]}, {"letter": "D", "serves_m2": 41970, "lawn_m2": 2474, "pond_m2": 540, "full": 1.07, "farthest_m": 356, "ground_ft": 13.2, "floor_below_ft": 4.3, "at": [0.346, 0.874]}, {"letter": "E", "serves_m2": 32706, "lawn_m2": 1664, "pond_m2": 765, "full": 1.03, "farthest_m": 283, "ground_ft": 14.7, "floor_below_ft": 3.0, "at": [0.636, 0.174]}, {"letter": "F", "serves_m2": 22793, "lawn_m2": 2078, "pond_m2": 243, "full": 0.79, "farthest_m": 191, "ground_ft": 13.5, "floor_below_ft": 2.4, "at": [0.448, 0.432]}]});
+    fetch("/vibe-render/clean_baseline_rain_numbers.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (m) { if (m && m.version === 1) fill(m); }).catch(function () {});
   })();
 </script>
 
