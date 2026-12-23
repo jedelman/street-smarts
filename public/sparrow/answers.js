@@ -12,6 +12,9 @@
 // Pure, so Node can test it: tools/sparrow/answers.test.mjs.
 
 import { BUSINESSES } from "./shopfronts.js";
+import { TREES } from "./species.js";
+import { PLANTS } from "./bedplan.js";
+import { BIRDS } from "./birdlist.js";
 
 export const PATTERNS = {
   34: { name: "Interchange", gist: "a station that is a center: continuous with the streets, ringed by homes and workplaces" },
@@ -42,6 +45,7 @@ export const PATTERNS = {
   G2: { name: "Brick, No Two Alike", gist: "mostly brick, as in Ghent, and never the neighbor's brick" },
   G3: { name: "A Flat Roof Behind a Cornice", gist: "Ghent's tall houses end in a line, not a slope" },
   G4: { name: "A Long Park with Houses on Both Sides", gist: "parks a hundred feet wide and as long as they can be, as in Ghent, with front doors facing across" },
+  G5: { name: "A Tree for Its Place", gist: "only kinds native to here, half of each street's trees its own kind, as mixed as Ghent's" },
 };
 
 /** How a pattern is written: Alexander's by number ("P95"), a local one by its own name ("G1"). */
@@ -54,6 +58,9 @@ const SHOP_NOUNS = Object.fromEntries(BUSINESSES.map((b) => [b.id, b.noun]));
 
 // P171's forms, as the tree's own kind names them.
 const TREE_NOUNS = { avenue: "tree in an avenue", square: "tree ringing a square", umbrella: "spreading tree", grove: "tree in a grove", cypress: "bald cypress" };
+// Where a tree of a known kind stands. (Its kind is in its typology, from local pattern G5.)
+const TREE_STANDS = { avenue: "in an avenue", square: "in a ring round a square", umbrella: "spreading over a square", grove: "in a grove", cypress: "in the shallows" };
+const kindOf = (el) => (el.group === "trees" && !el.facts && TREES[el.typology] ? el.typology.toLowerCase().replace("american", "American") : null);
 
 const NUMBER = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
 
@@ -111,6 +118,7 @@ export function patternsOf(el) {
       if (/_grass$/.test(kind)) add(51); // render.py's kind for path_network's grass_pavers surface
       break;
     case "trees":
+      if (kindOf(el)) add("G5");
       if (has(/^p171_/)) add(171);
       if (has(/^p64_/)) add(64);
       break;
@@ -161,12 +169,16 @@ export function patternsOf(el) {
   return out;
 }
 
+const and = (list) => (list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}` : list[0]);
+const lower = (s) => (/^(Virginia|American|Christmas) /.test(s) ? s : s.toLowerCase()); // a plant's name inside a sentence
 const article = (w) => (/^[aeiou]/i.test(w) ? "an" : "a");
 
 /** What it is, as a noun phrase without an article: "courtyard", "four-story building". */
 export function nounOf(el) {
   const k = el.kind || "";
-  if (el.group === "trees") return TREE_NOUNS[k] || "tree";
+  if (el.group === "trees") return kindOf(el) || TREE_NOUNS[k] || "tree";
+  if (el.group === "birds") return el.name;
+  if (el.group === "beds") return `bed of ${and(el.plants.map(lower))}`;
   if (el.group === "shops") return SHOP_NOUNS[k] || "shop";
   if (/_grass$/.test(k)) return `${nounOf({ ...el, kind: k.slice(0, -6) })} of grass and paving stones`;
   const p = patternsOf(el);
@@ -225,7 +237,7 @@ export function nounOf(el) {
 
 /** The things worth a glint and a prompt (not every wall). */
 export function touchable(el) {
-  if (el.group === "shops" || el.kind === "platform") return true;
+  if (el.group === "shops" || el.group === "beds" || el.kind === "platform") return true;
   if (el.facts && (el.group === "buildings" || el.facts.touch)) return true;
   return /^(plaza|common|pocket|park|undecided|roof_garden|canopy_arcade|canopy_gallery|wall_niche)$/.test(el.kind || "")
     || (el.group === "activity" && (el.kind || "").startsWith("activity_"));
@@ -237,6 +249,8 @@ export function promptOf(el) {
   const k = el.kind || "";
   if (el.group === "trees") return `Perch in the ${n}`;
   if (el.facts && el.facts.prompt) return el.facts.prompt;
+  if (el.group === "birds") return `Chirp at the ${el.name}`;
+  if (el.group === "beds") return `Rummage in the ${lower(el.plants[0])}`;
   if (el.group === "shops") return `Look in the ${n}`;
   if (el.kind === "platform" || el.kind === "activity_transit") return "Wait for the tram";
   if (/^(plaza|common|pocket|park|undecided)$/.test(k)) return `Sit in the ${n}`;
@@ -250,12 +264,18 @@ export function promptOf(el) {
 /** Lines for the log when you touch it: what it is, then each pattern that placed it. */
 export function answerOf(el) {
   if (el.facts && el.facts.answer && el.facts.answer.length) return el.facts.answer.slice();
+  if (el.group === "birds") return [`${article(el.name)[0].toUpperCase()}${article(el.name).slice(1)} ${el.name}${BIRDS[el.name].guest ? ", here for the winter" : ""}.`, BIRDS[el.name].line];
   const n = nounOf(el);
   const head = el.kind === "context"
     ? "A building that stands there today, from Overture Maps."
     : n.startsWith("roof of") ? `The ${n}.`
-    : `${article(n)[0].toUpperCase()}${article(n).slice(1)} ${n}.`;
+    : `${article(n)[0].toUpperCase()}${article(n).slice(1)} ${n}${kindOf(el) && TREE_STANDS[el.kind] ? `, ${TREE_STANDS[el.kind]}` : ""}.`;
   const lines = [head];
+  if (kindOf(el)) lines.push(TREES[el.typology].line);
+  if (el.group === "beds") {
+    for (const p of el.plants) lines.push(`${p}: ${PLANTS[p].line}`);
+    lines.push("Native here, and planted by us, not by the pipeline. The lane stays clear.");
+  }
   if (el.group === "transit" || el.kind === "activity_transit") {
     lines.push("The line is a sketch from the direction of the Tide's Newtown Road station, not HRT's route; where the station stands is the pipeline's choice.");
   }

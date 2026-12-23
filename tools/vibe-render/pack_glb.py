@@ -302,6 +302,42 @@ TREE_CROWN_COLORS = {  # sRGB; P171's forms, a shade apart so a square's ring re
 }
 # Bald cypress stands tall and narrow, on a trunk that flares at the water.
 CYPRESS_CROWN = (0.72, 1.75)  # crown width and height, in crown radii
+# Local pattern G5's kinds, in the second week of November or so: what each is in summer, what it turns, and how far it has
+# turned by then on the whole (each tree is ahead or behind). An evergreen has no second color. Which turn and what they
+# turn is from Norfolk's Plant List; the shades and how far along each is are ours. Then its crown, where it isn't round.
+SPECIES = {
+    "Willow Oak": ("#6d8040", "#c19a3c", 0.45, None),
+    "Swamp White Oak": ("#66793f", "#a8713a", 0.6, None),
+    "Southern Red Oak": ("#5a7038", "#97592f", 0.6, None),
+    "Southern Live Oak": ("#3d6031", None, 0, None),
+    "Hackberry": ("#71863f", "#cda944", 0.6, None),
+    "Blackgum": ("#55703a", "#a5372d", 0.75, None),
+    "River Birch": ("#7b9045", "#d3ae4a", 0.6, None),
+    "Baldcypress": ("#8a7a3c", "#a3562b", 0.85, (0.72, 1.3)),
+    "Eastern Redbud": ("#6f8b43", "#cdae48", 0.6, None),
+    "American Holly": ("#2f5a34", None, 0, (0.72, 1.25)),
+    "Flowering Dogwood": ("#5f7c42", "#93333a", 0.75, None),
+    "Sweetbay Magnolia": ("#5f8554", None, 0, None),
+    "American Hornbeam": ("#6b8540", "#c8662c", 0.6, None),
+    "Downy Serviceberry": ("#6e8641", "#c2553a", 0.7, None),
+    "Loblolly Pine": ("#51753c", None, 0, (0.9, 1.35)),
+    "American Persimmon": ("#66803e", "#bf7434", 0.65, None),
+    "Eastern Redcedar": ("#4a6644", None, 0, (0.72, 1.5)),
+    "Southern Magnolia": ("#356036", None, 0, (0.95, 1.15)),
+}
+
+
+def crown_color(tree):
+    """A tree's crown, sRGB hex: its form's, or its species' as far as this one has turned."""
+    kind = SPECIES.get(tree.get("typology")) if tree["form"] in TREE_CROWN_COLORS else None
+    if not kind:
+        return TREE_CROWN_COLORS.get(tree["form"], TREE_CROWN_COLORS["grove"])
+    summer, fall, turned, _ = kind
+    f = 0 if fall is None else min(1, max(0, turned + 0.7 * (_hash01(tree["id"], "turn") - 0.5)))
+    a, b = ([int(c[i:i + 2], 16) for i in (1, 3, 5)] for c in (summer, fall or summer))
+    return "#" + "".join(f"{round(x + (y - x) * f):02x}" for x, y in zip(a, b))
+
+
 # Other narrow forms, from a city's tree inventory (tools/ghent): conifers stand taller than they're wide.
 FORM_CROWN = {"cypress": CYPRESS_CROWN, "cone": (0.75, 2.0), "pine": (0.9, 1.35)}
 TREE_TRUNK_COLOR = "#5b4433"
@@ -380,13 +416,14 @@ def tree_instances(trees, colors=None):
     `height_m`, `crown_radius_m`, `form`, `id`, `z` where the ground it stands on is off the level, and `crown_base_m` where it's known (else the form's own depth). Returns a dict of float32
     arrays: crown_t, crown_s, trunk_t, trunk_s (n, 3), rot (n, 4), color (n, 3,
     linear). `colors` maps a form to its sRGB crown colour, over TREE_CROWN_COLORS."""
-    palette = {**TREE_CROWN_COLORS, **(colors or {})}
+    palette = colors or {}
     n = len(trees)
     out = {k: np.zeros((n, 3), np.float32) for k in ("crown_t", "crown_s", "trunk_t", "trunk_s", "color")}
     out["rot"] = np.zeros((n, 4), np.float32)
     for i, t in enumerate(trees):
         r, h = t["crown_radius_m"], t["height_m"]
-        wide, tall = FORM_CROWN.get(t["form"], (1.0, CROWN_SQUASH))
+        kind = SPECIES.get(t.get("typology")) if t["form"] in TREE_CROWN_COLORS else None
+        wide, tall = FORM_CROWN.get(t["form"]) or (kind and kind[3]) or (1.0, CROWN_SQUASH)
         if t.get("crown_base_m") is not None:  # measured: from the tree's top down to where its branches start
             tall = (h - t["crown_base_m"]) / CROWN_DEPTH / r
         cy = h - tall * r
@@ -398,7 +435,7 @@ def tree_instances(trees, colors=None):
         yaw = 2 * np.pi * _hash01(t["id"], "yaw")
         out["rot"][i] = (0, np.sin(yaw / 2), 0, np.cos(yaw / 2))
         shade = 0.85 + 0.3 * _hash01(t["id"], "shade")
-        out["color"][i] = np.clip(_srgb_to_linear(palette.get(t["form"], palette["grove"])) * shade, 0, 1)
+        out["color"][i] = np.clip(_srgb_to_linear(palette.get(t["form"]) or crown_color(t)) * shade, 0, 1)
     return out
 
 

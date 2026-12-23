@@ -45,7 +45,7 @@
 //! - The pattern's second half (shape the buildings in response to the
 //!   trees) runs the other way here: the buildings exist before the trees
 //!   are planted, so trees fit the buildings.
-//! - No species, no roots or utilities, no "enclosures" (trees closing a
+//! - No species (local pattern G5 gives each tree one), no roots or utilities, no "enclosures" (trees closing a
 //!   space on their own): the four forms above only.
 
 use crate::p172_garden_growing_wild::site_ring;
@@ -497,6 +497,7 @@ impl PatternOperator for P171TreePlaces {
                 height_m,
                 crown_radius_m,
                 form: form.into(),
+                species: None,
             })
             .collect();
 
@@ -511,7 +512,7 @@ impl PatternOperator for P171TreePlaces {
             caveats: vec![
                 "The pattern gives no spacing, height or crown size; these are plausible street-tree and grove figures, not Alexander's.".into(),
                 "Trees fit buildings that already exist; the pattern's 'shape the buildings to the trees' half isn't modeled.".into(),
-                "No species, roots or utilities, and no enclosures made of trees alone.".into(),
+                "No species (local pattern G5 gives them), roots or utilities, and no enclosures made of trees alone.".into(),
             ],
             seed,
             params: params.as_map(),

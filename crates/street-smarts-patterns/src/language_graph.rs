@@ -282,7 +282,12 @@ pub const LANGUAGE: &[PatternNode] = &[
         id: "p171_tree_places", alexander_number: Some(171),
         requires: &["p172_garden_growing_wild", "p64_pools_and_streams", "path_network", "p61_small_public_squares"],
         completes: &["p172_garden_growing_wild"],
-        why: "plants avenues along path_network's streets, rings and spreading trees in P61's squares, and groves on P172's meadow, clear of every building and marker. Last, because trees fit the finished plan",
+        why: "plants avenues along path_network's streets, rings and spreading trees in P61's squares, and groves on P172's meadow, clear of every building and marker. After everything but G5, because trees fit the finished plan",
+    },
+    PatternNode {
+        id: "g05_a_tree_for_its_place", alexander_number: None,
+        requires: &["p171_tree_places"], completes: &["p171_tree_places", "p64_pools_and_streams"],
+        why: "Local pattern G5, from Norfolk's tree inventory and plant list: gives each of P171's trees, and P64's cypress, a species. It needs the trees standing, and nothing reads it after",
     },
 ];
 

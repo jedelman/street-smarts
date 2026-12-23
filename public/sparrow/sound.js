@@ -57,6 +57,8 @@ function noise(t, dur, peak, type, f0, f1, q = 1) {
 }
 /** The voices' fader: a person talking sits level with the sparrow's chirp. */
 const VOICES = 0.6;
+/** Each kind of note's peak in a bird's song. */
+const SONG = { w: 0.16, b: 0.13, t: 0.13, n: 0.22, h: 0.1 };
 const PENTA = [523.25, 587.33, 659.25, 783.99, 880, 1046.5];
 
 export const sound = {
@@ -108,6 +110,42 @@ export const sound = {
       const f = 3200 + Math.random() * 1400;
       tone("sine", f, f * 1.35, t + i * 0.09, 0.06, 0.18);
       tone("sine", f * 1.3, f * 0.9, t + i * 0.09 + 0.035, 0.05, 0.1);
+    }
+  },
+  /**
+   * A bird's voice, from its notes: [kind, from Hz, to Hz, seconds, gap after] (birdlist.js; the synthesis is after Dawn Chorus's).
+   * At `volume` 1 it's level with the sparrow's own chirp.
+   */
+  song(notes, volume = 1) {
+    if (!audio()) return;
+    let t = ctx.currentTime + 0.02;
+    for (const [kind, f0, f1, dur, gap] of notes) {
+      const peak = SONG[kind] * volume, end = t + dur + 0.05;
+      if (kind === "n") noise(t, dur, peak, "bandpass", f0, f1, 2.5);
+      else {
+        const o = ctx.createOscillator(), g = ctx.createGain(), am = ctx.createGain();
+        o.type = kind === "h" ? "sawtooth" : "sine";
+        o.frequency.setValueAtTime(f0, t);
+        o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(peak, t + Math.min(0.02, dur * 0.25));
+        g.gain.setValueAtTime(peak, t + dur * 0.7);
+        g.gain.linearRampToValueAtTime(0.0001, t + dur);
+        if (kind === "b" || kind === "t") { // a buzz beats fast; a trill beats slower and wavers in pitch
+          const l = ctx.createOscillator(), deep = ctx.createGain();
+          l.type = kind === "b" ? "square" : "triangle";
+          l.frequency.value = kind === "b" ? 85 + (f0 % 40) : 24 + (f0 % 13);
+          am.gain.value = 0.6; deep.gain.value = 0.4;
+          l.connect(deep).connect(am.gain);
+          if (kind === "t") { const waver = ctx.createGain(); waver.gain.value = f0 * 0.07; l.connect(waver).connect(o.frequency); }
+          l.start(t); l.stop(end);
+        }
+        if (kind === "h") { const f = ctx.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = Math.min(9000, f0 * 2.2); f.Q.value = 1.4; o.connect(f).connect(am); }
+        else o.connect(am);
+        am.connect(g).connect(master);
+        o.start(t); o.stop(end);
+      }
+      t += dur + gap;
     }
   },
   hop() { if (audio()) noise(ctx.currentTime, 0.03, 0.05, "highpass", 2500, 4000, 0.7); },

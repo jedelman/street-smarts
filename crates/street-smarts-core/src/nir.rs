@@ -60,6 +60,9 @@ pub struct Tree {
     pub height_m: f64,
     pub crown_radius_m: f64,
     pub form: String,
+    /// Its common name, when a pattern has chosen one (`g05_a_tree_for_its_place`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub species: Option<String>,
 }
 
 /// A transit line: its track as a polyline, and the stations along it.

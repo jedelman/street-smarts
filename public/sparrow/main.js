@@ -17,6 +17,8 @@ import { buildTrees } from "./trees.js";
 import { buildFrontages } from "./frontages.js";
 import { buildLamps } from "./lamps.js";
 import { layStones, hangLanterns, furnish } from "./streetfloor.js";
+import { plantBeds } from "./beds.js";
+import { buildBirds } from "./birds.js";
 import { seeThrough, solid, update as updateSee } from "./seethrough.js";
 import { loadWalkMask } from "./walkmask.js";
 import { loadSignFaces } from "./signs.js";
@@ -131,6 +133,8 @@ let panels = null, plan = null; // the flyout panels, the site map's image
 let peek = null; // a panel offered in context (surface below)
 let lamps = null; // streetlights (lamps.js)
 let street = null; // the streets' own stones, lanterns and posts, where the model carries its streets' lines (streetfloor.js)
+let beds = null; // the green streets' planting (beds.js)
+let flock = null; // the other birds (birds.js)
 let buildings = null; // the buildings as measured, streamed (measured.js)
 let lastPlace = null; // the last place touched that has a card
 let lastLot = null; // the last lot touched (a parcel), card or not: where Money and Day to day speak from
@@ -243,6 +247,11 @@ let present = [];
     lamps = buildLamps(scene, [...site.detail.lights, ...lanterns, ...squareLights()], { coarse: COARSE });
     street = furnish(scene, site.streets, site.detail, openStreet, { coarse: COARSE });
     street.lanterns = lanterns.length;
+    // The green streets' beds, on the soft ground between the lane's edge and what stands beside it.
+    beds = plantBeds(scene, site.streets, site.detail, (x, z) => {
+      const hit = castDownModel(x, world.floorY + 2.4, z, 8), el = hit && site.elementOfHit(hit);
+      return el && el.group !== "buildings" ? { y: hit.point.y, kind: el.kind } : null;
+    }, trees ? trees.list : [], { coarse: COARSE });
   }
   // What stands up (buildings, roofs, canopies, trees, every front's parts and the lamps) thins out by its normals
   // where it comes between you and the camera (seethrough.js); the ground, streets and squares never do.
@@ -251,11 +260,23 @@ let present = [];
     const { groups, kinds } = m.userData;
     if (solid(m.material) && ([...groups].some((g) => STANDING.has(g)) || (kinds.size && [...kinds].every((k) => /^platform_(canopy|post)$/.test(k))))) seeThrough(m.material);
   }
-  for (const m of [...(trees ? trees.meshes : []), ...(frontages ? frontages.meshes : []), ...(lamps ? lamps.meshes : []), ...(street ? street.meshes : [])]) if (solid(m.material)) seeThrough(m.material);
+  for (const m of [...(trees ? trees.meshes : []), ...(frontages ? frontages.meshes : []), ...(lamps ? lamps.meshes : []), ...(street ? street.meshes : []), ...(beds ? beds.meshes : [])]) if (solid(m.material)) seeThrough(m.material);
   applyEra(false);
   // P34's light rail: a tram on the line (the line is data; the timetable is ours).
   if (site.transit.length) tram = buildTram(scene, site.transit[0]);
   pigeons = buildPigeons(scene, pigeonSpots());
+  // The birds that live here, where the model says what its streets are planted with (Eastside).
+  if (beds) {
+    flock = buildBirds(scene, {
+      elements: site.elements, trees, beds: beds.beds, stalks: wetland ? wetland.stalks : [],
+      look: (x, z) => { const hit = castDownModel(x, world.floorY + 2.4, z, 8), el = hit && site.elementOfHit(hit); return el && el.group !== "buildings" ? { y: hit.point.y, kind: el.kind } : null; },
+      clear: (a, b) => { // no building between them, a little above the lower of the two
+        const from = new THREE.Vector3(a.x, Math.min(a.y, b.y) + 1.2, a.z), to = new THREE.Vector3(b.x, from.y, b.z), far = from.distanceTo(to);
+        const hit = site.raycastFirst(new THREE.Ray(from, to.sub(from).normalize()), far), el = hit && site.elementOfHit(hit);
+        return !el || el.group !== "buildings";
+      },
+    }, { coarse: COARSE });
+  }
   benches = placeBenches();
   benchSet = buildBenches(scene, benches);
   walkMask = await maskReady;
@@ -273,7 +294,7 @@ let present = [];
   director.crane();
   setupUI();
   $("loading").classList.add("hidden");
-  if (params.has("debug")) window.__walk = { bird, camera, site, benches, people, trees, frontages, get buildings() { return buildings; }, get lamps() { return lamps; }, get street() { return street; }, get walkMask() { return walkMask; }, surface, warp: warpTo, get sculptures() { return sculptures; }, get wetland() { return wetland; }, get tram() { return tram; }, get riding() { return riding; }, placeBird, get chorus() { return chorus; }, get talk() { return talk; }, eavesdrop, touch, tapAt, toggleFlows, get flows() { return flowLines && { model: flowModel, lines: flowLines }; }, get era() { return era; }, toggleEra,
+  if (params.has("debug")) window.__walk = { bird, camera, site, benches, people, trees, frontages, get buildings() { return buildings; }, get lamps() { return lamps; }, get street() { return street; }, get beds() { return beds; }, get flock() { return flock; }, get walkMask() { return walkMask; }, surface, warp: warpTo, get sculptures() { return sculptures; }, get wetland() { return wetland; }, get tram() { return tram; }, get riding() { return riding; }, placeBird, get chorus() { return chorus; }, get talk() { return talk; }, eavesdrop, touch, tapAt, toggleFlows, get flows() { return flowLines && { model: flowModel, lines: flowLines }; }, get era() { return era; }, toggleEra,
     state() { return { air: bird.air, onGround: bird.onGround, y: +bird.pos.y.toFixed(2), route: goal && goal.route, up: intent.up, down: intent.down, move: +intent.move.length().toFixed(2), holdDownFor: +holdDownFor.toFixed(2) }; },
     goTo(p) { goal = { point: new THREE.Vector3(p.x, p.y, p.z), el: null, stopDist: 0.6, land: true, arrived: () => { window.__arrived = (window.__arrived || 0) + 1; } }; }, director, get goal() { return goal; }, get tour() { return tour; }, get focus() { return focus; }, governor };
   renderer.setAnimationLoop(frame);
@@ -577,6 +598,7 @@ function surveyRoute(g) {
 function steerToGoal() {
   const g = goal;
   if (g.follow != null && people) g.point.copy(people.people[g.follow].pos); // a person walks on
+  if (g.bird != null) g.point.copy(flock.list[g.bird].pos);
   _tmp.subVectors(g.point, bird.pos);
   const horiz = Math.hypot(_tmp.x, _tmp.z);
   const reached = horiz < g.stopDist && (bird.air ? Math.abs(_tmp.y) < 1.2 : Math.abs(_tmp.y) < 0.6);
@@ -794,7 +816,11 @@ function indexTouchables() {
     box: new THREE.Box3(new THREE.Vector3(s.door.x - 1.2, 0, s.door.z - 1.2), new THREE.Vector3(s.door.x + 1.2, 2.6, s.door.z + 1.2)),
   }));
   shopTouchables = shopEls;
-  for (const el of [...site.elements, ...benchEls, ...shopEls]) {
+  const bedEls = (beds ? beds.beds : []).map((b) => ({
+    group: "beds", kind: "bed", plants: b.kinds, wall: b.wall >= 0, center: new THREE.Vector3(b.x, b.y + 0.5, b.z),
+    box: new THREE.Box3().setFromPoints(b.plants.map((p) => new THREE.Vector3(p.x, p.y + p.h, p.z))).expandByScalar(0.3),
+  }));
+  for (const el of [...site.elements, ...benchEls, ...shopEls, ...bedEls]) {
     if (!el.center || !(touchable(el) || el.kind === "bench")) continue;
     const b = el.box;
     for (let x = Math.floor(b.min.x / CELL); x <= Math.floor(b.max.x / CELL); x++)
@@ -805,9 +831,9 @@ function indexTouchables() {
       }
   }
 }
-const REACH = { open: [0.6, 1.2], marker: [1.8, 3.2], canopy: [1.3, 3.4], garden: [0.9, 1.5], nook: [1.1, 2.6] };
+const REACH = { open: [0.6, 1.2], bed: [0.7, 1.4], marker: [1.8, 3.2], canopy: [1.3, 3.4], garden: [0.9, 1.5], nook: [1.1, 2.6] };
 const reachOf = (el) => (el.kind === "bench" ? [0.9, 0.6] : /^(plaza|common|pocket|park|undecided)$/.test(el.kind) ? REACH.open
-  : el.kind === "roof_garden" ? REACH.garden : el.kind === "wall_niche" ? REACH.nook
+  : el.kind === "bed" ? REACH.bed : el.kind === "roof_garden" ? REACH.garden : el.kind === "wall_niche" ? REACH.nook
   : el.kind.startsWith("canopy") ? REACH.canopy : REACH.marker);
 const PERSON_REACH = 3;
 const personEls = [];
@@ -818,6 +844,16 @@ function personEl(i) {
   el.center.set(p.pos.x, p.pos.y + 1.1, p.pos.z);
   el.box.min.set(p.pos.x - 0.3, p.pos.y, p.pos.z - 0.3);
   el.box.max.set(p.pos.x + 0.3, p.pos.y + 1.8, p.pos.z + 0.3);
+  return el;
+}
+const BIRD_REACH = 2.6;
+const birdEls = [];
+/** Another bird as a touchable, like a person: one stable object each. */
+function birdEl(i) {
+  const b = flock.list[i], el = birdEls[i] || (birdEls[i] = { kind: "bird", group: "birds", bird: i, name: b.name, center: new THREE.Vector3(), box: new THREE.Box3() });
+  flock.headOf(i, el.center);
+  el.box.min.copy(b.pos).addScalar(-0.15);
+  el.box.max.copy(el.center).addScalar(0.15);
   return el;
 }
 /** The nearest point of an element's own surface in the model to `p` (within 30 m), or null (a tree, a person). */
@@ -841,6 +877,7 @@ function nearestOn(el, p, out) {
   return found ? out : null;
 }
 function anchorOf(el, out) {
+  if (el.kind === "bird") return flock.headOf(el.bird, out).add(_tmp2.set(0, 0.16, 0));
   if (el.kind === "person") return people.headOf(el.person, out).add(_tmp2.set(0, 0.3, 0));
   const b = el.box;
   if (/^(plaza|common|pocket|park|undecided)$/.test(el.kind)) {
@@ -849,6 +886,7 @@ function anchorOf(el, out) {
     if (out.distanceTo(bird.pos) < 0.6) out.copy(el.center).setY(b.max.y + 0.35);
     return out;
   }
+  if (el.kind === "bed") return out.set(clamp(bird.pos.x, b.min.x, b.max.x), b.max.y + 0.05, clamp(bird.pos.z, b.min.z, b.max.z));
   if (el.group === "activity") return out.set(el.center.x, b.max.y + 0.25, el.center.z);
   return out.copy(el.center).setY(b.max.y + 0.05);
 }
@@ -885,6 +923,17 @@ function reachScan() {
       // Someone right beside you is the likeliest thing you meant.
       found.push({ el, score: dh * 0.6 - 1.2 - facing * 0.5 });
     }
+  }
+  if (flock) {
+    flock.list.forEach((b, i) => {
+      if (!b.near || b.state !== "rest" || b.down > 0) return;
+      const dh = Math.hypot(b.pos.x - bird.pos.x, b.pos.z - bird.pos.z), dy = Math.abs(b.pos.y - bird.pos.y);
+      if (dh > BIRD_REACH || dy > 1.8) return;
+      const el = birdEl(i);
+      _tmp.subVectors(el.center, bird.pos).setY(0);
+      const facing = _tmp.lengthSq() > 0.01 ? _tmp.normalize().dot(_fwd) : 1;
+      found.push({ el, score: dh * 0.6 + dy * 0.3 - 1.4 - facing * 0.5 });
+    });
   }
   found.sort((a, b) => a.score - b.score);
   // Hold steady: keep the current focus unless something is clearly better.
@@ -924,6 +973,7 @@ function touch(el, { look = true } = {}) {
   if (!el) { sparrow.chirp(); sound.chirp(); return; } // nothing in reach: a chirp anyway
   if (el.kind === "bench") { hopOnto(el.bench); return; }
   if (el.kind === "person") { eavesdrop(el.person); return; }
+  if (el.kind === "bird") { meetBird(el); return; }
   lastInputT = t;
   const lines = answerOf(el);
   logLine(lines[0], "what");
@@ -956,7 +1006,7 @@ function touch(el, { look = true } = {}) {
   if (/^(plaza|common|pocket|park|undecided)$/.test(k) || k === "wall_niche") {
     sparrow.sit(true); sound.sit();
     setTimeout(() => { sparrow.chirp(); sound.chirp(); }, 700);
-  } else if (k === "roof_garden") {
+  } else if (k === "roof_garden" || k === "bed") {
     sound.rustle();
     sparrow.peck();
     setTimeout(() => sparrow.peck(), 450);
@@ -969,6 +1019,29 @@ function touch(el, { look = true } = {}) {
     sparrow.chirp(); sound.chirp();
   }
   if (el.center && look) director.frame(el);
+}
+/** You chirp at another bird, and it sings back. */
+let birdNote = false;
+function meetBird(el) {
+  lastInputT = t;
+  const b = flock.list[el.bird], [what, about] = answerOf(el);
+  logLine(what, "what");
+  logLine(about, "pattern");
+  if (!birdNote) { birdNote = true; logLine("The birds, their sizes and their songs are from Dawn Chorus, at jason-edelman.org/dawn-chorus.", "note"); }
+  sparrow.chirp(); sound.chirp();
+  flock.greet(el.bird, bird);
+  setTimeout(() => sound.song(b.B.voice, 0.9), 450);
+}
+/** Now and then, a bird near you sings. */
+let nextSong = 6;
+function birdsong() {
+  if (t < nextSong || talk) return;
+  nextSong = t + 5 + Math.random() * 9;
+  const i = flock.singer(bird.pos);
+  if (i < 0) return;
+  const b = flock.list[i];
+  b.sing = 1.2;
+  sound.song(b.B.voice, 0.55 * (1 - b.pos.distanceTo(bird.pos) / 34));
 }
 function interact() { touch(focus); }
 
@@ -1075,6 +1148,18 @@ function tapAt(x, y) {
     pingAt(goal.point);
     return;
   }
+  // Another bird: its flock waits for you, and it sings when you get there.
+  const other = pickBird(x, y, hit ? hit.distance : Infinity);
+  if (other >= 0) {
+    if (tour) endTour("You take it from here.");
+    lastInputT = t;
+    const el = birdEl(other);
+    if (focus === el) { touch(el); return; }
+    flock.wait(other, 25);
+    goal = { point: flock.list[other].pos.clone(), el, bird: other, stopDist: 1.2, land: true, autoTouch: true, arrived: () => touch(birdEl(other)) };
+    pingAt(goal.point);
+    return;
+  }
   let point, el = null;
   if (hit) { point = hit.point.clone(); el = hit.el; }
   else {
@@ -1135,6 +1220,19 @@ function pickPerson(x, y, wall, tight = null) {
     const d = Math.hypot(sx - x, sy - y);
     if (d < bestD) { bestD = d; best = i; }
   }
+  return best;
+}
+/** The bird nearest a tap on screen, as pickPerson; only as far off as you could make one out. */
+function pickBird(x, y, wall) {
+  let best = -1, bestD = COARSE ? 34 : 18;
+  (flock ? flock.list : []).forEach((b, i) => {
+    if (!b.near || b.state !== "rest" || b.down > 0) return;
+    const dist = camera.position.distanceTo(flock.headOf(i, _headScreen));
+    if (dist > 40 || dist > wall + 0.6) return;
+    _headScreen.project(camera);
+    const d = Math.hypot((_headScreen.x + 1) / 2 * innerWidth - x, (1 - _headScreen.y) / 2 * innerHeight - y);
+    if (_headScreen.z <= 1 && d < bestD) { bestD = d; best = i; }
+  });
   return best;
 }
 const ping = { mesh: null, t: -10 };
@@ -1773,6 +1871,7 @@ function frame() {
   if (frontages && eraHides("detail")) for (const m of frontages.meshes) m.visible = false;
   if (lamps) lamps.update(camera);
   if (street) street.update(camera);
+  if (beds) beds.update(t, camera);
   if (flowLines) flowLines.update(t, dt);
   waterTime.value = t;
   if (wetland) wetland.update(t);
@@ -1789,6 +1888,10 @@ function frame() {
     setTimeout(() => { sparrow.peck(); sound.chirp(); }, 500);
   }
   const burst = pigeons.update(dt, t, bird, camera.position);
+  if (flock) {
+    if (flock.update(dt, t, bird, camera.position)) sound.flutter();
+    birdsong();
+  }
   if (burst) { sound.flutter(); if (Math.random() < 0.5) setTimeout(() => sound.coo(), 400); }
   director.update(dt);
   world.follow(camera);

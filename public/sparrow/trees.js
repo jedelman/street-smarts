@@ -202,7 +202,7 @@ function plantGrove(scene, { crowns, trunks, base }, elements, groundAt, shadowT
   for (let i = 0; i < crowns.count; i++) {
     crowns.getMatrixAt(i, m);
     m.decompose(p, q, s);
-    const el = elements[base + i] || null, of = treeOf({ at: p.toArray(), half: s.toArray(), kind: el?.kind, dbh: el?.floors, clumps: shapes[i] });
+    const el = elements[base + i] || null, of = treeOf({ at: p.toArray(), half: s.toArray(), kind: el?.kind, dbh: el?.floors, species: el?.typology, clumps: shapes[i] });
     const { x, y, R, T } = of.spec, leaf = new THREE.Color(FORM_COLORS.grove), bark = new THREE.Color(of.bark);
     if (crowns.instanceColor) crowns.getColorAt(i, leaf);
     const grown = growTree(of.spec);
