@@ -174,6 +174,11 @@ if has_scenario clean_baseline; then
   echo "==> measuring clean_baseline for the landing page's numbers"
   "$VENV_DIR/bin/python" tools/vibe-render/plan_numbers.py "$OUT_DIR/clean_baseline.json" "$OUT_DIR/clean_baseline.glb" \
     > "$OUT_DIR/clean_baseline_numbers.json"
+  # Where its rain would go, and how much ground there is between the buildings to pay for
+  # (adds "site" to the numbers above; read.html's #rain and #ground-cost).
+  echo "==> running the rain over clean_baseline"
+  "$VENV_DIR/bin/python" tools/vibe-render/rain.py "$OUT_DIR/clean_baseline.json" "$OUT_DIR/clean_baseline_numbers.json" \
+    "$OUT_DIR/clean_baseline_rain_numbers.json" "$OUT_DIR/clean_baseline_rain.png" > /dev/null
 fi
 
 echo "==> done. Renders in $OUT_DIR/"

@@ -31,6 +31,12 @@ export const A = {
   ],
   homesBuildPsf: (220 + 375) / 2, taxRate: 1.23 / 100,                 // RLB Q3 2026 (Charlotte multifamily, hard); City of Norfolk
   officeBuildPsf: (265 + 370) / 2,                                     // RLB Q3 2026 (Charlotte secondary offices, hard)
+  // The ground between the buildings, low to high (siteWorks below). The city's own street contracts at St. Paul's, water,
+  // sewer and drains included; the surfaces and trees from the Ghent page's sourced price list (sites/ghent-streets/streetprices.json).
+  streetFt: [16285973 / 2750, 60.6e6 / 7000],                          // St. Paul's phase 1 (VDOT, 2,750 ft); phase 2 (7,000 ft, a bridge and a signal too)
+  paverSf: [18.25, 32.51], plantSf: [7, 16], treeEach: [566, 1522], takeUpSy: [13.08, 30.80], // streetprices.json
+  greenSf: [7, 25e6 / (9 * 43560)],                                    // planting alone; Norfolk's Blue/Greenway, $25M for nine acres of wetland
+  roofSf: [1.5, 6],                                                    // $1 to $4 more than an ordinary roof (Habitat, 2012), raised by half for prices since
   walkup: [31.8, 42.0, 26.2], downtown: [15.9, 69.7, 14.5],            // C&W / Places Platform, Reimagining Cities, p. 75 and summary
   shopSf: 900, livingWage: 47273, margin: 0.311,                       // ours; MIT; Census ARTS 2022
   granby: 55e6,                                                        // Downtown Norfolk Council, FY2023
@@ -49,6 +55,30 @@ export function ann(r, y) { return r ? r / (1 - Math.pow(1 + r, -y)) : 1 / y; }
 export function borrowFactor(city) { return city * ann(A.cityRate, A.stackYears) + (1 - city) * ann(A.seniorRate, A.stackYears); }
 
 /**
+ * What the ground between the buildings would cost, [low, high] by part: the streets with their pipes, the lanes, squares
+ * and courts, the greens dug and planted to hold water, roofs that hold rain back, trees, and the mall's paving taken up.
+ * Needs the "site" measurements rain.py adds to `n`; null without them. No soil, contamination or land in it.
+ */
+export function siteWorks(n) {
+  const s = n.site;
+  if (!s) return null;
+  const at = (q, price) => price.map((p) => q * p);
+  const parts = {
+    streets: at(s.main_street_m / 0.3048, A.streetFt),
+    paving: at((s.lane_m2 + s.square_m2 + s.court_m2) * SF, A.paverSf),
+    greens: at(s.green_m2 * SF, A.greenSf),
+    roofs: at(s.held_roof_m2 * SF, A.roofSf),
+    planting: at(s.edge_m2 * SF, A.plantSf).map((v, i) => v + n.trees * A.treeEach[i]),
+    takeUp: at(s.paving_today_m2 * SF / 9, A.takeUpSy),
+  };
+  const add = (keys) => [0, 1].map((i) => keys.reduce((t, k) => t + parts[k][i], 0));
+  return { parts, total: add(Object.keys(parts)), water: add(["greens", "roofs"]) };
+}
+
+/** The share of `cost` that has to come as grants for `noi` to carry the rest, the city lending a third of it. */
+export function freeShare(noi, cost) { return Math.max(0, 1 - noi / (borrowFactor(0.35) * cost)); }
+
+/**
  * The whole plan, from plan_numbers.py's measurements `n`: floor areas, what it costs, what it
  * earns at today's rents, the rate that pays it off, the grants and credits it needs, homes,
  * people, desks, what they spend nearby, and its property tax.
@@ -59,8 +89,9 @@ export function whole(n) {
   const cost = { homes: liveSf * A.homesBuildPsf * (1 + A.softShare), work: workSf * A.officeBuildPsf * (1 + A.softShare), shops: playSf * A.buildPsf * (1 + A.softShare) };
   cost.total = cost.homes + cost.work + cost.shops + A.landPaid;
   const noi = {
-    homes: liveSf * A.aptPsfMo * 12 * (1 - A.aptVac) * (1 - A.aptOpex),
-    work: workSf * A.officeRent * (1 - A.officeVac) * (1 - A.officeOpex),
+    // rent is asked on the home, not on the stairs, halls and walls around it: the usable share
+    homes: liveSf * A.usable * A.aptPsfMo * 12 * (1 - A.aptVac) * (1 - A.aptOpex),
+    work: workSf * A.usable * A.officeRent * (1 - A.officeVac) * (1 - A.officeOpex),
     shops: n.shop_fronts * A.shopSf * A.shopNet * (1 - A.shopVac),
   };
   noi.total = noi.homes + noi.work + noi.shops;
@@ -69,7 +100,7 @@ export function whole(n) {
   const homes = liveSf * A.usable / A.homeSf, desks = (n.work_m2 || 0) * A.usable / A.m2PerDesk;
   return {
     floorSf, upperSf, liveSf, workSf, playSf, cost, noi, payRate: lo,
-    freeNeed: Math.max(0, 1 - noi.total / (borrowFactor(0.35) * cost.total)),
+    freeNeed: freeShare(noi.total, cost.total), site: siteWorks(n),
     homes, people: homes * A.perHome, desks,
     spend: homes * A.spendPerHome, deskSpend: desks * A.deskWeek * A.deskWeeks,
     sewageGpd: homes * A.perHome * A.gpdPerson + desks * A.gpdDesk, // wastewater, gallons a day, at design flows
