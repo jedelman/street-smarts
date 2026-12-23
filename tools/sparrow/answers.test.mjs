@@ -18,6 +18,17 @@ test("readElements unpacks the interned table", () => {
   assert.deepEqual(readElements(null), []);
 });
 
+test("the sunk greens' stone says what it is and what it's for", () => {
+  const nouns = { channel: "stone channel", ramp: "stone path down", pier: "bridge's stone pier", culvert: "stone culvert", throat: "stone culvert" };
+  for (const [kind, noun] of Object.entries(nouns)) {
+    const e = el("plazas", kind, `MILITARY_CIRCLE_ASSEMBLED_BLOCK_1_4_long_park_${kind}_0`);
+    assert.equal(nounOf(e), noun);
+    assert.ok(answerOf(e), `${kind} has something to say`);
+  }
+  assert.match(JSON.stringify(answerOf(el("plazas", "channel", "X_channel_0"))), /rain/);
+  assert.match(arrivalOf(el("plazas", "ramp", "X_ramp_0")), /lawn/);
+});
+
 test("open spaces are credited to whoever carved them, not their whole lineage", () => {
   // Real ids from clean_baseline (seed 42).
   assert.deepEqual(patternsOf(el("plazas", "plaza", "MILITARY_CIRCLE_ASSEMBLED_BLOCK_1_p61_new_sq0")), [61]);

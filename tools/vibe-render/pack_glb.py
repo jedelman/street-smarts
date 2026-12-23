@@ -377,7 +377,7 @@ CROWN_DEPTH = 1.0 - float(unit_crown()[0][:, 1].min())  # the unit crown's own d
 def tree_instances(trees, colors=None):
     """Per-tree transforms for `unit_crown` and `unit_trunk`, glTF axes (Y up,
     -Z north). `trees` are dicts with local metres `x`, `y` (east, north),
-    `height_m`, `crown_radius_m`, `form`, `id`, and `crown_base_m` where it's known (else the form's own depth). Returns a dict of float32
+    `height_m`, `crown_radius_m`, `form`, `id`, `z` where the ground it stands on is off the level, and `crown_base_m` where it's known (else the form's own depth). Returns a dict of float32
     arrays: crown_t, crown_s, trunk_t, trunk_s (n, 3), rot (n, 4), color (n, 3,
     linear). `colors` maps a form to its sRGB crown colour, over TREE_CROWN_COLORS."""
     palette = {**TREE_CROWN_COLORS, **(colors or {})}
@@ -390,10 +390,10 @@ def tree_instances(trees, colors=None):
         if t.get("crown_base_m") is not None:  # measured: from the tree's top down to where its branches start
             tall = (h - t["crown_base_m"]) / CROWN_DEPTH / r
         cy = h - tall * r
-        out["crown_t"][i] = (t["x"], cy, -t["y"])
+        out["crown_t"][i] = (t["x"], cy + t.get("z", 0.0), -t["y"])
         out["crown_s"][i] = (wide * r, tall * r, wide * r)
         tw = (0.24 + 0.06 * r) if t["form"] == "cypress" else (0.14 + 0.05 * r)
-        out["trunk_t"][i] = (t["x"], TRUNK_BASE_Y, -t["y"])
+        out["trunk_t"][i] = (t["x"], TRUNK_BASE_Y + t.get("z", 0.0), -t["y"])
         out["trunk_s"][i] = (tw, cy - TRUNK_BASE_Y, tw)
         yaw = 2 * np.pi * _hash01(t["id"], "yaw")
         out["rot"][i] = (0, np.sin(yaw / 2), 0, np.cos(yaw / 2))
@@ -595,6 +595,21 @@ def add_streets_file(path, streets):
         return
     gltf, bin_chunk = read_glb(path)
     write_glb(path, add_streets(gltf, streets), bin_chunk)
+
+
+def add_sunk(gltf, outlines, land):
+    """Where the ground goes down below the land around it (the greens), so the walk can leave its ground disc open there:
+    each outline as [x, z, x, z, ...], and `land`, the height the disc stays at."""
+    gltf["nodes"][0]["extras"]["streetSmarts"]["sunk"] = {
+        "version": 1, "land": round(land, 3), "rings": [[c for x, y in ring for c in (round(x, 2), round(-y, 2))] for ring in outlines]}
+    return gltf
+
+
+def add_sunk_file(path, outlines, land):
+    if not outlines:
+        return
+    gltf, bin_chunk = read_glb(path)
+    write_glb(path, add_sunk(gltf, outlines, land), bin_chunk)
 
 
 def pack_file(in_path, out_path=None, elements_by_name=None):

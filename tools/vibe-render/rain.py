@@ -21,8 +21,14 @@ The method is the ordinary one for a first look, and only that:
     roof to the ground beside it.
   - What's let out: no faster than a meadow this size would shed today's ten-year storm. That's our bar, not the law's:
     Norfolk asks that a ten-year storm leave no faster than it does today ("city_rule" in the output).
-What isn't here: pipes (the city doesn't publish them), the water table (nobody has published a boring), soaking in below
-the greens (counted as none), and water arriving from next door.
+  - How deep the greens have to be: a channel has to fall on its way, so the farther the water walks, the lower the green
+    that catches it. A swale stops working when the water table comes up into it, so depth is the thing to save. Three
+    ways to get the water there are compared ("water_table" in the output): grass channels; hard ones, of smooth stone or
+    concrete, which need less fall; and hard ones with the soil dug from each green spread over the low streets and lots
+    around it, so none is hauled away. The third is the plan's.
+What isn't here: pipes (the city doesn't publish them), where the water table is (nobody has published a boring, so the
+output says how much still fits at each depth it might be), soaking in below the greens (counted as none), and water
+arriving from next door.
 """
 
 import heapq
@@ -45,8 +51,13 @@ DT = 5            # minutes
 HARD, LAWN, MEADOW = 98, 80, 78
 ROOF_IN, ROOF_SHARE, ROOF_HOURS = 3.0, 0.75, 24   # ours: 3 inches on three quarters of each roof, let out over a day
 SINK, LEVEL_SHARE = 1.0 * FT, 0.75                # ours: a foot of water on three quarters of each lawn
+BANKED = 0.9                                      # ours: the share of a green's box that's dug, its banks left sloping
 RISE = 1.0 * FT                                   # ponds and marsh rise a foot: Delaware's draft standard, 2026
-GUTTER = 0.003                                    # ours: a channel falling 3 mm in every metre
+GRASS_FALL = 0.003                                # a grass channel, 3 mm in every metre: the least FHWA allows a gutter (HEC-22, 2024)
+STONE_FALL = 0.002                                # ours: a hard channel, 2 mm in every metre
+LINED_SY, HAUL_CY = 101, 47                       # Fairfax County's 2026 schedule: a paved ditch, 4 in. of concrete, a sq yd; soil hauled off and dumped, a cu yd
+STONE_N, ROUGH_N = 0.015, 0.032                   # Manning's n: concrete floated smooth is 0.014, stone masonry 0.032 (HEC-22)
+CHANNEL_DEEP = 0.3                                # ours: a foot deep, under a stone lid in the lanes
 KINDS = {"open": 1, "lane": 2, "stone": 3, "asphalt": 4, "square": 5, "court": 6, "yard": 7, "lawn": 8, "roof": 9, "marsh": 10, "water": 11}
 
 
@@ -76,8 +87,8 @@ class Plan:
         self.put(cover("marsh"), "marsh")
         self.put(cover("pond") + cover("stream"), "water")
         self.put([self.poly(b["polygon"]) for b in n["buildings"]], "roof")
-        inside = [LineString(self.xy(s["centerline"])).intersection(self.site).length for s in n["streets"] if s.get("surface") != "grass_pavers"]
-        self.main_street_m = sum(inside)
+        length = lambda lane: sum(LineString(self.xy(s["centerline"])).intersection(self.site).length for s in n["streets"] if (s.get("surface") == "grass_pavers") == lane)
+        self.main_street_m, self.lane_m = length(False), length(True)
 
     def xy(self, ring):
         return [((p["lng"] - self.lng_w) * self.kx, (self.lat_n - p["lat"]) * self.ky) for p in ring]
@@ -123,6 +134,7 @@ def catchments(plan):
     ids, count = nd.label(nd.binary_closing(green, iterations=2) & on)
     size = nd.sum(ids > 0, ids, range(1, count + 1)) * STEP**2
     dist, own = np.full(lab.shape, np.inf), np.zeros(lab.shape, int)
+    down = np.full(lab.shape, -1)   # the cell each one's water goes to next
     queue = []
     for i, j in zip(*np.nonzero(ids)):
         if size[ids[i, j] - 1] >= 800:
@@ -138,7 +150,7 @@ def catchments(plan):
             for di, dj, s in ((1, 0, 1), (-1, 0, 1), (0, 1, 1), (0, -1, 1), (1, 1, 1.4142), (-1, -1, 1.4142), (1, -1, 1.4142), (-1, 1, 1.4142)):
                 a, b = i + di, j + dj
                 if 0 <= a < lab.shape[0] and 0 <= b < lab.shape[1] and ok[a, b] and d + s * STEP < dist[a, b]:
-                    dist[a, b], own[a, b] = d + s * STEP, own[i, j]
+                    dist[a, b], own[a, b], down[a, b] = d + s * STEP, own[i, j], i * lab.shape[1] + j
                     heapq.heappush(queue, (dist[a, b], a, b))
 
     spread(on & ~roof)
@@ -156,16 +168,97 @@ def catchments(plan):
     for p in sorted({int(v) for v in np.unique(own) if v}):
         m, me = own == p, ids == p
         area = lambda where, *ks: float((where & np.isin(lab, [KINDS[k] for k in ks])).sum() * cell)
-        inlet = np.percentile(z[me].mean() - (z[m] - GUTTER * dist[m]), 95)
         out.append({
             "roof": area(m, "roof"), "hard": area(m, "lane", "stone", "asphalt", "square", "court"),
             "soft": area(m, "open", "yard", "lawn"), "wet": area(m, "marsh", "water"),
             "lawn_m2": area(me, "lawn"), "pond_m2": area(me, "marsh", "water"),
             "at": [float(np.nonzero(me)[1].mean() / lab.shape[1]), float(np.nonzero(me)[0].mean() / lab.shape[0])],
-            "farthest_m": float(dist[m].max()), "inlet_below_m": float(max(0, inlet)), "ground_m": float(z[me].mean()), "id": p,
+            "farthest_m": float(dist[m].max()), "ground_m": float(z[me].mean()), "id": p,
         })
     out.sort(key=lambda c: -(c["roof"] + c["hard"] + c["soft"] + c["wet"]))
-    return out, own, dist, z, on, shut_m2
+    return out, own, dist, z, on, shut_m2, down
+
+
+# ---- how deep each green has to be ----------------------------------------------------------------------------------
+def dug(cats, own, dist, z, fall):
+    """Each green's floor, metres below today's ground, low enough for 95% of what drains to it to reach a foot above it."""
+    out = []
+    for c in cats:
+        m = own == c["id"]
+        out.append(SINK + max(0.0, float(np.percentile(c["ground_m"] - (z[m] - fall * dist[m]), 95))))
+    return out
+
+
+def balanced(cats, own, dist, z, fall):
+    """The same, when the soil dug from each green raises the ground around it that's too low to drain: the shallowest floor
+    whose own soil is enough. Returns (floors, how far each cell of the site is raised, cubic metres moved)."""
+    floors, lift, moved = [], np.zeros(z.shape), 0.0
+    for c in cats:
+        m = (own == c["id"]) & (dist > 0)
+        need = lambda d: np.maximum(0, c["ground_m"] - (d - SINK) + fall * dist[m] - z[m])
+        lo, hi = 0.0, 3.0
+        for _ in range(40):
+            d = (lo + hi) / 2
+            lo, hi = (d, hi) if need(d).sum() * STEP**2 > (c["lawn_m2"] + c["pond_m2"]) * d * BANKED else (lo, d)
+        floors.append(hi)
+        lift[m] = need(hi)
+        moved += float(lift[m].sum() * STEP**2)
+    return floors, lift, moved
+
+
+def flows(plan, own, dist, on, down):
+    """The rush through each cell in the design storm, cubic metres a second, the roofs holding their share back."""
+    lab = plan.lab[STEP * PX // 2 :: STEP * PX, STEP * PX // 2 :: STEP * PX]
+    rain = storm(10, RAIN["future_factor"])
+    peak = lambda q: spread_out(q, 10).max() / (DT * 60)
+    hard, lawn, held = peak(runoff(rain, HARD)), peak(runoff(rain, LAWN)), peak(through_a_roof(rain, ROOF_IN, ROOF_HOURS)[0])
+    rate = np.where(np.isin(lab, [KINDS[k] for k in ("open", "yard", "lawn")]), lawn, hard)
+    rate = np.where(lab == KINDS["roof"], (1 - ROOF_SHARE) * hard + ROOF_SHARE * held, rate) * on * STEP**2
+    q, to = rate.ravel().copy(), down.ravel()
+    for k in np.argsort(-np.where(np.isfinite(dist), dist, -1), axis=None, kind="stable"):
+        if to[k] >= 0:
+            q[to[k]] += q[k]
+    q = q.reshape(own.shape)
+    assert abs(q[(dist == 0) & on].sum() - rate.sum()) < 0.01 * rate.sum(), "some of the rain got lost on its way to a green"
+    return q
+
+
+def channel_width(q, n=STONE_N):
+    """How wide a channel CHANNEL_DEEP deep has to be to carry q brim full (Manning), a foot at least."""
+    w = 0.3
+    while w < 9:
+        area = w * CHANNEL_DEEP
+        if area * (area / (w + 2 * CHANNEL_DEEP)) ** (2 / 3) * STONE_FALL**0.5 / n >= q:
+            break
+        w += 0.05
+    return w
+
+
+def mouths(cats, own, dist, on, q, apart=26.0):
+    """Where the channels come into each green: the cells just outside it that carry the most, those within `apart` metres
+    of a bigger one joined to it. Site metres (x east from the west edge, y south from the north), the rush and the width."""
+    out = []
+    for k, c in enumerate(cats):
+        at = [(q[i, j], (j + 0.5) * STEP, (i + 0.5) * STEP) for i, j in zip(*np.nonzero((own == c["id"]) & (dist > 0) & (dist < 1.5 * STEP)))]
+        near = []
+        for f, x, y in sorted(at, reverse=True):
+            joined = next((g for g in near if math.hypot(g["x"] - x, g["y"] - y) < apart), None)
+            if joined:
+                joined["q"] += f
+            elif f > 0.012:
+                near.append({"green": k, "x": x, "y": y, "q": f})
+        out += [{**g, "width_m": channel_width(g["q"])} for g in near if g["q"] > 0.05]
+    return out
+
+
+def still_fits(cats, floors, rows, table):
+    """How much of a storm's water (rows, from one()) the greens still hold with the water table `table` metres below today's
+    ground: whatever of the foot above a floor is already under water holds nothing."""
+    fits = 0.0
+    for c, d, r in zip(cats, floors, rows):
+        left = min(SINK, max(0.0, SINK - (d - table)))
+        fits += min(r["need"], c["pond_m2"] * left + c["lawn_m2"] * left * LEVEL_SHARE)
+    return round(fits / sum(r["need"] for r in rows), 3)
 
 
 # ---- storms ---------------------------------------------------------------------------------------------------------
@@ -268,12 +361,34 @@ def draw(plan, own, cats, path):
     Image.fromarray(np.dstack([rgb, alpha]), "RGBA").resize((plan.w * PX * 3 // 4, plan.h * PX * 3 // 4), Image.LANCZOS).save(path, optimize=True)
 
 
+def greens_for(n):
+    """What the 3D model needs: how far each park's floor lies below the street beside it, metres, by the park's id; and where
+    the channels come in, as (lng, lat, width, green's own id list)."""
+    plan = Plan(n)
+    cats, own, dist, z, on, _, down = catchments(plan)
+    floors, lift, _ = balanced(cats, own, dist, z, STONE_FALL)
+    below = {}
+    for c, d in zip(cats, floors):
+        beside = (own == c["id"]) & (dist > 0) & (dist <= 3 * STEP)
+        below[c["id"]] = float(np.median((z + lift)[beside]) - (c["ground_m"] - d))
+    parks = {}
+    for o in n["open_space"]:
+        if o["kind"] != "park":
+            continue
+        p = plan.poly(o["polygon"]).representative_point()
+        i, j = int(p.y / STEP), int(p.x / STEP)
+        if dist[i, j] == 0:
+            parks[o["id"]] = below[own[i, j]]
+    ins = [(plan.lng_w + g["x"] / plan.kx, plan.lat_n - g["y"] / plan.ky, g["width_m"]) for g in mouths(cats, own, dist, on, flows(plan, own, dist, on, down))]
+    return parks, ins
+
+
 def main(nbhd_path, numbers_path, out_path, map_path):
     n = json.loads(pathlib.Path(nbhd_path).read_text())
     plan = Plan(n)
     a = plan.areas()
     site = sum(a.values())
-    cats, own, dist, z, on, shut_m2 = catchments(plan)
+    cats, own, dist, z, on, shut_m2, down = catchments(plan)
     today = RAIN["today"]
     storms = [(1, 1.0), (10, 1.0), (10, RAIN["future_factor"]), (100, 1.0), (100, RAIN["future_factor"])]
     cap = meadow_peak(10)
@@ -294,12 +409,20 @@ def main(nbhd_path, numbers_path, out_path, map_path):
     mall10 = spread_out(today["green_share"] * runoff(storm(10), LAWN) + (1 - today["green_share"]) * runoff(storm(10), HARD), 15).max()
     rule = tally(one(cats, storm(10), mall10, False, False))   # Norfolk's own test: a ten-year storm, let out no faster than today's
     design = one(cats, storm(10, RAIN["future_factor"]), cap, True, True)
+    grass, stone = dug(cats, own, dist, z, GRASS_FALL), dug(cats, own, dist, z, STONE_FALL)
+    floors, lift, soil_m3 = balanced(cats, own, dist, z, STONE_FALL)
+    grass_soil = balanced(cats, own, dist, z, GRASS_FALL)[0]
+    q = flows(plan, own, dist, on, down)
+    ins = mouths(cats, own, dist, on, q)
+    big = max(ins, key=lambda g: g["q"])
+    lanes = np.isin(plan.lab[STEP * PX // 2 :: STEP * PX, STEP * PX // 2 :: STEP * PX], [KINDS[k] for k in ("lane", "stone", "asphalt", "square")]) & (q > 0.01)
+    typical = float(np.median([channel_width(v) for v in q[lanes]]))
     greens = [{
         "letter": chr(65 + k), "serves_m2": round(c["roof"] + c["hard"] + c["soft"] + c["wet"]), "lawn_m2": round(c["lawn_m2"]), "pond_m2": round(c["pond_m2"]),
         "full": round(r["need"] / r["room"], 2), "farthest_m": round(c["farthest_m"]), "ground_ft": round(c["ground_m"] / FT, 1),
-        "floor_below_ft": round((c["inlet_below_m"] + SINK) / FT, 1),
+        "floor_below_ft": round(f / FT, 1), "floor_grass_ft": round(g / FT, 1), "channels": sum(m["green"] == k for m in ins),
         "at": [round(v, 3) for v in c["at"]],
-    } for k, (c, r) in enumerate(zip(cats, design))]
+    } for k, (c, r, f, g) in enumerate(zip(cats, design, floors, grass))]
     numbers = json.loads(pathlib.Path(numbers_path).read_text())
     numbers["site"] = {
         "area_m2": round(site), "main_street_m": round(plan.main_street_m), "lane_m2": round(a["lane"]), "square_m2": round(a["square"]), "court_m2": round(a["court"]),
@@ -314,6 +437,14 @@ def main(nbhd_path, numbers_path, out_path, map_path):
         "shut_courts": len(shut_m2), "shut_courts_m2": round(float(shut_m2.sum())),
         "roof_in": round(through_a_roof(storm(10, RAIN["future_factor"]), ROOF_IN, ROOF_HOURS)[1] / IN, 1), "roof_psf": round(ROOF_IN * 5.2, 1),
         "city_rule": rule, "storms": results, "greens": greens,
+        "water_table": [{"ft": t, "grass": still_fits(cats, grass, design, t * FT), "grass_and_soil": still_fits(cats, grass_soil, design, t * FT), "stone": still_fits(cats, stone, design, t * FT),
+                         "stone_and_soil": still_fits(cats, floors, design, t * FT)} for t in (1, 2, 3, 4)],
+        "channels": {"count": len(ins), "deep_in": round(CHANNEL_DEEP / IN), "typical_in": round(typical / IN),
+                     "widest_ft": round(big["width_m"] / FT, 1), "rough_ft": round(channel_width(big["q"], ROUGH_N) / FT, 1),
+                     "fps": round(big["q"] / (big["width_m"] * CHANNEL_DEEP) / FT, 1),
+                     "small_fps": round((typical * CHANNEL_DEEP / (typical + 2 * CHANNEL_DEEP)) ** (2 / 3) * STONE_FALL**0.5 / STONE_N / FT, 1),
+                     "lane_ft": round(plan.lane_m / FT), "lining_usd": round(plan.lane_m * (typical + 2 * CHANNEL_DEEP) / (3 * FT) ** 2 * LINED_SY, -4)},
+        "soil": {"m3": round(soil_m3), "haul_usd": round(soil_m3 / (3 * FT) ** 3 * HAUL_CY, -4), "raised_share": round(float((lift[on] > 0.02).mean()), 2), "most_in": round(float(np.percentile(lift[lift > 0.02], 95)) / IN)},
     }
     pathlib.Path(out_path).write_text(json.dumps(out) + "\n")
     draw(plan, own, cats, map_path)
