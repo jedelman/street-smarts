@@ -97,6 +97,9 @@
     color: var(--ink);
     white-space: nowrap;
   }
+  .voice-name { min-width: 0; overflow-wrap: anywhere; }  /* long pattern names wrap on a phone */
+  #generate-section label { max-width: 100%; }
+  #generate-section select { max-width: 100%; box-sizing: border-box; }
   .voice-value.abstain { color: var(--abstain); font-style: italic; font-weight: normal; font-size: 0.95rem; }
   .voice-method {
     color: var(--ink);
