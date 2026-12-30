@@ -49,11 +49,12 @@ With `-Watch`, run `tools/place.mjs $WORK/place` again after a change to the pla
 The place isn't in the build. `serve.mjs` puts two lines into the game's page on its way out, and they load `public/place/page.js`, which cuts the plan and hands it over. Change the plan
 (`tools/ghent/build.py`) with the page open on `?watch`, and the street changes around you. How long each step took is in the browser's console, and in `window.streetSmarts`.
 
-**It has run in a real browser once,** on 2026-12-30, as a guest inside another project's already compiled web engine, so `web/build.sh` itself hasn't been run as it's written. Software drawing, 4 cores, no
+**It has run in a real browser,** on 2026-12-30, as a guest inside another project's already compiled web engine, so `web/build.sh` itself hasn't been run as it's written. Software drawing, 4 cores, no
 graphics card: it opened in 20 to 22 s, about 76 MB came down on the first visit, and a changed plan was on the street 3.6 s after it was saved. Not tried: a graphics card, a phone, a slow connection.
 
-In that run sunlit ground was nearly white. Browsers get Unreal's simpler renderer, which never paints the sky itself, so nothing lit the shade and the camera opened up too far. `Daylight` brings a sky dome now. With
-the same renderer on a desktop, the sky is within 4% of the full renderer's, and the street looks the same in both. It hasn't been seen in a real browser since.
+In the first run sunlit ground was nearly white. Browsers get Unreal's simpler renderer, which never paints the sky itself, so nothing lit the shade and the camera opened up too far. `Daylight` brings a sky dome now. With
+the same renderer on a desktop, the sky is within 4% of the full renderer's, and the street looks the same in both. A second browser run, the same day, showed lit shade and
+ground that's bright but no longer white.
 
 ## Not here yet
 
