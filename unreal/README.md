@@ -49,9 +49,12 @@ With `-Watch`, run `tools/place.mjs $WORK/place` again after a change to the pla
 The place isn't in the build. `serve.mjs` puts two lines into the game's page on its way out, and they load `public/place/page.js`, which cuts the plan and hands it over. Change the plan
 (`tools/ghent/build.py`) with the page open on `?watch`, and the street changes around you. How long each step took is in the browser's console, and in `window.streetSmarts`.
 
-**It hasn't been built for a browser yet.** What has been tried without that: the page's half in real Chromium, against a stand-in for the game (`tools/place.test.mjs`), and the game's half in Unreal on Linux, with another
-thread handing it Ghent the way a page does. The JavaScript between the two was compiled with Emscripten and handed a tile in Chromium, by hand, once. And one picture was taken with the simpler renderer that browsers get: paint, windows and railings are right,
-and sunlit ground is too bright.
+**It has run in a real browser,** on 2026-12-30, as a guest inside another project's already compiled web engine, so `web/build.sh` itself hasn't been run as it's written. Software drawing, 4 cores, no
+graphics card: it opened in 20 to 22 s, about 76 MB came down on the first visit, and a changed plan was on the street 3.6 s after it was saved. Not tried: a graphics card, a phone, a slow connection.
+
+In the first run sunlit ground was nearly white. Browsers get Unreal's simpler renderer, which never paints the sky itself, so nothing lit the shade and the camera opened up too far. `Daylight` brings a sky dome now. With
+the same renderer on a desktop, the sky is within 4% of the full renderer's, and the street looks the same in both. A second browser run, the same day, showed lit shade and
+ground that's bright but no longer white.
 
 ## Not here yet
 
@@ -65,7 +68,7 @@ The trees are plain far-off shapes, not the crowns the web walk grows. There are
 
 - In Chromium, without Unreal: all of Ghent cut in 2.7 s and handed over in 0.1 (151 MB). One changed square: 0.15 s.
 
-Not measured: the game in a browser, and a change that moves a building's outline (the plan's walking step runs again then).
+Not measured: a change that moves a building's outline (the plan's walking step runs again then).
 
 ## Things that cost time to find out
 
@@ -76,5 +79,9 @@ Not measured: the game in a browser, and a change that moves a building's outlin
 - Until a new square is solid, the old one stays solid and unseen. Otherwise you'd fall through a roof someone was repainting.
 - The game holds its materials from the moment it starts, so a script can't take one apart to remake it: Unreal stops on the spot. Make them where there are none.
 - `-es31` draws with the renderer a browser gets, on a desktop. On Linux, Unreal 5.9 then stops on its own check as it reads the sky's light back, unless you add `-dpcvars=r.SkyLight.RealTimeReflectionCapture=0`
-  (which darkens the shade). The web's graphics code asks for the right number of bytes, so it shouldn't happen there.
+  (`Daylight` then looks at the sky again itself each time the sun moves). The web's graphics code asks for the right number of bytes, so it shouldn't happen there.
+- That renderer needs a dome with a sky material on it, or the sky sends down no light. Unreal's warning about it is left out of finished builds. Epic's own dome has a 41 m radius and has to be scaled up 400
+  times. At its own size there was still something sky-colored up there, at about an eighth of the brightness.
+- One triangle kilometres long, under the street, showed through it in places, from 9 cm below. The plain land is cut into 120 m squares now.
+- To compare the light in two renderers, don't compare pictures: the camera adjusts itself to each. `"meter"` in a `-Pictures` list reads the light in nits, before the camera.
 - Sunlight in real lux needs `ExtendDefaultLuminanceRange`, or everything is white.
