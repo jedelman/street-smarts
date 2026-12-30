@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "carriage-house",
+  "title": "A carriage house",
+  "place": "a carriage house in Ghent, Norfolk, open to an August sunset",
+  "pipeline": "room",
+  "model": "model.glb",
+  "renderers": {},
+  "live": [],
+  "surface": [],
+  "views": false,
+  "birds": "In August, some of them would still be up north.",
+  "room": { "box": [[-8, -0.2, -6.5], [8, 5.6, 10.5]], "doorstep": [-0.6, 0.6, 7.8], "opening": { "at": [-6.5, 1.7, 12.5], "look": [-1.5, 3.1, 0] } },
+  "light": {
+    "skies": { "730": "evening-730.webp", "746": "evening-746.webp" },
+    "bottom": -5.625,
+    "turn": 26.9,
+    "far": [70, 170],
+    "sun": [280.65, 0.45],
+    "bird": [[1.5, 1.4], [1.0, 0.2]]
+  },
+  "eras": {
+    "key": "KeyR",
+    "start": "730",
+    "list": [
+      { "id": "730", "label": "7:30 pm", "note": "7:30, six minutes before sunset. R for sixteen minutes later." },
+      { "id": "746", "label": "7:46 pm", "note": "7:46. The sun's been down ten minutes and still lights the highest clouds from below. The lamps are nearly all the way up. R for 7:30." }
+    ]
+  },
+  "tours": [
+    {
+      "id": "carriage-house",
+      "title": "Show me around",
+      "note": "The street, the long table, the bar, the courtyard and the sunset.",
+      "stops": [{ "waypoint": "street" }, { "waypoint": "table" }, { "waypoint": "bar" }, { "waypoint": "courtyard" }, { "waypoint": "sunset" }],
+      "max": 5
+    }
+  ],
+  "spawn": { "waypoint": "street" }
+}

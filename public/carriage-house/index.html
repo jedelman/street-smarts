@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>street-smarts — A carriage house, as a bird</title>
+<meta name="description" content="A carriage house in Ghent, Norfolk, with its big doors open to an August sunset. Fly in as a house sparrow, and press R for sixteen minutes later.">
+<script>
+// A script that never arrives stops the walk without a word, and so do new and old files that meet in the middle of an
+// update. So: load the page again once, by itself, and if that doesn't help, say so. main.js sets `walkStarted` once
+// every script and the site's own list are here, or once it has said itself what's wrong. (The same lines on all three walks: tools/sparrow/boot.test.mjs.)
+(function () {
+  var KEY = "street-smarts-retry", done = false;
+  function started() { var l = document.getElementById("loading"); return !!window.walkStarted || !!(l && l.classList.contains("hidden")); }
+  function say(text) {
+    if (started()) return;
+    var p = document.getElementById("loading-msg"), b = document.getElementById("loading-again");
+    if (!p || !b) { addEventListener("DOMContentLoaded", function () { say(text); }); return; }
+    p.textContent = text; p.className = "err"; p.setAttribute("role", "alert"); b.hidden = false;
+  }
+  function failed() {
+    if (done || started()) return;
+    done = true;
+    var last = 0;
+    try { last = +sessionStorage.getItem(KEY) || 0; sessionStorage.setItem(KEY, String(Date.now())); } catch (e) { last = Date.now(); } // can't remember, so can't be sure of stopping
+    if (Date.now() - last > 60000) setTimeout(function () { if (!started()) location.reload(); }, 1000);
+    else say("Part of this page didn\u2019t arrive. Loading it again usually fixes that.");
+  }
+  addEventListener("error", function (e) {
+    var t = e.target;
+    if (t && t !== window) {
+      if (t.tagName === "SCRIPT") failed();
+      else if (t.tagName === "LINK" && t.rel === "stylesheet" && !t.dataset.again) setTimeout(function () { // the walk runs without it, so just ask for it again
+        var l = t.cloneNode(); l.dataset.again = "1"; t.parentNode.replaceChild(l, t);
+      }, 1000);
+    }
+    else if (String(e.filename || "").indexOf(location.origin + "/") === 0) failed();
+  }, true);
+  // A file can also start and never finish, which is no error at all: twelve seconds in which nothing more arrives.
+  // (Counted in ticks, not by the clock, so a laptop that slept isn't taken for one.)
+  var had = -1, still = 0, tick = setInterval(function () {
+    if (done || started()) { clearInterval(tick); return; }
+    var n = performance.getEntriesByType("resource").length;
+    if (n !== had) { had = n; still = 0; } else if (++still >= 12) failed();
+  }, 1000);
+  setTimeout(function () { if (!done) say("This is taking longer than it should. If it\u2019s stuck, load it again."); }, 20000);
+})();
+</script>
+<link rel="stylesheet" href="/sparrow/walk.css">
+<meta name="street-smarts-site" content="/sites/carriage-house/site.json">
+</head>
+<body>
+
+<canvas id="c" aria-label="A 3D model of a carriage house in Ghent, Norfolk, Virginia, at sunset, that you can walk and fly through as a bird"></canvas>
+
+<div class="hud">
+  <button type="button" id="menu-btn" aria-expanded="false" aria-controls="hud-menu">Carriage house</button>
+  <span class="hud-gap"></span>
+  <button type="button" id="era" hidden aria-pressed="false" title="Sixteen minutes later (R)">7:30 pm</button>
+  <button type="button" id="tour" aria-pressed="false" title="Show me around (T)">Tour</button>
+  <button type="button" id="mute" aria-pressed="false" title="Sound (M)" aria-label="Sound">&#9834;</button>
+</div>
+<nav id="hud-menu" class="hud-menu" aria-label="Menu" hidden>
+  <section>
+    <h2>Look around</h2>
+    <button type="button" id="help-btn" data-open="help" aria-pressed="false"><b>How to play</b><small>Keys, taps, and what's whose here</small></button>
+  </section>
+  <section>
+    <h2>Other places</h2>
+    <a href="/"><b>Eastside Commons</b><small>The old mall site, by its patterns</small></a>
+    <a href="/ghent/"><b>Ghent</b><small>The neighborhood, with its ground floors open</small></a>
+    <a href="/downtown/"><b>Downtown</b><small>As the Unsprawled model would fill it by 2100</small></a>
+  </section>
+</nav>
+<div id="flows-legend" hidden></div>
+<div id="iteration-note" hidden></div>
+
+<div id="intro" hidden role="dialog" aria-modal="true" aria-labelledby="intro-h">
+  <div class="box">
+    <h2 id="intro-h">You're a house sparrow</h2>
+    <p>This is a carriage house in Ghent, Norfolk, at 7:30 on an August evening. The big doors are open, and supper's on the table.</p>
+    <ul>
+      <li><b>Fly in</b> through the big doors, or over the Dutch door from the courtyard.</li>
+      <li><b>Press R</b>, or the <b>7:30 pm</b> button, for sixteen minutes later.</li>
+      <li><b>Show me around</b> ends at the sunset.</li>
+    </ul>
+    <p class="controls" id="intro-controls">WASD to hop, hold Space to fly, drag to look, <b>E</b> to touch, <b>R</b> for later.</p>
+    <div class="row">
+      <button type="button" class="go" id="intro-tour">Show me around</button>
+      <button type="button" id="intro-fly">Just fly</button>
+    </div>
+    <p class="fine">The room is a drawing, and nothing in it was measured. The street round it is Ghent as it stands. The hour and the clouds' heights are from a real evening, August 30, 2026. <b>How to play</b>, in the menu, says what's real and what's ours.</p>
+  </div>
+</div>
+<div id="hint"></div>
+<div id="log" aria-live="polite"></div>
+<div id="bubble" hidden><span id="bubble-text"></span></div>
+
+<button type="button" id="prompt" hidden><kbd>E</kbd><span id="prompt-text"></span></button>
+<div id="pad" aria-hidden="true">
+  <button type="button" id="btn-up" aria-label="Fly up">&#9650;</button>
+  <button type="button" id="btn-down" aria-label="Fly down">&#9660;</button>
+</div>
+
+<aside id="flyout" class="flyout" hidden aria-labelledby="flyout-title">
+  <header><h2 id="flyout-title"></h2><button type="button" id="flyout-close" aria-label="Close">&times;</button></header>
+  <div class="flyout-body">
+    <section data-panel="map" data-title="From above" hidden><canvas id="map-canvas" aria-hidden="true"></canvas><ul id="map-legend"></ul></section>
+    <section data-panel="tours" data-title="Tours" hidden><div id="tours-body"></div></section>
+    <section data-panel="iterations" data-title="Before and after" hidden><div id="its-body"></div></section>
+    <section data-panel="patterns" data-title="Patterns" hidden><ul id="met-list"></ul></section>
+    <section data-panel="help" data-title="You're a house sparrow" hidden>
+      <p class="keys-only"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to hop, <kbd>Shift</kbd> to hurry. <kbd>Space</kbd> hops; hold it to fly, and keep holding to climb. <kbd>C</kbd> to come down. <kbd>E</kbd> touches what's in reach; <kbd>T</kbd> starts the tour; <kbd>R</kbd> crosses between 7:30 and 7:46.</p>
+      <p class="touch-only">Tap to go there, drag to look, pinch to zoom. Hold &#9650; to fly, &#9660; to come down.</p>
+      <p><b>What's here.</b> A carriage house in Ghent, Norfolk. It's a drawing of a room, not a survey of one: nothing in it was measured, and nothing here is fit to build from.</p>
+      <p><b>The street.</b> The houses, lots, streets and trees round it are Ghent's as they stand, from the same sources as <a href="/ghent/">the Ghent walk</a>: the City of Norfolk's open data, a 2024 laser survey for the roofs and the treetops, and the City's street photographs for the fronts. They're drawn plainer here, without bricks or people. The leaves are green because it's August, and the grass between the lots and the street is ours.</p>
+      <p><b>The evening.</b> August 30, 2026, when the airfield at Naval Station Norfolk reported three layers of cloud at about this hour. The clouds hang at the heights it gave, and the sun is where it was: it set at 7:36, a little north of west. The clouds' shapes are ours. The sky's colors come from working out how sunlight passes through the air and the clouds; none were picked by hand.</p>
+      <p><b>The light.</b> Worked out once, for two moments, by following it from the sky and the lamps and round the room as it bounces; the walk draws the result. That's why your own shadow is the only one that moves. The street is far brighter than the room, so each is shown as eyes would settle to it. How bright the lamps are is ours: 60-watt bulbs, coming up as the sky goes down.</p>
+      <p><button type="button" id="intro-again" class="linklike">See the intro again</button></p>
+      <p>Add <code>?stats</code> to the address to see the frame rate.</p>
+    </section>
+  </div>
+</aside>
+
+<div id="loading"><div class="bird" aria-hidden="true">&#x1F426;</div><p id="loading-msg">Opening the doors&hellip;</p><button type="button" id="loading-again" onclick="location.reload()" hidden>Load it again</button></div>
+<div id="fade"></div>
+<div id="stats" hidden></div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "/lib/three-0.185.1/three.module.min.js",
+    "three/addons/": "/lib/three-0.185.1/addons/",
+    "three-mesh-bvh": "/lib/three-mesh-bvh-0.9.18/index.module.js"
+  }
+}
+</script>
+<script type="module" src="/sparrow/main.js"></script>
+</body>
+</html>

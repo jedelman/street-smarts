@@ -82,7 +82,7 @@ test("a storefront still grows glass (the generated plan's fronts are unchanged)
   assert.ok(parts.some((p) => p.k === "display"));
 });
 
-for (const id of ["eastside-commons", "ghent-streets"]) {
+for (const id of ["eastside-commons", "ghent-streets", "carriage-house"]) {
   test(`site bundle: ${id}`, () => {
     const site = json(`sites/${id}/site.json`);
     assert.equal(site.version, 1);
@@ -125,4 +125,23 @@ test("Ghent's showcase: every shot photographed, placed, and saying why it was c
     assert.ok(s.stand.length === 2 && s.look.length === 3 && s.stand.every(Number.isFinite) && s.look.every(Number.isFinite), `${s.id}: where to stand and look`);
     assert.ok(Array.isArray(s.why) && s.why.length && s.why[0].startsWith("Chosen"), `${s.id}: why it was chosen`);
   }
+});
+
+test("the carriage house: a model with its light painted on, and everything its site.json names", () => {
+  const site = json("sites/carriage-house/site.json"), dir = "sites/carriage-house/";
+  const b = readFileSync(pub(dir + site.model));
+  const gltf = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString());
+  const told = gltf.nodes.map((n) => n.extras && n.extras.streetSmarts).find(Boolean);
+  assert.deepEqual(told.light.hours, site.eras.list.map((e) => e.id), "the model holds the hours the page offers");
+  assert.equal(told.light.ground.length, told.light.hours.length);
+  for (const h of told.light.hours) assert.ok(existsSync(pub(dir + site.light.skies[h])), `${h} has a sky`);
+  for (const m of gltf.meshes) for (const [k] of told.light.hours.entries()) assert.ok(`_LIGHT_${k}` in m.primitives[0].attributes, `${m.name} is painted for each hour`);
+  const spots = new Map(gltf.nodes.filter((n) => n.extras && n.extras.waypoint).map((n) => [n.extras.waypoint, n.translation]));
+  const [low, high] = site.room.box;
+  for (const s of site.tours[0].stops) {
+    const at = spots.get(s.waypoint);
+    assert.ok(at, `${s.waypoint} is in the model`);
+    assert.ok(at.every((v, i) => v > low[i] && v < high[i]), `${s.waypoint} is in the room's air`);
+  }
+  assert.ok(site.room.doorstep.every((v, i) => v > low[i] && v < high[i]));
 });
