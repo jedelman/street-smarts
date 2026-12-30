@@ -1,5 +1,8 @@
 #include "Components/DirectionalLightComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Daylight.h"
+#include "Engine/StaticMesh.h"
+#include "Materials/Material.h"
 #include "Misc/AutomationTest.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -74,6 +77,22 @@ bool FDaylightAfterglow::RunTest(const FString&)
 	TestEqual(TEXT("but air and cloud still have all of it"), Sun->Intensity, Day->SunLux);
 	At(23.f);
 	TestEqual(TEXT("and at night it's out"), Sun->Intensity, 0.f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDaylightDome, "Expertise.Daylight.BrowsersGetASkyToo", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FDaylightDome::RunTest(const FString&)
+{
+	const ADaylight* Day = NewObject<ADaylight>();
+	const UStaticMeshComponent* Dome = Day->FindComponentByClass<UStaticMeshComponent>();
+	if (!TestNotNull(TEXT("there's a dome"), Dome)) return false;
+	const UStaticMesh* Shell = Dome->GetStaticMesh();
+	const UMaterialInterface* Painted = Dome->GetMaterial(0);
+	if (!TestNotNull(TEXT("it has a shape"), Shell) || !TestNotNull(TEXT("and a material"), Painted)) return false;
+	TestTrue(TEXT("Unreal knows the material is a sky, or nothing would be lit by it"), bool(Painted->GetMaterial()->bIsSky));
+	const double Kilometres = Shell->GetBounds().SphereRadius * Dome->GetRelativeScale3D().GetMin() / 100000;
+	TestTrue(TEXT("a whole town fits inside it"), Kilometres > 10);
+	TestFalse(TEXT("and where the renderer paints its own sky, it stays out of the way"), Dome->GetVisibleFlag());
 	return true;
 }
 

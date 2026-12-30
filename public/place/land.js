@@ -13,6 +13,27 @@ export function heading(file) {
   return { gltf: JSON.parse(new TextDecoder().decode(file.subarray(20, 20 + long))), numbers: file.subarray(28 + long) };
 }
 
+/** The part of a flat shape on one side of a line: where axis 0 (x) or 1 (z) is above, or below, a number. */
+function side(shape, axis, at, above) {
+  const out = [], inside = (p) => (above ? p[axis] >= at : p[axis] <= at);
+  shape.forEach((p, i) => {
+    const q = shape[(i + 1) % shape.length];
+    if (inside(p)) out.push(p);
+    if (inside(p) !== inside(q) && p[axis] !== at && q[axis] !== at) { const t = (at - p[axis]) / (q[axis] - p[axis]), cut = [0, 1].map((a) => p[a] + (q[a] - p[a]) * t); cut[axis] = at; out.push(cut); }
+  });
+  return out;
+}
+
+/** A flat shape cut along the lines of a grid. */
+export function* squared(shape, size, axis = 0) {
+  if (axis > 1) { yield shape; return; }
+  const along = shape.map((p) => p[axis]), last = Math.ceil(Math.max(...along) / size) - 1;
+  for (let n = Math.floor(Math.min(...along) / size); n <= last; n++) {
+    const piece = side(side(shape, axis, n * size, true), axis, (n + 1) * size, false);
+    if (piece.length > 2) yield* squared(piece, size, axis + 1);
+  }
+}
+
 export function* packLand({ gltf, numbers }, name) {
   const read = (i) => {
     const a = gltf.accessors[i], view = gltf.bufferViews[a.bufferView], T = ARRAY[a.componentType], at = numbers.byteOffset + (view.byteOffset || 0) + (a.byteOffset || 0);
@@ -41,10 +62,12 @@ export function* packLand({ gltf, numbers }, name) {
     yield { key: `ground_${key}`, bytes: pack({ key: `ground_${key}`, middle, who: owners.map(name) }, { ground: new Buf(), water: new Buf() }, lay) };
   }
 
-  // plain land under the gaps, open where the water is
+  // Plain land under the gaps, open where the water is. It's cut into squares because depth goes wrong across a triangle kilometres long: whole, it showed up on top of the street 9 cm above it.
   const ring = (r) => Array.from({ length: r.length / 2 }, (_, i) => new Vector2(r[2 * i], r[2 * i + 1])), edge = ring([-FAR, -FAR, FAR, -FAR, FAR, FAR, -FAR, FAR]);
-  const holes = (gltf.nodes[0].extras.streetSmarts.water?.rings ?? []).map(ring).filter((r) => r.length > 2), points = [edge, ...holes].flat().map((p) => [p.x, -0.07, p.y]);
-  yield { key: "land", bytes: pack({ key: "land", middle: [0, 0], who: [""] }, { ground: new Buf() }, [(B) => B.ground.tris(points, ShapeUtils.triangulateShape(edge, holes), [0, 1, 0], { r: 0.17, g: 0.2, b: 0.09 }, points.map((p) => [p[0], p[2]]))]) };
+  const holes = (gltf.nodes[0].extras.streetSmarts.water?.rings ?? []).map(ring).filter((r) => r.length > 2), points = [edge, ...holes].flat().map((p) => [p.x, p.y]);
+  const plain = (B) => { for (const corners of ShapeUtils.triangulateShape(edge, holes)) for (const piece of squared(corners.map((i) => points[i]), TILE))
+    B.ground.poly(piece.map(([x, z]) => [x, -0.07, z]), [0, 1, 0], { r: 0.17, g: 0.2, b: 0.09 }, piece); };
+  yield { key: "land", bytes: pack({ key: "land", middle: [0, 0], who: [""] }, { ground: new Buf() }, [plain]) };
 
   for (const t of trees) {
     const many = t.place.length / 3, base = t.base ?? trees.find((o) => o.base != null)?.base ?? -1, stands = new Map();

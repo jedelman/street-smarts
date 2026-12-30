@@ -7,6 +7,7 @@ class UDirectionalLightComponent;
 class ULightComponent;
 class USkyAtmosphereComponent;
 class USkyLightComponent;
+class UStaticMeshComponent;
 
 /** The sky over one real place: its sun by latitude, date and hour, and lamps that come up as it goes down. One of these lights a whole level. */
 UCLASS()
@@ -60,6 +61,8 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Light") TObjectPtr<UDirectionalLightComponent> SunLight;
 	UPROPERTY(VisibleAnywhere, Category = "Light") TObjectPtr<USkyAtmosphereComponent> Air;
 	UPROPERTY(VisibleAnywhere, Category = "Light") TObjectPtr<USkyLightComponent> SkyLight;
+	/** The sky as something to look at, for the renderer browsers and phones get. It can't paint a sky without one, and then the sky lights nothing either: shade goes near black. */
+	UPROPERTY(VisibleAnywhere, Category = "Light") TObjectPtr<UStaticMeshComponent> Dome;
 	/** Each lamp's own brightness, remembered before we dim it. */
 	TMap<TWeakObjectPtr<ULightComponent>, float> Bright;
 	float Wanted = 12.f;
