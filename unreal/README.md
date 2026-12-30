@@ -60,16 +60,19 @@ graphics card. Not tried: a graphics card, a phone, a slow connection.
 
 | from opening the page | all of Ghent at once | what's near first |
 |---|---|---|
-| somewhere to stand | not measured | 13 s |
-| ready for a click | 19.5 s | 16 to 18 s |
-| all of it solid | 18.5 s | 35 to 71 s |
-| a changed plan, from saved to standing | 3.8 s | 1.0 to 2.6 s |
-| the game's download | 61.9 MB | 41.7 MB |
+| somewhere to stand | not measured | 13 to 14 s |
+| ready for a click | 19.5 s | 16 to 17.5 s |
+| all of it solid | 18.5 s | 27 to 35 s |
+| a changed plan, from saved to standing | 3.8 s | 2.1 to 4.1 s |
+| the game's download | 61.9 MB | 40.4 MB |
 
-The place is another 19 MB as `serve.mjs` sends it, or about 5.4 zipped, as a real site would. The program is 26.7 of the 41.7, and that was squeezed lightly, to save time. Squeezed fully it's 15.7, so the game would be
-about 31 MB. That's a sum, not a measurement.
+One run before, three after. Holding W walks. No one has tried the other keys or the mouse in a browser.
 
-All of it got solid later because every step waits for a picture, a picture took over 2 s there, and the steps were small. Since then their size goes by the game's pace. That hasn't been timed in a browser yet.
+The place is another 19 MB as `serve.mjs` sends it, or about 5.4 zipped, as a real site would. The program is 26.7 of the 40.4, and that was squeezed lightly, to save time. Squeezed fully it's 15.7, so the game would be
+about 29 MB. That's a sum, not a measurement.
+
+All of it gets solid later because every step waits for a picture, and one takes 1 to 3.5 s there. With steps of a fixed 8 MB it took 35 to 71 s, in 18 steps. Going by the game's pace it's 5 or 6. The price is one long picture just after the
+last step, 4 to 6 s there. And a changed plan took 1.0 to 2.6 s with the fixed steps. We don't know why that got slower: a change goes over in one step either way.
 
 In the first run sunlit ground was nearly white. Browsers get Unreal's simpler renderer, which never paints the sky itself, so nothing lit the shade and the camera opened up too far. `Daylight` brings a sky dome now. With
 the same renderer on a desktop, the sky is within 4% of the full renderer's, and the street looks the same in both. A second browser run, the same day, showed lit shade and
