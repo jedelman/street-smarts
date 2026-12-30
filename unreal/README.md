@@ -14,8 +14,8 @@ The same code cuts the tiles either way. On a desktop, `tools/place.mjs` writes 
 | | |
 |---|---|
 | `../public/place/cut.js` | a site into tiles, only what changed. `pack.js` is the tile format, `land.js` the ground, water and trees |
-| `../public/place/page.js` | the browser's half: cuts, hands over, and with `?watch` looks for a new plan every second |
-| `tools/place.mjs OUT [SITE]` | the desktop's half: writes a place to a folder |
+| `../public/place/page.js` | the browser's half: cuts, hands over what's near the start first, and with `?watch` looks for a new plan every second |
+| `tools/place.mjs OUT [SITE]` | the desktop's half: writes a place to a folder, all of it at once |
 | `tools/truth.mjs OUT.json [SITE]` | an answer key: 600 touches worked out without Unreal, for the test |
 | `Source/StreetSmarts/PlacePack` | reads a tile, on any thread, and refuses a broken one |
 | `Source/StreetSmarts/PlaceGiven` | where a page leaves tiles for the game, and the few lines of JavaScript it's called by |
@@ -49,8 +49,15 @@ With `-Watch`, run `tools/place.mjs $WORK/place` again after a change to the pla
 The place isn't in the build. `serve.mjs` puts two lines into the game's page on its way out, and they load `public/place/page.js`, which cuts the plan and hands it over. Change the plan
 (`tools/ghent/build.py`) with the page open on `?watch`, and the street changes around you. How long each step took is in the browser's console, and in `window.streetSmarts`.
 
+Nobody waits for all of it. The land comes first, with the buildings within 150 m of where the walk starts, and once those are solid you're let in. The rest arrives while you walk, about 8 MB of tiles
+at a time, outward from the start.
+
+What somebody downloads before they can walk is mostly Unreal, not the place. Unreal packs things a game never uses, because its own classes mention them: a 10 MB sky full of clouds, import tools, the editor's
+icons. `Config/DefaultGame.ini` and `Config/DefaultPakFileRules.ini` leave those out, a line for each, so any of them can come back.
+
 **It has run in a real browser,** on 2026-12-30, as a guest inside another project's already compiled web engine, so `web/build.sh` itself hasn't been run as it's written. Software drawing, 4 cores, no
 graphics card: it opened in 20 to 22 s, about 76 MB came down on the first visit, and a changed plan was on the street 3.6 s after it was saved. Not tried: a graphics card, a phone, a slow connection.
+That was with the whole place handed over at once, and before anything was left out of the download. The change since then hasn't been timed in a browser yet.
 
 In the first run sunlit ground was nearly white. Browsers get Unreal's simpler renderer, which never paints the sky itself, so nothing lit the shade and the camera opened up too far. `Daylight` brings a sky dome now. With
 the same renderer on a desktop, the sky is within 4% of the full renderer's, and the street looks the same in both. A second browser run, the same day, showed lit shade and
@@ -66,12 +73,13 @@ The trees are plain far-off shapes, not the crowns the web walk grows. There are
 - 600 touches on 476 buildings: all within 0.01 cm of the answer key, all given to the right building.
 - One building painted, from saving the plan to solid in the running game: 26 s. The plan's own build is 24.7 of them (65 to 89 before `tools/ghent/remember.py`, and the web walk waits for it too), cutting the tile 1.0, Unreal 0.2.
 
-- In Chromium, without Unreal: all of Ghent cut in 2.7 s and handed over in 0.1 (151 MB). One changed square: 0.15 s.
+- In Chromium, without Unreal: enough to stand in is cut and ready to hand over within 1.5 s, and all of Ghent within 3 (151 MB, in about 20 steps). One changed square: 0.1 s.
 
 Not measured: a change that moves a building's outline (the plan's walking step runs again then).
 
 ## Things that cost time to find out
 
+- Leaving a folder out of the packing (`DirectoriesToNeverCook`) stops the packing with an error if anything that's still packed points into it. The log names both ends. Leave the one that points out as well.
 - A mesh made while the game runs can only be made solid if its owner has a world, so the meshes belong to the actor.
 - Unreal's triangles stop you from one side only. `bDoubleSidedGeometry` makes them stop you from both.
 - Registering a component makes it solid on the spot, on the game thread. Give it the `NoCollision` profile first (by name: the switch alone is forgotten), cook on other threads, then turn it on.

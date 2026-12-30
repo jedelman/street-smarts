@@ -57,10 +57,16 @@ test("a browser cuts the same place, hands it over once, and then only what chan
     return page.evaluate(async () => { const out = []; for (const [name, b] of got) out.push([name, [...new Uint8Array(await crypto.subtle.digest("SHA-256", b))].map((x) => x.toString(16).padStart(2, "0")).join(""), name === "place.json" ? new TextDecoder().decode(b) : ""]); got.length = 0; return out; });
   };
 
-  const first = await taken(0); assert.equal(first.at(-1)[0], "place.json", "the list came before what it names"); assert.deepEqual(JSON.parse(first.at(-1)[2]), JSON.parse(JSON.stringify(list)));
-  assert.equal(first.length, tiles.size + 1, "something came twice, or not at all"); for (const [name, sum] of first.slice(0, -1)) assert.equal(sum, hash(tiles.get(name)), `${name} came out different in a browser`);
+  // It comes in steps, and every list names only what has come. Anything a list leaves out is taken away, so once a square is named it stays named.
+  const lists = (came) => { const here = new Set(), out = []; for (const [name, , text] of came) { if (name !== "place.json") { here.add(name); continue; } out.push(JSON.parse(text)); out.at(-1).came = new Set(here); } return out; };
+  const first = await taken(0), grown = lists(first), start = list.views[0].at, whole = JSON.parse(JSON.stringify(list)); assert.equal(first.at(-1)[0], "place.json", "the list came before what it names");
+  for (const [i, now] of grown.entries()) { const names = new Set(now.tiles.map((x) => x.file)); for (const n of names) assert.ok(now.came.has(n), `${n} was named before it came`); for (const { file } of grown[i - 1]?.tiles ?? []) assert.ok(names.has(file), `${file} was taken away again`); }
+  const { came, ...last } = grown.at(-1); assert.deepEqual(last, whole); assert.ok(grown.length > 5, `all of it came in ${grown.length} steps`);
+  const near = new Set(grown[0].tiles.map((x) => x.key)); assert.deepEqual(grown[0].views, whole.views); assert.ok(near.size < list.tiles.length - 100, "nobody gets in before it's all there");
+  for (const { key } of list.tiles) { const [x, z] = key.split("_").map(Number); if (/[a-z]/.test(key)) assert.ok(near.has(key), `no ${key} to stand on`); else if (Math.abs(x * 120 + 60 - start[0]) < 120 && Math.abs(z * 120 + 60 - start[2]) < 120) assert.ok(near.has(key), `${key} is next to the start, and came late`); }
+  assert.equal(first.length, tiles.size + grown.length, "something came twice, or not at all"); for (const [name, sum] of first) if (name !== "place.json") assert.equal(sum, hash(tiles.get(name)), `${name} came out different in a browser`);
   const steps = await page.evaluate(() => [streetSmarts[0], long]);
-  t.diagnostic(`a browser cut ${steps[0].cut} tiles in ${steps[0].cutting} ms and handed over ${(steps[0].bytes / 1e6).toFixed(0)} MB in ${steps[0].handing} ms. The longest it held up a frame was ${Math.round(steps[1])} ms`);
+  t.diagnostic(`a browser had somewhere to stand after ${steps[0].near} ms and everything after ${steps[0].solid}: ${steps[0].cut} tiles cut in ${steps[0].cutting} ms, ${(steps[0].bytes / 1e6).toFixed(0)} MB in ${steps[0].steps} steps. The longest it held up a frame was ${Math.round(steps[1])} ms`);
 
   // One house painted: its tile gets a new name, as tools/ghent/build.py gives it, and the list of tiles says so.
   const plan = JSON.parse(readFileSync(path.join(copy, "buildings.json"))), one = plan.tiles.find((x) => (JSON.parse(readFileSync(path.join(copy, x.file))).recs ?? []).length > 3), key = path.basename(one.file).split(".")[0];
@@ -74,5 +80,10 @@ test("a browser cuts the same place, hands it over once, and then only what chan
   writeFileSync(path.join(copy, "buildings.json"), JSON.stringify(plan).slice(0, 5000)); await page.waitForTimeout(2500);
   assert.equal(await page.evaluate(() => got.length), 0); assert.ok(said.some((l) => /Looking again/.test(l)), said.join("\n"));
   writeFileSync(path.join(copy, "buildings.json"), JSON.stringify(plan)); await taken(2);
+
+  // Every square changed at once is too much for one step. What hasn't been redrawn yet has to stay up meanwhile.
+  for (const x of plan.tiles) { const now = x.file.replace(/\.[^.]+\.json$/, ".9876543210.json"); renameSync(path.join(copy, x.file), path.join(copy, now)); x.file = now; }
+  writeFileSync(path.join(box, "next.json"), JSON.stringify(plan)); renameSync(path.join(box, "next.json"), path.join(copy, "buildings.json"));
+  const all = lists(await taken(3)); assert.ok(all.length > 5); for (const now of all) assert.deepEqual(now.tiles.map((x) => x.key).sort(), whole.tiles.map((x) => x.key).sort(), "part of the place went away while it was redrawn");
   assert.deepEqual(said.filter((l) => /uncaught|error/i.test(l)), []);
 });
