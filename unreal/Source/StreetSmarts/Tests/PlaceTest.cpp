@@ -1,0 +1,134 @@
+#include "Components/PrimitiveComponent.h"
+#include "Async/TaskGraphInterfaces.h"
+#include "Components/StaticMeshComponent.h"
+#include "Dom/JsonObject.h"
+#include "Engine/Engine.h"
+#include "Engine/World.h"
+#include "HAL/FileManager.h"
+#include "Misc/AutomationTest.h"
+#include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+#include "../StreetPlace.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+namespace
+{
+	/** An empty world that runs, with a place in it. */
+	struct FStage
+	{
+		UWorld* World;
+		AStreetPlace* Place;
+		explicit FStage(const FString& Folder)
+		{
+			World = UWorld::CreateWorld(EWorldType::Game, false);
+			GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+			World->bEnableTraceCollision = false;   // a made-up world makes everything solid on arrival, which a real game doesn't do and which hides how long it takes
+			World->InitializeActorsForPlay(FURL());
+			Place = World->SpawnActor<AStreetPlace>();
+			Place->Folder = Folder;
+		}
+		~FStage() { GEngine->DestroyWorldContext(World); World->DestroyWorld(false); }
+		/** Rebuild what changed, and wait for it to be solid. */
+		int32 Refresh() const { const int32 Changed = Place->Refresh(); Settle(); return Changed; }
+		void Settle() const { for (int32 I = 0; I < 60000 && !Place->IsSolid(); ++I) { FTaskGraphInterface::Get().ProcessThreadUntilIdle(ENamedThreads::GameThread); FPlatformProcess::Sleep(.001f); } }
+		FHitResult Touch(FVector From, FVector To) const
+		{
+			FCollisionQueryParams Ask; Ask.bReturnFaceIndex = true; Ask.bTraceComplex = true;
+			// The answer key only knows buildings, so leave out what's in front of them.
+			Place->ForEachComponent<UStaticMeshComponent>(false, [&](UStaticMeshComponent* Part) { const FString Tag = Part->ComponentTags[0].ToString(); if (Tag.StartsWith(TEXT("trees")) || Tag.StartsWith(TEXT("ground")) || Tag == TEXT("land")) { Ask.AddIgnoredComponent(Part); } });
+			FHitResult Hit; World->LineTraceSingleByChannel(Hit, From, To, ECC_Visibility, Ask);
+			return Hit;
+		}
+	};
+
+	FVector Point(const TArray<TSharedPtr<FJsonValue>>& V) { return { V[0]->AsNumber(), V[1]->AsNumber(), V[2]->AsNumber() }; }
+
+	/** A flat square roof, 10 m across, for a tile of one house. Height in cm. */
+	TArray<uint8> Roof(const FString& Key, const FString& Who, float Height, int32 Corners = 6)
+	{
+		const FString Middle = Key == TEXT("0_0") ? TEXT("[60,60]") : TEXT("[180,60]");
+		FString Text = FString::Printf(TEXT("{\"version\":1,\"key\":\"%s\",\"middle\":%s,\"who\":[\"%s\"],\"meshes\":[{\"vertices\":4,\"corners\":%d,\"sections\":[{\"holes\":0,\"first\":0,\"triangles\":%d,\"owners\":[[0,0,%d]]}],\"place\":0,\"uv\":48,\"way\":80,\"paint\":96,\"index\":112}]}"),
+			*Key, *Middle, *Who, Corners, Corners / 3, Corners / 3);
+		while (Text.Len() % 4) { Text += TEXT(" "); }
+		const FTCHARToUTF8 Plain(*Text);
+		TArray<uint8> Out; Out.Append((const uint8*)"PLCE", 4);
+		const auto Add = [&](const auto& Block) { Out.Append((const uint8*)&Block, sizeof(Block)); };
+		const uint32 Length = Plain.Length(); Add(Length); Out.Append((const uint8*)Plain.Get(), Length);
+		const float Place[] = { -500, -500, Height, 500, -500, Height, 500, 500, Height, -500, 500, Height }, UV[8] = {}; const int8 Way[] = { 0, 0, 127, 0, 0, 0, 127, 0, 0, 0, 127, 0, 0, 0, 127, 0 };
+		const uint8 Paint[16] = {}; const uint32 Index[] = { 0, 2, 1, 0, 3, 2 };
+		Add(Place); Add(UV); Add(Way); Add(Paint); Add(Index);
+		return Out;
+	}
+	void List(const FString& Folder, const TCHAR* Tiles) { FFileHelper::SaveStringToFile(FString::Printf(TEXT("{\"version\":1,\"tiles\":[%s]}"), Tiles), *(Folder / TEXT("place.json"))); }
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPlaceChange, "StreetSmarts.Place.OnlyWhatChangedIsRebuilt", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FPlaceChange::RunTest(const FString&)
+{
+	const FString Folder = FPaths::ProjectSavedDir() / TEXT("PlaceTest");
+	IFileManager::Get().DeleteDirectory(*Folder, false, true);
+	FFileHelper::SaveArrayToFile(Roof(TEXT("0_0"), TEXT("house:a"), 300), *(Folder / TEXT("a1.place")));
+	FFileHelper::SaveArrayToFile(Roof(TEXT("1_0"), TEXT("house:b"), 500), *(Folder / TEXT("b1.place")));
+	List(Folder, TEXT("{\"key\":\"0_0\",\"file\":\"a1.place\"},{\"key\":\"1_0\",\"file\":\"b1.place\"}"));
+	FStage Stage(Folder);
+	const auto A = [&] { return Stage.Touch({ 6000, 6000, 5000 }, { 6000, 6000, -100 }); };
+	const auto B = [&] { return Stage.Touch({ 18000, 6000, 5000 }, { 18000, 6000, -100 }); };
+
+	TestEqual(TEXT("both tiles go up"), Stage.Refresh(), 2);
+	TestEqual(TEXT("a's roof"), A().ImpactPoint.Z, 300., .1); TestEqual(TEXT("is a's"), Stage.Place->WhoseIs(A()), FString(TEXT("house:a")));
+	TestEqual(TEXT("b's roof"), B().ImpactPoint.Z, 500., .1); TestEqual(TEXT("is b's"), Stage.Place->WhoseIs(B()), FString(TEXT("house:b")));
+	const UPrimitiveComponent* Neighbor = B().GetComponent();
+	TestEqual(TEXT("nothing changed, nothing rebuilt"), Stage.Refresh(), 0);
+
+	FFileHelper::SaveArrayToFile(Roof(TEXT("0_0"), TEXT("house:a"), 700), *(Folder / TEXT("a2.place")));
+	List(Folder, TEXT("{\"key\":\"0_0\",\"file\":\"a2.place\"},{\"key\":\"1_0\",\"file\":\"b1.place\"}"));
+	TestEqual(TEXT("one house gets taller, one tile is rebuilt"), Stage.Place->Refresh(), 1);
+	TestEqual(TEXT("the old roof holds you until the new one is solid"), A().ImpactPoint.Z, 300., .1);
+	Stage.Settle();
+	TestEqual(TEXT("and you stand on the new roof"), A().ImpactPoint.Z, 700., .1);
+	TestTrue(TEXT("next door is the very same one"), B().GetComponent() == Neighbor);
+
+	TArray<uint8> Torn = Roof(TEXT("0_0"), TEXT("house:a"), 900); Torn.SetNum(Torn.Num() - 8);
+	FFileHelper::SaveArrayToFile(Torn, *(Folder / TEXT("a3.place")));
+	List(Folder, TEXT("{\"key\":\"0_0\",\"file\":\"a3.place\"},{\"key\":\"1_0\",\"file\":\"b1.place\"}"));
+	AddExpectedError(TEXT("cut short"), EAutomationExpectedErrorFlags::Contains, 1);
+	TestEqual(TEXT("half a file changes nothing"), Stage.Refresh(), 0);
+	TestEqual(TEXT("and the old roof is still there"), A().ImpactPoint.Z, 700., .1);
+
+	List(Folder, TEXT("{\"key\":\"1_0\",\"file\":\"b1.place\"}"));
+	TestEqual(TEXT("a leaves the plan"), Stage.Refresh(), 1);
+	TestFalse(TEXT("and is gone"), A().bBlockingHit);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPlaceGhent, "StreetSmarts.Place.GhentStandsWhereThePlanSays", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FPlaceGhent::RunTest(const FString&)
+{
+	FString Folder, Truth, Text; TArray<TSharedPtr<FJsonValue>> Spots;
+	if (!FParse::Value(FCommandLine::Get(), TEXT("Place="), Folder) || !FParse::Value(FCommandLine::Get(), TEXT("Truth="), Truth)) { AddWarning(TEXT("Not run. It needs -Place=FOLDER (tools/place.mjs) and -Truth=FILE (tools/truth.mjs)")); return true; }
+	if (!TestTrue(TEXT("truth"), FFileHelper::LoadFileToString(Text, *Truth) && FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Spots) && Spots.Num() > 100)) { return false; }
+	FStage Stage(Folder);
+	TestTrue(TEXT("it goes up"), Stage.Refresh() > 0);
+	AddInfo(Stage.Place->Took);
+
+	int32 Missed = 0, Off = 0, Wrong = 0; double Worst = 0;
+	for (const TSharedPtr<FJsonValue>& Value : Spots)
+	{
+		const FJsonObject& Spot = *Value->AsObject(); TArray<FString> Who; Spot.TryGetStringArrayField(TEXT("who"), Who);
+		const FHitResult Hit = Stage.Touch(Point(Spot.GetArrayField(TEXT("from"))), Point(Spot.GetArrayField(TEXT("to"))));
+		const FString Line = Point(Spot.GetArrayField(TEXT("from"))).ToString() + TEXT(" to ") + Point(Spot.GetArrayField(TEXT("to"))).ToString() + TEXT(", wanted ") + FString::Join(Who, TEXT("/"));
+		if (!Hit.bBlockingHit) { ++Missed; AddInfo(TEXT("spot: ") + Line + TEXT(", nothing there")); continue; }
+		const double By = FMath::Abs(Hit.Distance - Spot.GetNumberField(TEXT("far"))); Worst = FMath::Max(Worst, By);
+		const bool bOff = By > 2, bWrong = !bOff && !Who.Contains(Stage.Place->WhoseIs(Hit));
+		Off += bOff; Wrong += bWrong;
+		if (bOff || bWrong) { AddInfo(FString::Printf(TEXT("spot: %s at %.2f, got '%s' at %.2f, triangle %d"), *Line, Spot.GetNumberField(TEXT("far")), *Stage.Place->WhoseIs(Hit), Hit.Distance, Hit.FaceIndex)); }
+	}
+	AddInfo(FString::Printf(TEXT("%d spots: %d missed, %d more than 2 cm off, %d given to the wrong building. Farthest off: %.2f cm"), Spots.Num(), Missed, Off, Wrong, Worst));
+	TestEqual(TEXT("missed"), Missed, 0); TestEqual(TEXT("off"), Off, 0); TestEqual(TEXT("wrong building"), Wrong, 0);
+	return true;
+}
+#endif

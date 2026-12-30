@@ -1,0 +1,12 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "0.1",
+	"FriendlyName": "Expertise",
+	"Description": "Walk through a place, and light it by its real sun.",
+	"Category": "In house",
+	"CreatedBy": "In house",
+	"CanContainContent": false,
+	"Modules": [ { "Name": "Expertise", "Type": "Runtime", "LoadingPhase": "Default" } ],
+	"Plugins": [ { "Name": "SunPosition", "Enabled": true } ]
+}

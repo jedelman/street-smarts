@@ -1,0 +1,42 @@
+#pragma once
+
+#include "VisitGameMode.h"
+#include "StreetGameMode.generated.h"
+
+class ADaylight;
+class AStreetPlace;
+
+/** The walk: stands the place up, waits until the ground will hold someone, then lets them in. With -Watch it looks for a new plan once a second and rebuilds what changed around them.
+ *  -Place=FOLDER says where the place is. -At=X,Y (metres, from the middle, east and south) and -Facing=DEGREES say where to start, otherwise at the first of the plan's own views. -Hour=17.5 sets the clock.
+ *  -Pictures=FILE takes pictures of the running walk and quits: a JSON list of { path, at: [east, south, up], toward, hour, fov }, in metres. */
+UCLASS()
+class STREETSMARTS_API AStreetGameMode : public AVisitGameMode
+{
+	GENERATED_BODY()
+
+public:
+	AStreetGameMode();
+	virtual void StartPlay() override;
+	virtual void Tick(float Seconds) override;
+	virtual bool PlayerCanRestart_Implementation(APlayerController* Player) override;
+	virtual void RestartPlayer(AController* Player) override;
+
+private:
+	UPROPERTY() TObjectPtr<AStreetPlace> Place;
+	UPROPERTY() TObjectPtr<ADaylight> Day;
+	UPROPERTY() TObjectPtr<UMaterialInterface> Solid;
+	UPROPERTY() TObjectPtr<UMaterialInterface> Holes;
+	FTransform Start;
+	FDateTime Seen;
+	bool bWatch = false;
+	bool bLetIn = false;
+	float SinceLook = 0;
+
+	FDateTime ListTime() const;
+
+	struct FPicture { FString Path; FVector At, Toward; float Hour = -1, FOV = 80; };
+	TArray<FPicture> Pictures;
+	int32 Settling = 0;
+	void ReadPictures(const FString& File);
+	void NextPicture();
+};
