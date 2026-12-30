@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { along } from "./streetplan.js";
 
-function tint(g, color) {
+export function tint(g, color) {
   g = g.index ? g.toNonIndexed() : g;
   g.deleteAttribute("uv");
   const c = new THREE.Color(color), n = g.attributes.position.count, col = new Float32Array(n * 3);
@@ -13,9 +13,9 @@ function tint(g, color) {
   g.setAttribute("color", new THREE.BufferAttribute(col, 3));
   return g;
 }
-const box = (w, h, d, x, y, z, color, tilt = 0) => tint(new THREE.BoxGeometry(w, h, d).rotateX(tilt).translate(x, y, z), color);
-const wheel = (r, thick, x, y, z, color = "#1d1f22") => tint(new THREE.CylinderGeometry(r, r, thick, 14).rotateZ(Math.PI / 2).translate(x, y, z), color);
-const all = (parts) => mergeGeometries(parts, false);
+export const box = (w, h, d, x, y, z, color, tilt = 0) => tint(new THREE.BoxGeometry(w, h, d).rotateX(tilt).translate(x, y, z), color);
+export const wheel = (r, thick, x, y, z, color = "#1d1f22") => tint(new THREE.CylinderGeometry(r, r, thick, 14).rotateZ(Math.PI / 2).translate(x, y, z), color);
+export const all = (parts) => mergeGeometries(parts, false);
 
 /** What a person has with them, facing +z like the person, its wheels on y = 0, standing where the person stands. Metres. */
 export const KIT = {

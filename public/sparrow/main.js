@@ -27,7 +27,8 @@ import { loadWalkMask } from "./walkmask.js";
 import { loadSignFaces } from "./signs.js";
 import { buildTram } from "./tram.js";
 import { buildCarts } from "./wheels.js";
-import { doorWays, wayAt, offPath, network, onto, roll, along, PATH_M } from "./streetplan.js";
+import { doorWays, wayAt, offPath, network, onto, roll, along, pitches, facing, outline, fromCart, byCart, crosses, PATH_M, TEN_FEET } from "./streetplan.js";
+import { buildShops } from "./shopcarts.js";
 import { buildSculptures, hidePosts } from "./sculptures.js";
 import { buildWetland } from "./wetland.js";
 import { setupPanels, renderIterations, renderTours, setupHudMenu, setupPeek } from "./panels.js";
@@ -154,6 +155,7 @@ let walkMask = null; // where people walk, if the site has a mask (walkmask.js)
 let shopTouchables = [];
 let tram = null, tramStep = null, riding = null; // riding: { roofY, delta } of the tram or cart whose roof you're on
 let carts = null, rolls = null; // the small carts, and the smooth ground for anything on wheels (wheels.js)
+let shopsOut = null; // the shops on wheels, out on the squares (shopcarts.js)
 let sculptures = null; // bronze birds and cats on the markers (sculptures.js)
 let wetland = null; // P64's ponds and marsh, dressed: cattails, lily pads, cypress knees, herons (wetland.js)
 let panels = null, plan = null; // the flyout panels, the site map's image
@@ -320,10 +322,11 @@ let present = [];
   benches = placeBenches();
   benchSet = buildBenches(scene, benches);
   walkMask = await maskReady;
+  shopsOut = rolls ? openShops() : null;
   people = populate();
   if (CHORUS_URL) fetch(CHORUS_URL).then((r) => (r.ok ? r.json() : null)).then((c) => { if (c && c.version === 1) chorus = c; }).catch(() => {});
   indexTouchables();
-  present = [...new Set([...site.elements, ...shopTouchables].flatMap((e) => patternsOf(e)))].sort(byPattern);
+  present = [...new Set([...site.elements, ...shopTouchables, ...(shopsOut ? shopsOut.shops.map(cartEl) : [])].flatMap((e) => patternsOf(e)))].sort(byPattern);
   try { for (const n of JSON.parse(localStorage.getItem(metKey()) || "[]")) if (present.includes(n)) met.add(n); } catch { /* fresh */ }
   updateMet();
   spawn();
@@ -335,7 +338,7 @@ let present = [];
   director.crane();
   setupUI();
   $("loading").classList.add("hidden");
-  if (params.has("debug")) window.__walk = { bird, camera, site, benches, people, trees, frontages, get buildings() { return buildings; }, get lamps() { return lamps; }, get street() { return street; }, get beds() { return beds; }, get flock() { return flock; }, get walkMask() { return walkMask; }, surface, warp: warpTo, get sculptures() { return sculptures; }, get wetland() { return wetland; }, get carts() { return carts; }, get rolls() { return rolls; }, get tram() { return tram; }, get riding() { return riding; }, placeBird, get chorus() { return chorus; }, get talk() { return talk; }, eavesdrop, touch, tapAt, toggleFlows, get flows() { return flowLines && { model: flowModel, lines: flowLines }; }, get era() { return era; }, toggleEra,
+  if (params.has("debug")) window.__walk = { get shopsOut() { return shopsOut; }, bird, camera, site, benches, people, trees, frontages, get buildings() { return buildings; }, get lamps() { return lamps; }, get street() { return street; }, get beds() { return beds; }, get flock() { return flock; }, get walkMask() { return walkMask; }, surface, warp: warpTo, get sculptures() { return sculptures; }, get wetland() { return wetland; }, get carts() { return carts; }, get rolls() { return rolls; }, get tram() { return tram; }, get riding() { return riding; }, placeBird, get chorus() { return chorus; }, get talk() { return talk; }, eavesdrop, touch, tapAt, toggleFlows, get flows() { return flowLines && { model: flowModel, lines: flowLines }; }, get era() { return era; }, toggleEra,
     state() { return { air: bird.air, onGround: bird.onGround, y: +bird.pos.y.toFixed(2), route: goal && goal.route, up: intent.up, down: intent.down, move: +intent.move.length().toFixed(2), holdDownFor: +holdDownFor.toFixed(2) }; },
     goTo(p) { goal = { point: new THREE.Vector3(p.x, p.y, p.z), el: null, stopDist: 0.6, land: true, arrived: () => { window.__arrived = (window.__arrived || 0) + 1; } }; }, director, get goal() { return goal; }, get t() { return t; }, get focus() { return focus; }, get tour() { return tour; }, get focus() { return focus; }, governor };
   renderer.setAnimationLoop(frame);
@@ -865,7 +868,8 @@ function physics(dt) {
   riding = null;
   if (bird.vel.y <= 0.3) {
     if (tram && tramStep && tram.onRoof(bird.pos)) riding = { roofY: tram.roofY, delta: tramStep.delta, what: "the tram" };
-    else if (carts) for (const c of carts.carts) if (c.onRoof(bird.pos)) { riding = { roofY: c.roofY, delta: c.delta, what: "a cart" }; break; }
+    if (!riding && carts) for (const c of carts.carts) if (c.onRoof(bird.pos)) { riding = { roofY: c.roofY, delta: c.delta, what: "a cart" }; break; }
+    if (!riding && shopsOut) for (const c of shopsOut.shops) if (c.onRoof(bird.pos)) { riding = { roofY: c.roofY, delta: c.delta, what: `a ${c.trade.noun}`, line: c.open ? `Up on a ${c.trade.noun}'s awning.` : null }; break; }
   }
   if (riding) {
     bird.pos.y = riding.roofY;
@@ -924,7 +928,7 @@ function probeGround() {
     shadow.position.set(bird.pos.x, riding.roofY + 0.006, bird.pos.z);
     shadow.material.opacity = 1;
     shadow.scale.setScalar(gait.girth);
-    if (!saidRiding && !bird.air) { saidRiding = true; logLine(`Riding ${riding.what}.`, "arrive"); }
+    if (!saidRiding && !bird.air) { saidRiding = true; logLine(riding.line || `Riding ${riding.what}.`, "arrive"); }
     return;
   }
   saidRiding = false;
@@ -1121,6 +1125,14 @@ function reachScan() {
       found.push({ el, score: dh + dy * 0.3 + big - facing * 0.3 });
     }
   }
+  // Shops on wheels.
+  for (const s of shopsOut ? shopsOut.shops : []) {
+    const dh = Math.max(0, Math.hypot(s.x - bird.pos.x, s.z - bird.pos.z) - 0.85), dy = bird.pos.y - rolls.y;
+    if (dh > 1.4 || dy > 3.2) continue;
+    const el = cartEl(s);
+    _tmp.subVectors(el.center, bird.pos).setY(0);
+    found.push({ el, score: dh - 0.9 - (_tmp.lengthSq() > 0.01 ? _tmp.normalize().dot(_fwd) : 1) * 0.4 });
+  }
   // People: eavesdrop on them.
   if (people) {
     for (let i = 0; i < people.people.length; i++) {
@@ -1131,7 +1143,7 @@ function reachScan() {
       _tmp.subVectors(el.center, bird.pos).setY(0);
       const facing = _tmp.lengthSq() > 0.01 ? _tmp.normalize().dot(_fwd) : 1;
       // Someone right beside you is the likeliest thing you meant.
-      found.push({ el, score: dh * 0.6 - 1.2 - facing * 0.5 });
+      found.push({ el, score: dh * 0.6 - 1.2 - facing * 0.5 + (p.keeps ? 0.9 : 0) }); // a shop before its keeper
     }
   }
   if (flock && !eraHides("trees")) {
@@ -1348,7 +1360,8 @@ function tapAt(x, y) {
   // A person under the tap (people aren't in the model's collider): go to them and eavesdrop.
   // A tap squarely on something to touch (a sculpture, a shop) wants that, unless it's right on someone.
   const OPEN = /^(plaza|common|pocket|park|undecided|local|pedestrian|arterial|street|meadow|track_bed|rail|marsh|pond|stream|boardwalk|channel|ramp|bridge|walkway|way|shared_lane)(_grass)?$/;
-  const onThing = !!(hit && hit.el && !OPEN.test(hit.el.kind || ""));
+  const cart = shopsOut ? shopsOut.pick(raycaster.ray, hit ? hit.distance : 2500) : null;
+  const onThing = !!cart || !!(hit && hit.el && !OPEN.test(hit.el.kind || ""));
   const who = pickPerson(x, y, hit ? hit.distance : Infinity, onThing ? 14 : null);
   if (who >= 0) {
     if (tour) endTour("You take it from here.");
@@ -1356,6 +1369,16 @@ function tapAt(x, y) {
     const el = personEl(who);
     if (focus === el) { touch(el); return; }
     goal = { point: people.people[who].pos.clone(), el, follow: who, stopDist: 1.4, land: true, autoTouch: true, arrived: () => touch(personEl(who)) };
+    pingAt(goal.point);
+    return;
+  }
+  // A shop on wheels: up to its counter.
+  if (cart) {
+    if (tour) endTour("You take it from here.");
+    lastInputT = t;
+    const el = cartEl(cart.shop), at = byCart(cart.shop, 1.5, 0);
+    if (focus === el) { touch(el); return; }
+    goal = { point: new THREE.Vector3(at.x, rolls.y, at.z), el, stopDist: 0.5, land: true, autoTouch: true, arrived: () => touch(cartEl(cart.shop)) };
     pingAt(goal.point);
     return;
   }
@@ -1865,7 +1888,9 @@ function smoothGround(rows, ways, offMiddle) {
     const mid = roll(walked, from || a, to || b, { right: 0.42 });
     return mid && [...(from ? [{ x: a.x, z: a.z }] : []), ...mid, ...(to ? [{ x: b.x, z: b.z }] : [])];
   };
-  return { y, green, walked, spots, way };
+  /** Somewhere else to roll to, off the streets on a square's stone: at `q`, by way of `via`. */
+  const add = (q, via) => { doors.set(key(q), via); };
+  return { y, green, walked, spots, way, add };
 }
 
 // ---------------------------------------------------------------- posts and lights on the ground
@@ -1887,6 +1912,62 @@ function squareLights() {
     }
   }
   return out;
+}
+
+// ---------------------------------------------------------------- the shops on wheels
+/**
+ * Where a shop on wheels can stand (ours): on a square's stone, ten feet from any door, wall or other cart, and off the
+ * twenty feet down the middle of each street that a fire engine needs; clear of trees, benches, lamps and sculptures; with
+ * stone, and nothing in the way, from there to the street. A few to a square, and more of them than there are carts, so there's always
+ * somewhere to go next.
+ */
+function openShops() {
+  const doors = frontages ? frontages.shops.map((s) => s.door) : [], O = site.detail.openings, W = site.detail.walls;
+  for (let i = 0; i < site.detail.nOpenings; i++) { // every other door at the ground
+    const o = i * 6, w = O[o] * 9, a = O[o + 2] / 100;
+    if (O[o + 1] & 3 && !(O[o + 1] >> 2) && O[o + 3] <= 15) doors.push({ x: W[w] + W[w + 2] * a, z: W[w + 1] + W[w + 3] * a });
+  }
+  const offLane = offPath(site.streets, 4, () => true), stone = (x, z) => { const hit = castDownModel(x, world.floorY + 2.4, z, 8), el = hit && site.elementOfHit(hit); return !!el && /^(plaza|pedestrian)$/.test(el.kind); };
+  const marks = sculptures ? [...sculptures.byElement.keys()].map((e) => e.center) : [], posts = squareLights().map(([x, z]) => ({ x, z })), out = [];
+  for (const sq of site.elements.filter((e) => e.kind === "plaza" && e.center && /^chain_square_/.test(e.source || ""))) {
+    const b = sq.box, spots = [], near = (list, m) => list.filter((q) => q.x > b.min.x - m && q.x < b.max.x + m && q.z > b.min.z - m && q.z < b.max.z + m);
+    let k = 0;
+    for (let x = b.min.x + 0.6; x < b.max.x; x += 1.2) for (let z = b.min.z + 0.6; z < b.max.z; z += 1.2) spots.push({ x, z, yaw: facing(x, z, sq.center.x, sq.center.z), square: sq.source, sort: (k++ * 0.6180339) % 1 });
+    const things = [...near(trees ? trees.list : [], 3).map((q) => ({ x: q.x, z: q.z, r: 0.9 })), ...near(benches, 3).map((q) => ({ x: q.x, z: q.z, r: 1.7 })), ...near(marks, 3).map((q) => ({ x: q.x, z: q.z, r: 2 })), ...near(posts, 3).map((q) => ({ x: q.x, z: q.z, r: 0.8 }))];
+    out.push(...pitches(spots.sort((p, q) => p.sort - q.sort), {
+      doors: near(doors, 6), offLane, most: COARSE ? 2 : 4,
+      clear: (c) => {
+        if (things.some((q) => fromCart(c, q.x, q.z) < q.r) || !stone(c.x, c.z) || !outline(c, 0.9).every((q) => stone(q.x, q.z))) return false;
+        // Ten feet from a wall, all round; and the way to the street.
+        for (let i = 0; i < 12; i++) { const a = (i * Math.PI) / 6; if (castRay(_tmp.set(c.x, rolls.y + 1.1, c.z), _tmp2.set(Math.sin(a), 0, Math.cos(a)), TEN_FEET + 0.6)) return false; }
+        const s = onto(rolls.walked, c.x, c.z), via = along(rolls.walked.edges[s.edge].p, s.d), len = Math.hypot(via.x - c.x, via.z - c.z);
+        if (len > 25 || things.some((q) => crosses({ x: q.x, z: q.z, yaw: 0 }, c, via, 0.2))) return false;
+        for (let d = 1; d < len; d += 1) if (!stone(c.x + ((via.x - c.x) * d) / len, c.z + ((via.z - c.z) * d) / len)) return false;
+        c.via = via;
+        return !castRay(_tmp.set(c.x, rolls.y + 0.8, c.z), _tmp2.set((via.x - c.x) / len, 0, (via.z - c.z) / len), len);
+      },
+    }));
+  }
+  for (const c of out) rolls.add(c, c.via);
+  let seed = 93;
+  const rng = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const shops = buildShops(scene, out, {
+    count: COARSE ? 6 : 10, y: rolls.y, way: (a, b) => rolls.way(a, b), rng,
+    busy: (c) => !!people && people.people.some((p) => p.state !== "walk" && fromCart(c, p.pos.x, p.pos.z) < 0.8),
+    settled: (c) => { for (const q of c.stands) rolls.add(q, c.pitch.via); if (people) people.rethink((a, b) => crosses(c, a, b)); },
+  });
+  return shops;
+}
+const cartEls = new Map();
+/** A shop on wheels as a touchable, one stable object each. */
+function cartEl(s) {
+  let el = cartEls.get(s);
+  if (!el) cartEls.set(s, el = { group: "carts", kind: "cart", shop: s, name: s.trade.noun, food: s.trade.food, center: new THREE.Vector3(), box: new THREE.Box3() });
+  el.open = s.open;
+  el.center.set(s.x, rolls.y + 1, s.z);
+  el.box.min.set(s.x - 0.85, rolls.y, s.z - 0.85);
+  el.box.max.set(s.x + 0.85, s.roofY, s.z + 0.85);
+  return el;
 }
 
 // ---------------------------------------------------------------- benches and people
@@ -2051,6 +2132,7 @@ function populate() {
         const el = hit && site.elementOfHit(hit);
         if (el && (el.kind === "pond" || el.kind === "stream")) return false;
       }
+      if (shopsOut && shopsOut.shops.some((s) => crosses(s, a, b))) return false;
       _ray.origin.set(a.x, y, a.z);
       _ray.direction.set(dx / len, 0, dz / len);
       return !firstHit(len);
@@ -2063,6 +2145,7 @@ function populate() {
     route: walkMask ? (a, b) => walkMask.path(a, b) : null,
     keepTo: walkMask ? (x, z) => walkMask.walkable(x, z) : null,
     rolling: rolls,
+    shops: shopsOut ? shopsOut.shops : [],
   });
 }
 
@@ -2143,12 +2226,14 @@ function frame() {
     if ((tramStep.arrived || tramStep.departing) && near < 160) sound.bell(Math.max(0.2, 1 - near / 160));
     if (tramStep.speed > 0.02 && near < 50 && Math.random() < dt * 4) sound.rumble(Math.min(1, tramStep.speed / 0.25));
   }
-  if (carts) { // they give way to whoever is on the path, and to you
+  if (carts || shopsOut) { // they give way to whoever is on the path, and to you
     aheadOf.length = 0;
     if (people) for (const p of people.people) aheadOf.push(p.pos);
     if (!bird.air && !riding) aheadOf.push(bird.pos);
-    for (const c of carts.carts) aheadOf.push(c.mesh.position);
-    carts.update(dt, aheadOf);
+    if (carts) for (const c of carts.carts) aheadOf.push(c.mesh.position);
+    if (shopsOut) for (const c of shopsOut.shops) aheadOf.push(c.mesh.position);
+    if (carts) carts.update(dt, aheadOf);
+    if (shopsOut) shopsOut.update(dt, aheadOf);
   }
   gatherIntent();
   physics(dt);

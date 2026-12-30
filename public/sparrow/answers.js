@@ -25,6 +25,7 @@ export const PATTERNS = {
   61: { name: "Small Public Squares", gist: "small enough to feel intimate, not desolate" },
   9: { name: "Scattered Work", gist: "work scattered through the homes, so no part of town is all one or the other" },
   87: { name: "Individually Owned Shops", gist: "many very small shops along the street, each with its own door" },
+  93: { name: "Food Stands", gist: "carts and small huts to eat from, where the paths meet, open to the street" },
   95: { name: "Building Complex", gist: "a cluster of buildings, not one tower on a lot" },
   98: { name: "Circulation Realms", gist: "distinct walking and driving zones" },
   107: { name: "Wings of Light", gist: "no point inside far from an outside wall" },
@@ -129,6 +130,10 @@ export function patternsOf(el) {
     case "transit": // P34's track, platform and canopy
       if (has(/p34/)) add(34);
       break;
+    case "carts": // a shop on wheels: ours, not the pipeline's
+      add(87);
+      if (el.food) add(93);
+      break;
     case "shops": // a shop front at a door: P87's own door, or the building's
       if (el.p87) add(87);
       break;
@@ -180,6 +185,7 @@ export function nounOf(el) {
   if (el.group === "birds") return el.name;
   if (el.group === "beds") return `bed of ${and(el.plants.map(lower))}`;
   if (el.group === "shops") return SHOP_NOUNS[k] || "shop";
+  if (el.group === "carts") return el.name;
   if (k === "way") return "smooth stone way to a door";
   if (/_grass$/.test(k)) return `${nounOf({ ...el, kind: k.slice(0, -6) })} of grass and paving stones`;
   const p = patternsOf(el);
@@ -238,7 +244,7 @@ export function nounOf(el) {
 
 /** The things worth a glint and a prompt (not every wall). */
 export function touchable(el) {
-  if (el.group === "shops" || el.group === "beds" || el.kind === "platform") return true;
+  if (el.group === "shops" || el.group === "beds" || el.group === "carts" || el.kind === "platform") return true;
   if (el.facts && (el.group === "buildings" || el.facts.touch)) return true;
   return /^(plaza|common|pocket|park|undecided|roof_garden|canopy_arcade|canopy_gallery|wall_niche)$/.test(el.kind || "")
     || (el.group === "activity" && (el.kind || "").startsWith("activity_"));
@@ -251,6 +257,7 @@ export function promptOf(el) {
   if (el.group === "trees") return `Perch in the ${n}`;
   if (el.facts && el.facts.prompt) return el.facts.prompt;
   if (el.group === "birds") return `Chirp at the ${el.name}`;
+  if (el.group === "carts") return `See what's on the ${n}`;
   if (el.group === "beds") return `Rummage in the ${lower(el.plants[0])}`;
   if (el.group === "shops") return `Look in the ${n}`;
   if (el.kind === "platform" || el.kind === "activity_transit") return "Wait for the tram";
@@ -285,6 +292,10 @@ export function answerOf(el) {
   if (el.kind === "ramp") lines.push("One foot down in every twenty along, easy for wheels and strollers.");
   if (el.kind === "culvert" || el.kind === "throat") lines.push("The stream goes under the street here, to the next green.");
   if (el.kind === "pier") lines.push("It holds the path level across a green that lies low to hold rain.");
+  if (el.group === "carts") {
+    lines.push(el.open ? "It sells here for a while, then rolls down the smooth paths to another square." : "On its way to another square, down the smooth paths.");
+    lines.push("Four feet by seven, the largest pushcart Norfolk allows. What it sells, and where it stops, are ours.");
+  }
   const floorsLine = usesLine(el.uses);
   if (floorsLine) lines.push(floorsLine);
   if (el.group === "shops") {

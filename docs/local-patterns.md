@@ -342,7 +342,7 @@ walking streets, which are stone already. So one piece of level ground reaches e
 neighborhood.
 
 It started as the way in for a wheelchair, but it helps anyone with wheels or tired feet: a stroller,
-a shopping cart, a suitcase, someone delivering a sofa. "Accessibility has compounding positive
+a suitcase, someone delivering a sofa, [a shop on wheels](#shops-on-wheels). "Accessibility has compounding positive
 effects on walkability" (Jason, December 2026). There's a name for this, the
 [curb-cut effect](https://ssir.org/articles/entry/the_curb_cut_effect). Curb ramps were cut for
 wheelchairs, and then nearly everybody used them.
@@ -368,7 +368,7 @@ streets as if they were paved from edge to edge.
 Of the 139, 75 open onto a wall less than four feet away, 48 onto ground with nothing smooth nearby,
 and 16 have a gallery's post standing in the way. The 75 are a fault in the plan, not in the path.
 
-**Carts.** The walk has five small electric carts on the green streets. Some have a low deck a
+**Electric carts.** The walk has five small electric carts on the green streets. Some have a low deck a
 wheelchair can roll onto, and some carry parcels. They go at walking pace, pull over onto the grass for
 people and stop at doors. The streets are for playing in first, so a cart is a guest.
 
@@ -387,6 +387,49 @@ streets. And nobody has priced the path.
 **Ours.** The color and size of the slabs, the look and number of the carts, and how many people in
 the walk have a trolley or a stroller. About 2 in 100 use a wheelchair, close to the 1.7% of US adults
 who use a wheelchair or a scooter ([National Household Travel Survey, 2017](https://nhts.ornl.gov/)).
+
+## Shops on wheels
+
+Small shops that roll. They sell in one square for a while, then someone pushes them down
+[the smooth path](#the-smooth-path) to the next. "That gives us maximum retail flexibility" (Jason,
+December 2026). A cart is the smallest shop there is, and it can go where the people are that day.
+
+**Alexander** has food stands in P93: "Concentrate food stands where cars and paths meet -- either
+portable stands or small huts, or built into the fronts of buildings, half-open to the street." **Ours**
+sell more than food, and stand where the walking streets meet, because there are no cars.
+
+The walk has ten carts, or six on a phone, in eight trades: coffee, flowers, hot peanuts, books, bread,
+repairs, soup and fruit. Each is 4 feet wide and 7 feet long, the largest pushcart Norfolk allows. The
+counter faces the square, and someone in a wheelchair can come right up to it.
+
+**Is there room?** We counted how many could stand on the 22 squares at once, on bare stone, with 20 feet
+down the middle of each street left open for a fire engine.
+
+| Kept clear | Carts at once |
+|---|---|
+| 20 feet from every door and every other cart, as in [Norfolk's vendor rules](https://www.norfolk.gov/DocumentCenter/View/1524) | about 60, and at least one on every square |
+| 10 feet from every door, wall and other cart, as drawn | about 135 |
+
+So the walk's spacing is closer than Norfolk's. Those rules are dated 2015 and may have changed. The
+city's [vendor page](https://www.norfolk.gov/2259/Food-Truck-Vendor-Program) says there are no sidewalk
+spots for new pushcarts right now, but that one can sell on private property if the owner agrees. So it matters
+who owns the squares.
+
+**The next step up is missing.** Portland, Oregon, [studied its food carts in 2008](https://www.pdxgreenloop.org/wp-content/uploads/2020/12/usp_food_cartology.pdf).
+Just over half of the owners planned to move into a storefront. The study found one that had done it, with several
+more on the way. Money was the biggest worry. It was also hard to find a storefront of the right size at the
+right time.
+
+This plan has the same gap. A cart is 28 square feet. Our numbers assume 900 for a shopfront, at about $24,300 a year in rent.
+A room 12 feet wide and 20 deep would be 240 square feet, and about $6,500 a year at the same rent per foot, though small
+rooms usually cost more per foot. Only 18 of the plan's 1,601 shopfronts are under 14 feet wide. We haven't
+changed the plan for this yet.
+
+**Not worked out.** Norfolk has food carts work out of a [shared licensed kitchen](https://www.norfolk.gov/2259/Food-Truck-Vendor-Program),
+and the plan doesn't have one. It needs somewhere to keep carts overnight, and more trash cans: too few was the main harm the
+Portland study found. Someone also has to decide who gets which spot.
+
+**Ours.** The trades, the look, how many there are, how long they stay and where they stop.
 
 ## Framed in wood
 

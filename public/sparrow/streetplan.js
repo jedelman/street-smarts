@@ -138,10 +138,10 @@ export const PATH_M = 1.83, WAY_M = 1.22, NARROW_M = 0.95; // and never under 3 
 
 const project = (s, x, z) => { const t = Math.min(s.len, Math.max(0, (x - s.ax) * s.dx + (z - s.az) * s.dz)); return { t, d: Math.hypot(x - s.ax - s.dx * t, z - s.az - s.dz * t) }; };
 
-/** (x, z) -> how far off the middle of the nearest green street, looking no further than `reach` metres (Infinity past it). */
-export function offPath(rows, reach = 4) {
+/** (x, z) -> how far off the middle of the nearest green street (or of those `want` keeps), looking no further than `reach` metres (Infinity past it). */
+export function offPath(rows, reach = 4, want = (s) => s.mode === 2) {
   const cells = new Map(), size = 8;
-  for (const s of stretches(rows)) if (s.mode === 2) {
+  for (const s of stretches(rows)) if (want(s)) {
     const own = new Set();
     for (let d = 0; ; d += size / 2) {
       const at = Math.min(d, s.len), i = Math.floor((s.ax + s.dx * at) / size), j = Math.floor((s.az + s.dz * at) / size);
@@ -333,4 +333,60 @@ export function roll(net, from, to, { right = 0 } = {}) {
     return { x: p.x - (dz / len) * right, z: p.z + (dx / len) * right };
   });
   return [{ x: from.x, z: from.z }, ...pts, { x: to.x, z: to.z }];
+}
+
+// ---------------------------------------------------------------- shops on wheels
+/** The largest pushcart Norfolk allows (Vendor Regulations, 2015): 4 feet by 7, and under 7 feet 6 inches high. */
+export const CART = { wide: 1.22, long: 2.13, high: 2.28 };
+/** What a cart stays clear of, ours: 10 feet from a door, a wall and the next cart, and 10 from a street's middle, so 20 stay open for a fire engine. */
+export const TEN_FEET = 3.05;
+
+/** How far a spot is from a cart's body, 0 inside it. A cart is { x, z, yaw }, its counter looking out along its own +x. */
+export function fromCart(c, x, z) {
+  const dx = x - c.x, dz = z - c.z, k = Math.cos(c.yaw), s = Math.sin(c.yaw);
+  return Math.hypot(Math.max(0, Math.abs(dx * k - dz * s) - CART.wide / 2), Math.max(0, Math.abs(dx * s + dz * k) - CART.long / 2));
+}
+/** A spot in a cart's own frame (x out from the counter, z along it) in the plan's. */
+export const byCart = (c, x, z) => ({ x: c.x + x * Math.cos(c.yaw) + z * Math.sin(c.yaw), z: c.z - x * Math.sin(c.yaw) + z * Math.cos(c.yaw) });
+/** Which way a cart at (x, z) turns for its counter to face (tx, tz). */
+export const facing = (x, z, tx, tz) => Math.atan2(-(tz - z), tx - x);
+/** The corners of a cart, the middles of its sides, and its own middle. */
+export const outline = (c, more = 0) => [-1, 0, 1].flatMap((i) => [-1, 0, 1].map((j) => byCart(c, i * (CART.wide / 2 + more), j * (CART.long / 2 + more))));
+/** Whether the straight way from a to b passes within `room` of a cart. */
+export function crosses(c, a, b, room = 0.3) {
+  const len = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(1, Math.ceil(len / 0.25));
+  for (let i = 0; i <= n; i++) if (fromCart(c, a.x + ((b.x - a.x) * i) / n, a.z + ((b.z - a.z) * i) / n) < room) return true;
+  return false;
+}
+
+/**
+ * Where someone walking along (hx, hz) through (x, z) steps to, to go round a cart: out past its side, or round its end if
+ * they're crossing it, easing out before and back in after. Gives { x, z }, the same spot if there's nothing to go round.
+ */
+export function aside(c, x, z, hx, hz, room = 0.34) {
+  const dx = x - c.x, dz = z - c.z;
+  if (Math.abs(dx) + Math.abs(dz) > 6) return { x, z };
+  const k = Math.cos(c.yaw), s = Math.sin(c.yaw), q = [dx * k - dz * s, dx * s + dz * k], half = [CART.wide / 2 + room, CART.long / 2 + room];
+  const h = [hx * k - hz * s, hx * s + hz * k], i = Math.abs(h[0]) > Math.abs(h[1]) ? 1 : 0, j = 1 - i; // i: the way they step; j: the way they go
+  // The side their line passes on, the same all the way along it, so nobody changes sides halfway.
+  const side = q[i] - (q[j] * h[i]) / (h[j] || 1) < 0 ? -1 : 1, f = Math.min(1, Math.max(0, (half[j] + 1.6 - Math.abs(q[j])) / 1.6));
+  const push = Math.max(0, half[i] - side * q[i]) * f * f * (3 - 2 * f);
+  if (!push) return { x, z };
+  q[i] += side * push;
+  return byCart(c, q[0], q[1]);
+}
+
+/**
+ * Which of `spots` (carts, best first) can be pitches at the same time: each `door` metres from every door, `gap` from
+ * the next, and `lane` from the middle of a street, by `offLane(x, z)`; `clear(cart)` says whether nothing else is in the way. At most `most`.
+ */
+export function pitches(spots, { doors = [], offLane = () => Infinity, clear = () => true, door = TEN_FEET, gap = TEN_FEET, lane = TEN_FEET, most = Infinity } = {}) {
+  const out = [];
+  for (const c of spots) {
+    if (out.length >= most) break;
+    if (out.some((o) => Math.hypot(o.x - c.x, o.z - c.z) < CART.long + CART.wide + gap && (outline(c).some((q) => fromCart(o, q.x, q.z) < gap) || outline(o).some((q) => fromCart(c, q.x, q.z) < gap)))) continue;
+    if (doors.some((d) => fromCart(c, d.x, d.z) < door) || outline(c).some((q) => offLane(q.x, q.z) < lane) || !clear(c)) continue;
+    out.push(c);
+  }
+  return out;
 }
