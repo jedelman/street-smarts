@@ -8,9 +8,11 @@
 // color of the stones, and where each lantern, post and doorstone goes, are ours.
 import * as THREE from "three";
 import { Parts, FULL_BOX, POST, CONE, SHRUB } from "./frontages.js";
-import { stretches, ownerGrid, lanternSpots, mouths, postsAcross, grain } from "./streetplan.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { MeshBVH } from "three-mesh-bvh";
+import { stretches, ownerGrid, lanternSpots, mouths, postsAcross, grain, PATH_M } from "./streetplan.js";
 
-const IRON = "#24262a", DOORSTONE = "#a79f92";
+const IRON = "#24262a", DOORSTONE = "#a79f92", SAWN = ["#b0a694", "#a99f8e", "#b6ac9b"];
 
 // ---------------------------------------------------------------- the floor
 const FLOOR_HEAD = `
@@ -35,9 +37,10 @@ vec2 stones(vec2 p, vec2 fw, float deep, float wide, float w, float seed) {
 }`;
 
 const FLOOR_BODY = `
+#define PATH ${PATH_M.toFixed(3)}
 if (vWall < 0.5) {
   vec2 px = dFdx(vWP.xz), py = dFdy(vWP.xz), p = vec2(0.0), d = vec2(0.0);
-  float mode = 0.0, seed = 1.0;
+  float mode = 0.0, seed = 1.0, past = 0.0;
   if (vGrain.z > 0.5) { d = normalize(vGrain.xy); p = vec2(dot(vWP.xz, d), dot(vWP.xz, vec2(-d.y, d.x))); mode = 3.0; }
   else {
     // The four cells around this spot, and the nearest of their stretches: the grid says who's near, the lines say who's nearest.
@@ -51,8 +54,8 @@ if (vWall < 0.5) {
       seen = own;
       vec4 a = texelFetch(uStretch, ivec2(int(own) - 1, 0), 0), b = texelFetch(uStretch, ivec2(int(own) - 1, 1), 0);
       vec2 q = vWP.xz - a.xy, l = vec2(dot(q, a.zw), dot(q, vec2(-a.w, a.z)));
-      float far = length(vec2(max(max(-l.x, l.x - fract(b.w) * 1000.0), 0.0), l.y)) - b.y * 0.5;
-      if (far < best) { best = far; d = a.zw; p = vec2(l.x + b.x, l.y); mode = b.z; seed = floor(b.w); }
+      float over = max(max(-l.x, l.x - fract(b.w) * 1000.0), 0.0), far = length(vec2(over, l.y)) - b.y * 0.5;
+      if (far < best) { best = far; past = over; d = a.zw; p = vec2(l.x + b.x, l.y); mode = b.z; seed = floor(b.w); }
     }
   }
   if (mode > 0.0) {
@@ -68,17 +71,22 @@ if (vWall < 0.5) {
       stone = mix(stone, vec3(0.243, 0.232, 0.213) * (1.0 + 0.06 * r.y), run);
       s.x = mix(s.x, r.x, run);
       stone *= 1.0 - 0.52 * s.x;
-      stone *= 1.0 - 0.8 * clamp((0.014 + fw.y * 0.5 - abs(p.y)) / max(fw.y, 0.002), 0.0, 1.0) * min(1.0, 0.028 / max(fw.y, 0.028));
+      stone *= 1.0 - 0.8 * clamp((0.006 + fw.y * 0.5 - abs(p.y)) / max(fw.y, 0.002), 0.0, 1.0) * min(1.0, 0.012 / max(fw.y, 0.012)); // half an inch, so a small wheel crosses it
       vec2 g = vec2(mod(p.x + seed * 5.0, 12.0) - 6.0, p.y);
-      if (abs(g.x) < 0.38 && abs(g.y) < 0.21) stone = vec3(0.03) + 0.05 * joint(g.x, 0.076, 0.03, fw.x);
+      if (abs(g.x) < 0.38 && abs(g.y) < 0.21) stone = vec3(0.03) + 0.05 * joint(g.x, 0.032, 0.02, fw.x);
       diffuseColor.rgb = stone;
-    } else if (mode < 2.5) { // a green street: stones set in the grass, some of them long since grown over
+    } else if (mode < 2.5) { // a green street: stones set in the grass, some of them long since grown over, and down the middle a smooth path for anything on small wheels
       vec2 s = stones(p, fw, 0.62, 0.78, 0.17, seed);
       float row = floor(p.x / 0.62), y = p.y + 0.78 * (0.5 * mod(row, 2.0) + 0.3 * hash21(vec2(row, seed)));
       float gone = step(0.9 - 0.25 * smoothstep(1.2, 2.8, abs(p.y)), hash21(vec2(row + 11.0, floor(y / 0.78) + seed)));
       gone *= 1.0 - smoothstep(0.4, 1.2, max(fw.x, fw.y));
       vec3 grass = vec3(0.15, 0.215, 0.082) * (0.92 + 0.16 * hash21(floor(vWP.xz * 9.0)) * (1.0 - smoothstep(0.03, 0.12, max(fw.x, fw.y))));
-      diffuseColor.rgb = mix(vec3(0.30, 0.285, 0.25) * (1.0 + 0.12 * s.y), grass, max(s.x, gone));
+      vec3 floorAt = mix(vec3(0.30, 0.285, 0.25) * (1.0 + 0.12 * s.y), grass, max(s.x, gone));
+      // The path: broad slabs sawn flat, two across, their joints tight enough to roll over. Paler than the rest, so it's easy to find.
+      vec2 w = stones(p, fw, 1.2, PATH * 0.5, 0.006, seed + 5.0);
+      vec3 sawn = vec3(0.445, 0.40, 0.325) * (1.0 + 0.05 * w.y) * (1.0 - 0.45 * w.x);
+      float wide = max(fw.y, 0.004), edge = PATH * 0.5 - length(vec2(past, p.y));
+      diffuseColor.rgb = mix(floorAt, sawn, clamp(edge / wide + 0.5, 0.0, 1.0));
     } else { // a square: smaller stones
       vec2 s = stones(p, fw, 0.2, 0.42, 0.012, 2.0);
       diffuseColor.rgb = mix(base, vec3(0.42, 0.37, 0.30), 0.5) * (1.0 + 0.11 * s.y) * (1.0 - 0.42 * s.x);
@@ -139,6 +147,7 @@ export function layStones(site, rows, { coarse = false } = {}) {
   let n = 0;
   for (const m of site.meshes) {
     const { kinds, ranges } = m.userData, square = kinds.size === 1 && kinds.has("plaza");
+    if (kinds.size && [...kinds].every((k) => k === "arterial")) Object.assign(m.material, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }); // where a street runs out onto a road, at the same height, the road shows
     if (!square && ![...kinds].every((k) => /^(pedestrian|local|street)(_grass)?$/.test(k))) continue;
     const g = m.geometry, frame = new Float32Array(g.attributes.position.count * 3);
     if (square) for (let k = 0; k < ranges.length; k += 3) {
@@ -201,15 +210,18 @@ export function hangLanterns(rows, detail, cast) {
 // ---------------------------------------------------------------- on the ground
 /**
  * A stone at every street door, and iron posts across the mouths of the walking streets. `ground(x, z)` -> the height
- * of open street or square there, or null (a building, a park, a tree in the way). Returns { meshes, posts, doorstones, update(camera) }.
+ * of open street or square there, or null (a building, a park, a tree in the way). `ways`: the level way each door on a
+ * green street needs (streetplan.js's doorWays), laid in slabs. Returns { meshes, posts, doorstones, bvh, update(camera) }:
+ * `bvh` is the ways' own stone, to stand on.
  */
-export function furnish(scene, rows, detail, ground, { coarse = false } = {}) {
+export function furnish(scene, rows, detail, ground, { coarse = false, ways = [] } = {}) {
   const lambert = new THREE.MeshLambertMaterial({ color: 0xffffff });
   const parts = new Parts({
     stone: { geometry: FULL_BOX, material: lambert, reach: 70, chunk: 60 },
     post: { geometry: POST, material: lambert, reach: 130, chunk: 120 },
     cap: { geometry: SHRUB, material: lambert, reach: 130, chunk: 120 },
     foot: { geometry: CONE, material: lambert, reach: 60, chunk: 60 },
+    slab: { geometry: FULL_BOX, material: lambert, reach: 170, chunk: 60 },
   });
   const M = new THREE.Matrix4(), R = new THREE.Matrix4(), S = new THREE.Matrix4(), T = new THREE.Matrix4(), col = new THREE.Color();
   const put = (kind, x, y, z, yaw, sx, sy, sz, color) => {
@@ -222,7 +234,7 @@ export function furnish(scene, rows, detail, ground, { coarse = false } = {}) {
     if (!(W[w + 7] & 1)) return; // onto a street or a square
     const x = W[w] + W[w + 2] * a, z = W[w + 1] + W[w + 3] * a, nx = W[w + 4], nz = W[w + 5], y = ground(x + nx * 0.6, z + nz * 0.6);
     if (y == null) return;
-    put("stone", x + nx * 0.2, y + 0.03, z + nz * 0.2, Math.atan2(nx, nz), wide + 0.36, 0.1, 0.4, DOORSTONE);
+    put("stone", x + nx * 0.2, y - 0.044, z + nz * 0.2, Math.atan2(nx, nz), wide + 0.36, 0.1, 0.4, DOORSTONE); // level with the street: no step at a door
     doorstones++;
   };
   const shops = new Map();
@@ -243,9 +255,19 @@ export function furnish(scene, rows, detail, ground, { coarse = false } = {}) {
     put("cap", x, y + 0.86, z, 0, 0.2, 0.15, 0.2, IRON);
     posts++;
   }
+  // The ways: slabs the width of the way, a hair above the street so they show over its grass, and as deep as the street is.
+  const solid = [];
+  ways.forEach((w, i) => {
+    const dx = w.x1 - w.x0, dz = w.z1 - w.z0, len = Math.hypot(dx, dz), n = Math.max(1, Math.round(len / 0.95)), each = len / n, yaw = Math.atan2(dx, dz), top = w.y + 0.008 + (i % 3) * 0.001;
+    for (let k = 0; k < n; k++) {
+      const f = (k + 0.5) / n;
+      put("slab", w.x0 + dx * f, top - 0.17, w.z0 + dz * f, yaw, w.width, 0.34, each - 0.006, SAWN[(i * 5 + k * 2) % 3]);
+    }
+    solid.push(new THREE.BoxGeometry(w.width, 0.34, len).applyMatrix4(R.makeRotationY(yaw)).translate((w.x0 + w.x1) / 2, top - 0.17, (w.z0 + w.z1) / 2));
+  });
   const meshes = parts.build(scene), scale = coarse ? 0.7 : 1;
   return {
-    meshes, posts, doorstones,
+    meshes, posts, doorstones, ways, bvh: solid.length ? new MeshBVH(mergeGeometries(solid)) : null,
     update(camera) {
       for (const m of meshes) {
         const s = m.boundingSphere;

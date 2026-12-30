@@ -19,7 +19,7 @@ import { BIRDS } from "./birdlist.js";
 export const PATTERNS = {
   34: { name: "Interchange", gist: "a station that is a center: continuous with the streets, ringed by homes and workplaces" },
   37: { name: "House Cluster", gist: "each cluster of houses set apart by common land" },
-  51: { name: "Green Streets", gist: "grass, with paving stones set in for the wheels" },
+  51: { name: "Green Streets", gist: "grass, with paving stones set in for the wheels and a smooth path down the middle" },
   52: { name: "Network of Paths and Cars", gist: "the path system is the spine" },
   53: { name: "Main Gateways", gist: "a marker where the paths that enter the site cross its edge" },
   61: { name: "Small Public Squares", gist: "small enough to feel intimate, not desolate" },
@@ -180,6 +180,7 @@ export function nounOf(el) {
   if (el.group === "birds") return el.name;
   if (el.group === "beds") return `bed of ${and(el.plants.map(lower))}`;
   if (el.group === "shops") return SHOP_NOUNS[k] || "shop";
+  if (k === "way") return "smooth stone way to a door";
   if (/_grass$/.test(k)) return `${nounOf({ ...el, kind: k.slice(0, -6) })} of grass and paving stones`;
   const p = patternsOf(el);
   const storied = (word) => (el.floors > 0 && el.floors <= 12 ? `${NUMBER[el.floors]}-story ${word}` : word);
@@ -336,6 +337,7 @@ export function arrivalOf(el) {
   if (k === "pond" || k === "stream") return `Down on the ${k}'s water.`;
   if (k === "boardwalk") return "Onto the boardwalk, out over the swamp.";
   if (k === "channel") return "Down in a stone channel. Dry until it rains.";
+  if (k === "way") return "Onto the way to a door. No step, so anyone can roll in.";
   if (k === "ramp") return "Down the stone path to the lawn.";
   if (k === "platform") return "Onto the platform.";
   if (k === "track_bed" || k === "rail") return "Onto the tracks. Mind the tram.";

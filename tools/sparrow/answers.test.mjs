@@ -141,6 +141,9 @@ test("trees, the meadow and green streets: P171, P172, P51", () => {
   const lines = answerOf(green);
   assert.equal(lines[0], "A local street of grass and paving stones.");
   assert.equal(lines[3], `P51 Green Streets: ${PATTERNS[51].gist}.`);
+  const way = { kind: "way", group: "ways", source: "ways" };
+  assert.equal(nounOf(way), "smooth stone way to a door");
+  assert.match(arrivalOf(way), /No step/);
 });
 
 test("shops: P87 at its own door, the building's door otherwise", () => {

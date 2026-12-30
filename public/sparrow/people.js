@@ -8,6 +8,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { MeshBVH } from "three-mesh-bvh";
+import { kitMesh } from "./wheels.js";
 
 // Ghent's palettes, as they are there.
 const TOPS = [0x8a2b1f, 0x2f4a3a, 0x3d4f7a, 0xd9b46a, 0x5b3a5e, 0xe9dfc7, 0x6b5a46, 0x7a8f9a, 0xb5653a];
@@ -76,8 +77,11 @@ const SIZES = [[1, 0.34], [2, 0.4], [3, 0.17], [4, 0.09]];
  * walking; without one they walk straight, wherever the line is clear.
  * keepTo (optional): (x, z) => whether that spot is walkable; a companion with no room beside the leader falls in
  * behind, single file.
+ * rolling (optional): { spots, way(from, to) -> [{x, z}, ...] or null }: smooth ground, and the way along it. With it, some
+ * of the walkers have wheels: about 2 in 100 use a wheelchair, near the 1.7% of US adults who use a wheelchair or scooter
+ * (2017 National Household Travel Survey). How many pull a shopping trolley or push a stroller is ours.
  */
-export function buildPeople(scene, { benches, spots, groups, count, rng, clearLine, groundAt, route = null, keepTo = null }) {
+export function buildPeople(scene, { benches, spots, groups, count, rng, clearLine, groundAt, route = null, keepTo = null, rolling = null }) {
   // Seats: two per bench, a little back from the seat's middle.
   const seats = [];
   for (const b of benches) {
@@ -99,7 +103,7 @@ export function buildPeople(scene, { benches, spots, groups, count, rng, clearLi
     skin: new THREE.Color(pick(rng, SKINS)), hair: new THREE.Color(pick(rng, HAIRS)),
     pos: new THREE.Vector3(), yaw: rng() * Math.PI * 2, state: "stand", timer: rng() * 6,
     phase: rng() * 6, speed: 1.15 + rng() * 0.35, path: null, seat: null, look: 0, crumbAt: -1e9, near: 0, sway: rng() * 6,
-    group: -1, speaking: 0, faceTo: null,
+    group: -1, speaking: 0, faceTo: null, kit: null, kitAt: -1,
     walker: false, leader: -1, slot: null, followers: null, recycleT: rng() * 2,
   });
   const free = seats.slice().sort(() => rng() - 0.5);
@@ -156,6 +160,21 @@ export function buildPeople(scene, { benches, spots, groups, count, rng, clearLi
     }
   }
   const n = people.length;
+  // Wheels: they keep to smooth ground all the way.
+  const kits = { chair: [], trolley: [], stroller: [] };
+  if (rolling && rolling.spots.length) {
+    const give = (kind, share, who) => people.map((p, i) => i).filter((i) => !people[i].kit && who(people[i])).slice(0, Math.max(1, Math.round(n * share))).forEach((i) => {
+      const p = people[i], at = rolling.spots[Math.floor(rng() * rolling.spots.length)];
+      p.kit = kind; p.kitAt = kits[kind].push(i) - 1; p.pos.set(at.x, at.y, at.z);
+      if (kind === "chair") p.speed *= 1.1;
+      for (const j of p.followers || []) place(people[j], p);
+    });
+    const adult = (p) => p.walker && p.leader < 0 && p.h * H > 1.5;
+    give("chair", 0.02, (p) => adult(p) && !p.followers);
+    give("trolley", 0.05, (p) => adult(p) && !p.followers);
+    give("stroller", 0.03, (p) => adult(p) && p.followers);
+  }
+  const kitMeshes = Object.entries(kits).filter(([, who]) => who.length).map(([kind, who]) => [kind, kitMesh(scene, kind, who.length)]), kitOf = Object.fromEntries(kitMeshes);
   const thighs = part(new THREE.BoxGeometry(0.13, LEG / 2, 0.15), n * 2, scene);
   const shins = part(new THREE.BoxGeometry(0.11, LEG / 2, 0.13), n * 2, scene);
   const torsos = part(new THREE.BoxGeometry(0.38, TORSO, 0.22), n, scene);
@@ -181,8 +200,9 @@ export function buildPeople(scene, { benches, spots, groups, count, rng, clearLi
    */
   function bringBack(p, camPos, bird, anywhere = false) {
     const fx = bird.pos.x - camPos.x, fz = bird.pos.z - camPos.z, fl = Math.hypot(fx, fz) || 1;
+    const from = p.kit ? rolling.spots : spots;
     for (let tries = 0; tries < 24; tries++) {
-      const sp = spots[Math.floor(rng() * spots.length)];
+      const sp = from[Math.floor(rng() * from.length)];
       const dx = sp.x - bird.pos.x, dz = sp.z - bird.pos.z, d = Math.hypot(dx, dz);
       if (d < (anywhere ? 8 : 25) || d > 120) continue;
       if (!anywhere && (dx * fx + dz * fz) / (d * fl) > -0.2) continue; // behind you
@@ -191,7 +211,7 @@ export function buildPeople(scene, { benches, spots, groups, count, rng, clearLi
       if (!anywhere && tries < 16 && people.some((q) => q !== p && q.walker && q.leader < 0 && Math.abs(q.pos.x - sp.x) < 4 && Math.abs(q.pos.z - sp.z) < 4)) continue;
       if (p.path && p.path.seat && p.path.seat.taken === p) p.path.seat.taken = null;
       p.path = null;
-      const at = scatter(sp, 1);
+      const at = p.kit ? sp : scatter(sp, 1);
       p.pos.set(at.x, at.y, at.z);
       p.yaw = rng() * Math.PI * 2;
       p.state = "stand";
@@ -230,7 +250,7 @@ export function buildPeople(scene, { benches, spots, groups, count, rng, clearLi
   /** Somewhere to walk to: a bench with room, a square, a marker; along the sidewalks where the site has them. */
   function chooseWalk(p) {
     for (let tries = 0; tries < 8; tries++) {
-      const wantSeat = !p.followers && rng() < 0.45; // a group walks on together
+      const wantSeat = !p.followers && !p.kit && rng() < 0.45; // a group walks on together
       let to, seat = null;
       if (wantSeat) {
         const open = seats.filter((s) => !s.taken && Math.hypot(s.x - p.pos.x, s.z - p.pos.z) < 70);
@@ -238,13 +258,14 @@ export function buildPeople(scene, { benches, spots, groups, count, rng, clearLi
         seat = open[Math.floor(rng() * open.length)];
         to = seat.front;
       } else {
-        const near = spots.filter((s) => { const d = Math.hypot(s.x - p.pos.x, s.z - p.pos.z); return d > 6 && d < 70; });
+        const near = (p.kit ? rolling.spots : spots).filter((s) => { const d = Math.hypot(s.x - p.pos.x, s.z - p.pos.z); return d > 6 && d < 70; });
         if (!near.length) continue;
         const sp = near[Math.floor(rng() * near.length)];
-        to = scatter(sp, 1.5);
+        to = p.kit ? sp : scatter(sp, 1.5);
       }
       let pts;
-      if (route) {
+      if (p.kit) { pts = rolling.way(p.pos, to); if (!pts) continue; }
+      else if (route) {
         pts = route(p.pos, to);
         if (!pts) continue;
         if (Math.hypot(pts[0].x - p.pos.x, pts[0].z - p.pos.z) > 0.05) pts.unshift({ x: p.pos.x, z: p.pos.z }); // from where they stand
@@ -286,7 +307,7 @@ export function buildPeople(scene, { benches, spots, groups, count, rng, clearLi
     /** Where person i's head is, for a speech bubble. */
     headOf(i, out) {
       const p = people[i];
-      const sitting = p.state === "sit";
+      const sitting = p.state === "sit" || p.kit === "chair";
       return out.set(p.pos.x, p.pos.y + (sitting ? 1.25 : 1.75) * p.h * (H / 1.7), p.pos.z);
     },
     /** Returns { crumb: true } when someone drops the sparrow a crumb. */
@@ -418,10 +439,18 @@ export function buildPeople(scene, { benches, spots, groups, count, rng, clearLi
             ? [-0.7 - Math.max(0, Math.sin(p.sway * 2.3)) * 0.6, -0.7]
             : [-0.2 - Math.max(0, Math.sin(p.sway * 2.3)) * 0.9, -0.1 - Math.max(0, Math.sin(p.sway * 1.7 + 1)) * 0.6];
         }
+        // What their hands are on: the wheels, a trolley's handle behind them, a stroller's in front.
+        if (p.kit === "chair") {
+          const push = p.state === "walk" && !speaking ? Math.sin(p.phase * 0.55) : -0.2;
+          hipA = [-1.45, -1.45]; kneeA = [1.2, 1.2]; lean = 0.04 + push * 0.05; hipsY = 0.5;
+          if (!speaking) armA = [-0.35 - push * 0.45, -0.35 - push * 0.45];
+        } else if (p.kit === "trolley") armA[1] = 0.52;
+        else if (p.kit === "stroller") armA = [-0.72, -0.72];
         Q.setFromEuler(E.set(0, p.yaw, 0));
         // Someone walking right through the camera fills the frame: don't draw them that close.
         const tooClose = p.pos.distanceToSquared(camPos) < 1.4 * 1.4;
         M.compose(p.pos, Q, SC.setScalar(tooClose ? 0 : p.h));
+        if (p.kit) kitOf[p.kit].setMatrixAt(p.kitAt, M);
         H0.copy(M).multiply(T.makeTranslation(0, hipsY, 0)).multiply(R.makeRotationX(lean));
         for (let k = 0; k < 2; k++) {
           A.copy(H0).multiply(T.makeTranslation(k ? 0.09 : -0.09, 0, 0)).multiply(R.makeRotationX(hipA[k])); // the hip
@@ -438,6 +467,7 @@ export function buildPeople(scene, { benches, spots, groups, count, rng, clearLi
       }
       first = false;
       for (const mesh of [thighs, shins, torsos, arms, heads, hairs]) mesh.instanceMatrix.needsUpdate = true;
+      for (const [, mesh] of kitMeshes) mesh.instanceMatrix.needsUpdate = true;
       return { crumb };
     },
   };

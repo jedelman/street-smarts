@@ -243,17 +243,19 @@ length and paving of the walking lanes (© OpenStreetMap contributors, ODbL).
   lamp posts where they fit.
 - **Lanterns** hang on the walls of the walking streets, on one side and then the other. One goes
   up only where there's a real wall with no window, door or porch in its way.
-- **Every door** at the ground has a stone in front of it.
+- **Every door** at the ground has a stone in front of it, level with the street.
 - **Iron posts** stand across a walking street only where it meets one that wheels use, 1.4 to
   1.5 m apart on a 10 m street: room for a wheelchair, not for a car.
-- **Green streets** are P51's: grass over the whole street, with stones set into it.
+- **The slots** in the stone lids and the grates are half an inch, the most a small wheel can cross.
+- **Green streets** are P51's: grass over the whole street, with stones set into it, and
+  [a smooth path](#the-smooth-path) down the middle.
 - **Beds** run beside the green streets, in the two metres of rough grass between the lane and
   whatever is next to it, and along blank walls. The walk
-  plants 416 of them beside the lanes, 2.7 km (1.6 miles) in all, and 56 at walls: about 6,900
+  plants 393 of them beside the lanes, 2.5 km (1.6 miles) in all, and 56 at walls: about 6,600
   plants. They're nine kinds native to [southeast Virginia](https://www.plantvirginianatives.org/native-plants-for-southeast-virginia):
   inkberry, wax myrtle, sweetspire, sweet pepperbush, winterberry, beautyberry, switchgrass, little
   bluestem and Christmas fern. Each bed has two kinds, chosen by whether it gets sun. Nothing is
-  planted in the lane, in front of a door or a shop window, or round a trunk.
+  planted in the lane, on the way to a door, in front of a shop window, or round a trunk.
 
 **Ours.** The size and color of every stone, and the spacing of the lanterns, grates and posts.
 We read the photographs for what's there, not for measurements.
@@ -282,7 +284,8 @@ something the pipeline just hasn't got to.
 **Alexander** allows some: P22 caps parking at 9 percent of the land in any area. **Ours** is none.
 
 **What still comes in on wheels.** Buses and deliveries use the wide streets. The green streets'
-grass roadway is for whatever has to reach a door: fire engines, ambulances, a moving van.
+grass roadway is for whatever has to reach a door: fire engines, ambulances, a moving van. Small
+electric carts could use [the smooth path](#the-smooth-path) on them, at walking pace.
 
 **What it asks for.** The homes are the easy part. Most of the people at the 16,100 desks would live
 somewhere else, and about 4,500 of them would arrive in the busiest hour. Our estimate, at 40 open
@@ -314,10 +317,10 @@ We measured the plan against that, from every building's walls to where a van co
 | Homes that open only onto a green street | 24% |
 | Homes on the ground floor | none |
 
-So three things in the plan have to change before this works. None of them is drawn yet.
+So three things in the plan have to change before this works. The first is drawn.
 
-1. **A smooth path down every green street.** They're grass with stones set into it, and a wheelchair
-   can't roll on that.
+1. **[A smooth path](#the-smooth-path) down every green street**, and a level way from it to the doors.
+   Drawn, December 2026.
 2. **A lift to the homes.** They're all upstairs, over shops and workshops, and a building with four or
    more homes needs a step-free way to at least one floor of them. Neighbors could share one. Or some
    ground-floor workshops, not shops, could be homes: Amsterdam's
@@ -331,6 +334,59 @@ So three things in the plan have to change before this works. None of them is dr
 **Not worked out.** How the rule is written down (Culdesac, in Tempe, puts it in the lease), and how
 the streets next door are kept from filling with parked cars. Others own parts of the site, with
 parking of their own, and this plan can't decide that for them.
+
+## The smooth path
+
+A smooth stone path runs down the middle of every green street, 3.5 miles of it, and joins the
+walking streets, which are stone already. So one piece of level ground reaches every street in the
+neighborhood.
+
+It started as the way in for a wheelchair, but it helps anyone with wheels or tired feet: a stroller,
+a shopping cart, a suitcase, someone delivering a sofa. "Accessibility has compounding positive
+effects on walkability" (Jason, December 2026). There's a name for this, the
+[curb-cut effect](https://ssir.org/articles/entry/the_curb_cut_effect). Curb ramps were cut for
+wheelchairs, and then nearly everybody used them.
+
+| | Drawn | Why |
+|---|---|---|
+| The path | 6 feet wide | Two wheelchairs can pass, which takes [5 feet](https://www.access-board.gov/ada/chapter/ch04/). A golf cart, [about 4 feet wide](https://www.clubcar.com/en-us/personal/golf-carts/onward-2-passenger/specifications), fits with a foot to spare on each side |
+| Grass left on each side | 7 feet | |
+| The way to a door | 4 feet wide, no step | The [rule for sidewalks](https://www.access-board.gov/prowag/technical.html) |
+| Slots and grates in the stone streets | half an inch | The [same rule](https://www.access-board.gov/prowag/technical.html): any wider and a small wheel can drop in |
+
+It doesn't change [the rain](../tools/vibe-render/rain.py). That model already counted the green
+streets as if they were paved from edge to edge.
+
+**The doors.** 2,808 doors open at the ground.
+
+| | Doors |
+|---|---|
+| Open straight onto stone | 1,812 |
+| Get a way to the path or a stone street | 857 |
+| Still don't have one | 139 |
+
+Of the 139, 75 open onto a wall less than four feet away, 48 onto ground with nothing smooth nearby,
+and 16 have a gallery's post standing in the way. The 75 are a fault in the plan, not in the path.
+
+**Carts.** The walk has five small electric carts on the green streets. Some have a low deck a
+wheelchair can roll onto, and some carry parcels. They go at walking pace, pull over onto the grass for
+people and stop at doors. The streets are for playing in first, so a cart is a guest.
+
+A real golf cart on a public street here would need the city's say. Virginia lets them only on
+[streets the city has picked](https://law.lis.virginia.gov/vacode/title46.2/chapter8/section46.2-916.2/),
+[posted at 25 mph or less](https://law.lis.virginia.gov/vacode/title46.2/chapter8/section46.2-916.3/),
+with a licensed driver, and lights after dark. We haven't checked whether Norfolk has picked any.
+Peachtree City, Georgia, has [more than 100 miles of paths](https://www.peachtree-city.org/286/Multi-Use-Paths)
+that people share with carts.
+
+**Not worked out.** The soft strip along the walls sits about a foot lower than the street, so in the
+model each way crosses it like a small bridge. A real one would need the strip raised or an edge to
+stop a wheel. The carts don't fit comfortably between the iron posts, so they stay off the stone
+streets. And nobody has priced the path.
+
+**Ours.** The color and size of the slabs, the look and number of the carts, and how many people in
+the walk have a trolley or a stroller. About 2 in 100 use a wheelchair, close to the 1.7% of US adults
+who use a wheelchair or a scooter ([National Household Travel Survey, 2017](https://nhts.ornl.gov/)).
 
 ## Framed in wood
 
