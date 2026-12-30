@@ -1,6 +1,7 @@
-"""Make everything the game keeps: two materials and an empty level. Nothing about a place is in here. Run it again after changing it.
+"""Make everything the game keeps: two materials and an empty level. Nothing about a place is in here. After changing it, take the old .uasset and .umap files out of Content and run it again:
+the game holds its materials from the moment Unreal starts, and pulling one apart while it's held is a crash. (test.sh does all that.)
 
-Walls, roofs, glass and ground share one material, and the paint's fourth number says which pattern to draw (KINDS in tools/pack.mjs). The patterns are the web walk's, worked out
+Walls, roofs, glass and ground share one material, and the paint's fourth number says which pattern to draw (KINDS in public/place/pack.js). The patterns are the web walk's, worked out
 from metres along and up the wall instead of read from pictures, so there's nothing to download and nothing to blur."""
 import unreal
 
@@ -53,9 +54,8 @@ def custom(made, code, kind, y, **wires):
 def material(name, holes):
     path = f"/Game/{name}"
     if assets.does_asset_exist(path):
-        made = unreal.load_asset(path); edit.delete_all_material_expressions(made)
-    else:
-        made = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, "/Game", unreal.Material, unreal.MaterialFactoryNew())
+        raise RuntimeError(f"There's a {name} already. Take it out of Content first")
+    made = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, "/Game", unreal.Material, unreal.MaterialFactoryNew())
     made.set_editor_property("two_sided", True)       # like the web walk's
     made.set_editor_property("used_with_instanced_static_meshes", True)
     if holes:
@@ -82,7 +82,6 @@ def material(name, holes):
 
 material("MA_Street", False)
 material("MA_Rails", True)
-if not assets.does_asset_exist("/Game/Street"):
-    unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).new_level("/Game/Street")
-    unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).save_current_level()
+unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).new_level("/Game/Street")
+unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).save_current_level()
 unreal.log("made: " + ", ".join(sorted(assets.list_assets("/Game"))))

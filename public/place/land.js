@@ -1,14 +1,19 @@
 // The ground, the water and the trees, from the site's model.glb. The buildings in it are plain masses the records replace, so they're left out.
 import { ShapeUtils, Vector2 } from "three";
-import { pack } from "./pack.mjs";
-import { Buf } from "../../public/sparrow/buildings.js";
+import { pack } from "./pack.js";
+import { Buf } from "../sparrow/buildings.js";
 
 const TILE = 120, FAR = 2600;                                 // metres: a square, and from the middle to the edge of the plain land under everything
 const WIDTH = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }, ARRAY = { 5126: Float32Array, 5125: Uint32Array, 5123: Uint16Array };
 const LEFT_OUT = /^(wall|roof|stucco|shingle|line)_/;          // masses, and lines drawn for a map
 
-export function* packLand(file, name) {
-  const long = file.readUInt32LE(12), gltf = JSON.parse(file.subarray(20, 20 + long)), numbers = file.subarray(28 + long);
+/** What a site's model says about itself, before any of its numbers. */
+export function heading(file) {
+  const long = new DataView(file.buffer, file.byteOffset).getUint32(12, true);
+  return { gltf: JSON.parse(new TextDecoder().decode(file.subarray(20, 20 + long))), numbers: file.subarray(28 + long) };
+}
+
+export function* packLand({ gltf, numbers }, name) {
   const read = (i) => {
     const a = gltf.accessors[i], view = gltf.bufferViews[a.bufferView], T = ARRAY[a.componentType], at = numbers.byteOffset + (view.byteOffset || 0) + (a.byteOffset || 0);
     return new T(numbers.buffer.slice(at, at + a.count * WIDTH[a.type] * T.BYTES_PER_ELEMENT));

@@ -8,12 +8,12 @@
 #include "Engine/ExponentialHeightFog.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
-#include "HAL/FileManager.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
+#include "PlaceGiven.h"
 #include "StreetPlace.h"
 #include "UObject/ConstructorHelpers.h"
 #include "UnrealClient.h"
@@ -28,19 +28,18 @@ AStreetGameMode::AStreetGameMode()
 	Solid = Street.Get(); Holes = Rails.Get();
 }
 
-FDateTime AStreetGameMode::ListTime() const { return IFileManager::Get().GetTimeStamp(*(Place->Folder / TEXT("place.json"))); }
-
 void AStreetGameMode::StartPlay()
 {
-	FString Folder = FPaths::ProjectContentDir() / TEXT("Place"), At; float Facing = 0, Hour = 16.5f;
-	FParse::Value(FCommandLine::Get(), TEXT("Place="), Folder);
+	FString Folder; float Hour = 16.5f;
+	if (!PLATFORM_WASM && !FParse::Value(FCommandLine::Get(), TEXT("Place="), Folder)) { Folder = FPaths::ProjectContentDir() / TEXT("Place"); }
 	FParse::Value(FCommandLine::Get(), TEXT("Hour="), Hour);
 	bWatch = FParse::Param(FCommandLine::Get(), TEXT("Watch"));
 
 	Place = GetWorld()->SpawnActor<AStreetPlace>();
 	Place->Folder = Folder; Place->Solid = Solid; Place->Holes = Holes;
-	Seen = ListTime();
-	Place->Refresh();
+	if (Folder.IsEmpty()) { bWatch = true; FPlaceGiven::Open(); }
+	else if (Place->News()) { Place->Refresh(); }
+	else { UE_LOG(LogWalk, Error, TEXT("There's no place in %s. tools/place.mjs makes one"), *Folder); }
 
 	// Norfolk, Virginia. X is east here, a quarter turn from north.
 	Day = GetWorld()->SpawnActor<ADaylight>();
@@ -49,22 +48,6 @@ void AStreetGameMode::StartPlay()
 	UExponentialHeightFogComponent* Haze = GetWorld()->SpawnActor<AExponentialHeightFog>()->GetComponent();
 	Haze->SetFogDensity(.006f); Haze->SetFogHeightFalloff(.05f);
 
-	Start = FTransform(FVector(0, 0, 200));
-	if (FParse::Value(FCommandLine::Get(), TEXT("At="), At, false))
-	{
-		FString X, Y; At.Split(TEXT(","), &X, &Y); FParse::Value(FCommandLine::Get(), TEXT("Facing="), Facing);
-		Start = FTransform(FRotator(0, Facing, 0), FVector(FCString::Atof(*X), FCString::Atof(*Y), 2) * 100);
-	}
-	else
-	{
-		FString Text; TSharedPtr<FJsonObject> Doc; const TArray<TSharedPtr<FJsonValue>>* Views;
-		if (FFileHelper::LoadFileToString(Text, *(Folder / TEXT("place.json"))) && FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Doc) && Doc->TryGetArrayField(TEXT("views"), Views) && Views->Num())
-		{
-			const auto Read = [&](const TCHAR* Name) { const TArray<TSharedPtr<FJsonValue>>& N = (*Views)[0]->AsObject()->GetArrayField(Name); return FVector(N[0]->AsNumber(), N[2]->AsNumber(), N[1]->AsNumber()) * 100; };
-			const FVector From = Read(TEXT("at")), To = Read(TEXT("look"));
-			Start = FTransform(FRotator(0, (To - From).Rotation().Yaw, 0), From);
-		}
-	}
 	if (FString List; FParse::Value(FCommandLine::Get(), TEXT("Pictures="), List)) { ReadPictures(List); }
 	Super::StartPlay();
 }
@@ -75,9 +58,15 @@ void AStreetGameMode::RestartPlayer(AController* Player) { if (bLetIn) { Restart
 void AStreetGameMode::Tick(float Seconds)
 {
 	Super::Tick(Seconds);
-	if (!bLetIn && Place && Place->IsSolid())
+	if (!bLetIn && Place && Place->TileCount() > 0 && Place->IsSolid())
 	{
 		bLetIn = true;
+		Start = Place->Views.Num() ? Place->Views[0] : FTransform(FVector(0, 0, 200));
+		if (FString At, X, Y; FParse::Value(FCommandLine::Get(), TEXT("At="), At, false) && At.Split(TEXT(","), &X, &Y))
+		{
+			float Facing = 0; FParse::Value(FCommandLine::Get(), TEXT("Facing="), Facing);
+			Start = FTransform(FRotator(0, Facing, 0), FVector(FCString::Atof(*X), FCString::Atof(*Y), 2) * 100);
+		}
 		// Feet on whatever is under the starting spot
 		FHitResult Ground;
 		if (GetWorld()->LineTraceSingleByChannel(Ground, Start.GetLocation() + FVector(0, 0, 50), Start.GetLocation() - FVector(0, 0, 1000), ECC_Pawn)) { Start.SetLocation(Ground.ImpactPoint + FVector(0, 0, 90)); }
@@ -85,12 +74,7 @@ void AStreetGameMode::Tick(float Seconds)
 		UE_LOG(LogWalk, Log, TEXT("someone is standing in it, %.2f s after the program started"), FPlatformTime::Seconds() - GStartTime);
 	}
 	if (bLetIn && Pictures.Num()) { NextPicture(); }
-	if (bWatch && (SinceLook += Seconds) > .25f)
-	{
-		SinceLook = 0;
-		const FDateTime Now = ListTime();
-		if (Now != FDateTime::MinValue() && Now != Seen) { Seen = Now; Place->Refresh(); }
-	}
+	if (bWatch && (SinceLook += Seconds) > .25f) { SinceLook = 0; if (Place->News()) { Place->Refresh(); } }
 }
 
 void AStreetGameMode::ReadPictures(const FString& File)

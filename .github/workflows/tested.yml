@@ -1,0 +1,31 @@
+name: Tested
+
+# Runs no tests. They run where the change is made (`node scripts/test.mjs`), which writes test-results.json, and a commit is only
+# pushed when that file is green and about exactly the files in it (.githooks/pre-push). A clone that hasn't switched the hook on, or a
+# push that skipped it, is caught here: this asks the same question again, in a few seconds.
+# Deploys are Cloudflare's (scripts/cloudflare-build.sh), which builds everything from nothing and stops if anything won't build.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tested:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}   # the commit that was pushed, not GitHub's trial merge of it
+      - name: Is this commit tested, and green?
+        run: |
+          if [ ! -f scripts/results.mjs ]; then
+            echo "::error::This branch is older than test-results.json. Merge main into it, run: node scripts/test.mjs, and commit the results."
+            exit 1
+          fi
+          node scripts/results.mjs HEAD

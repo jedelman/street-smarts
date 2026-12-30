@@ -1,0 +1,6 @@
+#!/bin/sh
+# Refuse a push unless what's being pushed is tested and green (scripts/results.mjs). scripts/test.mjs switches this on.
+cd "$(git rev-parse --show-toplevel)" || exit 1
+while read -r _ commit _ _; do
+  case "$commit" in *[!0]*) node scripts/results.mjs "$commit" || exit 1 ;; esac   # all zeros is a branch being deleted
+done

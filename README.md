@@ -38,7 +38,7 @@ crates/
 public/                         Static assets — HTML, CSS, JS, fixtures, WASM
 data/                           NIR fixtures (Eastside Commons baseline + proposal)
 scripts/                        Helpers (EC parcel-data → NIR converter)
-unreal/                         The walks in Unreal, Ghent first (just begun; unreal/README.md)
+unreal/                         The walks in Unreal, Ghent first (unreal/README.md)
 ```
 
 The substrate is Rust + WebAssembly. Compiles via `wasm-pack` and deploys via Cloudflare Workers Assets.
@@ -64,6 +64,19 @@ cp data/*.json public/
 cd public && python3 -m http.server 8000
 ```
 
+## Tests
+
+```bash
+node scripts/test.mjs             # everything. Writes test-results.json
+node scripts/test.mjs walk place  # only these, while you work. Writes nothing
+```
+
+The tests run where the change is made, not on GitHub. A full run writes `test-results.json`: how each suite went, and a fingerprint of every file it was run on. Commit it with the change. **A push is refused unless that file is green and about exactly the files being pushed.** `.githooks/pre-push` does the refusing (the first test run switches it on; `git config core.hooksPath .githooks` does too), and `.github/workflows/tested.yml` asks the same question again on GitHub, in a few seconds, without running a test.
+
+- Any change needs a new run, even to a readme. If two branches are open, the second to merge will conflict on `test-results.json`: merge `main` into it and run the tests again, so what lands has been tested as it will be.
+- It needs Rust with the wasm32 target, wasm-pack, Python 3.11, Node 22, and Playwright's Chromium.
+- `unreal/` has its own suite, and few machines have an Unreal. One that doesn't keeps the last result, as long as nothing in `unreal/` has changed. (The `place` suite still checks every tile against the rules the game reads by.) If something has, run it where there is one (`UE_ROOT`, see [unreal/README.md](unreal/README.md)).
+
 ## Deploy
 
 ### Auto-deploy
@@ -74,7 +87,7 @@ Cloudflare Workers Builds deploys every push to `main` to https://street-smarts.
 - deploy command: `npx wrangler deploy`
 - Python comes from `.python-version` (3.11, for cadquery)
 
-No secrets live in GitHub. `.github/workflows/ci.yml` builds and runs every gate (tests, vibe-render, packed GLBs, perceptual hash, bundle budget) on each PR and push, but doesn't deploy.
+No secrets live in GitHub, and nothing is built there.
 
 ### Manual deploy
 
