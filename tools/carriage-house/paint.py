@@ -1,6 +1,6 @@
 """Turn light into colour, and pack the room for a phone.
 
-    python paint.py work/ ../../public/sites/carriage-house/model.glb [--table table.json]
+    python paint.py work/ ../../public/sites/carriage-house/model.glb && node words.mjs
 
 Reads what light.py wrote. Each corner's colour is its paint times the light on it, through a film curve, once for each hour. Eyes adjust between a bright
 street and a dim room, so each side of the walls has its own exposure. Faces no light reaches are dropped (nobody can see them), and flat ones are joined
@@ -85,7 +85,7 @@ def settle(light, group, open_ground, smooth=2):
 
 def main():
     a = argparse.ArgumentParser()
-    a.add_argument("work"), a.add_argument("out"), a.add_argument("--table"), a.add_argument("--error", type=float, default=.0016)
+    a.add_argument("work"), a.add_argument("out"), a.add_argument("--error", type=float, default=.0016)
     a = a.parse_args()
     d = np.load(os.path.join(a.work, "light.npz"))
     with open(os.path.join(a.work, "light.json")) as f:
@@ -159,26 +159,9 @@ def main():
             first = sum(map(len, box[1]))
             box[0].append(t + first), box[1].append(q), box[2].append(c), box[3].append((i, len(t)))
 
-    table = {"version": 1, "strings": [], "elements": [], "facts": {}, "light": {"version": 1, "hours": list(lit), "ground": ground}}
-    if a.table:
-        with open(a.table) as f:
-            words = json.load(f)
-    else:
-        words = {}
-    index = {}
-
-    def s(text):
-        if text is None:
-            return None
-        if text not in index:
-            index[text] = len(table["strings"])
-            table["strings"].append(text)
-        return index[text]
-
-    for n in names:
-        w = words.get("things", {}).get(n) or next((x for k, x in words.get("things", {}).items() if k.endswith("*") and n.startswith(k[:-1])), {})
-        table["elements"].append([s(w.get("group", "room")), s(w.get("kind", "thing")), s(w.get("source")), None, None, None, None, None])
-    table["facts"] = words.get("facts", {})
+    # Every piece's name, and nothing else about it: words.mjs reads them and puts the words in.
+    table = {"version": 1, "strings": names, "elements": [[None, None, None, i, None, None, None, None] for i in range(len(names))], "facts": {},
+             "light": {"version": 1, "hours": list(lit), "ground": ground}}
 
     blob, views, accessors, meshes, nodes = b"", [], [], [], []
 
@@ -224,13 +207,9 @@ def main():
         meshes.append({"name": name, "extras": {"ranges": ranges}, "primitives": [{"attributes": att, "indices": add(t.astype(np.uint32).reshape(-1), 5125, "SCALAR", 34963), "material": material}]})
         nodes.append({"mesh": len(meshes) - 1, "name": name, "scale": [scale] * 3, "translation": [float(low)] * 3, "extras": {"ranges": ranges}})
         print(f"{name}: {len(t)} triangles, {len(q)} vertices")
-    cameras = []
-    for w in words.get("waypoints", []):
-        cameras or cameras.append({"type": "perspective", "perspective": {"yfov": 1.0, "znear": .05}})
-        nodes.append({"name": w["waypoint"], "translation": w["at"], "camera": 0, "extras": {k: w[k] for k in ("waypoint", "title", "look", "source") if k in w}})
     gltf = {"asset": {"version": "2.0", "generator": "street-smarts tools/carriage-house"}, "scene": 0, "extensionsUsed": SQUEEZE, "extensionsRequired": SQUEEZE,
             "scenes": [{"nodes": [len(nodes)]}], "nodes": nodes + [{"name": "carriage-house", "children": list(range(len(nodes))), "extras": {"streetSmarts": table}}],
-            "meshes": meshes, "accessors": accessors, "bufferViews": views, "buffers": [{"byteLength": len(blob) + (-len(blob) % 4)}, {"byteLength": whole_size, "extensions": {"EXT_meshopt_compression": {"fallback": True}}}], "cameras": cameras or None,
+            "meshes": meshes, "accessors": accessors, "bufferViews": views, "buffers": [{"byteLength": len(blob) + (-len(blob) % 4)}, {"byteLength": whole_size, "extensions": {"EXT_meshopt_compression": {"fallback": True}}}],
             "materials": [{"name": "painted with light", "doubleSided": True}, {"name": "glass", "doubleSided": True, "alphaMode": "BLEND", "pbrMetallicRoughness": {"baseColorFactor": [1, 1, 1, .12]}}]}
     gltf = {k: x for k, x in gltf.items() if x is not None}
     text = json.dumps(gltf, separators=(",", ":")).encode()

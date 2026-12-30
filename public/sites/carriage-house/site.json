@@ -31,9 +31,19 @@
     {
       "id": "carriage-house",
       "title": "Show me around",
-      "note": "The street, the long table, the bar, the courtyard and the sunset.",
-      "stops": [{ "waypoint": "street" }, { "waypoint": "table" }, { "waypoint": "bar" }, { "waypoint": "courtyard" }, { "waypoint": "sunset" }],
-      "max": 5
+      "note": "The street, the corner, the armchairs, the long table, the tea end, the bar, up by the rafters, the courtyard, and the sunset. About two and a half minutes.",
+      "stops": [
+        { "waypoint": "street", "era": "730", "note": "Four leaves, nine feet tall, folded back so the whole front opens to the street. The floor meets the sidewalk flush." },
+        { "waypoint": "corner", "note": "The quiet seats, under an old mirror. You won't find yourself in it: the light here is painted in." },
+        { "waypoint": "records", "note": "Two leather armchairs, with a tea table between them: one mug, one glass of wine. The record player behind you isn't playing, so the singing's up to you." },
+        { "waypoint": "table", "note": "Stew, bread and wine, with six places laid. It's only 28 inches wide, to leave room to get past the chairs." },
+        { "waypoint": "tea", "note": "It's eight inches lower than the bar, so you can sit down to it. Four tins of tea, and a jar of cookies with a lid on it." },
+        { "waypoint": "kitchen", "note": "Twelve of them, on twelve pegs. Past them is the range, under a plaster hood with no wood in it. The tiles go from the brick to the rafters." },
+        { "waypoint": "up", "note": "The cross beam is a guess: 26 feet is too far for bare rafters. The strings of bulbs run wall to wall." },
+        { "waypoint": "courtyard", "note": "An iron table for two, a climbing plant, and a lantern either side of the door." },
+        { "waypoint": "sunset", "note": "Six minutes to go." },
+        { "waypoint": "sunset", "era": "746" }
+      ]
     }
   ],
   "spawn": { "waypoint": "street" }

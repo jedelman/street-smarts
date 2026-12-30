@@ -8,6 +8,7 @@ result, and paint.py turns it into colour. Probes stand a little in from an edge
 
 --sky NAME=PANORAMA:LAMPS is one hour: its sky as raw light in cd/m2 (an equirectangular .exr, north in the middle), and how far up the lamps are.
 --around street.npz stands what street.py made round the room, to be lit with it and to shade it.
+--again old/ takes the light from an earlier run wherever nothing within a metre or so has changed, and works out the rest.
 --turn is how far the building is turned: its own south faces that many degrees west of true south.
 NAME.sun.json beside the panorama holds the sun itself: {"bearing", "height", "lux": [r, g, b]}.
 """
@@ -167,6 +168,26 @@ def soften(p, tri, own, near, loose, crease=42.0):
     return normal, np.unique(key, axis=0, return_inverse=True)[1].reshape(-1)
 
 
+def unchanged(old, spot, facing, own, group, reach=.75):
+    """Which places to light again, given an earlier run: any that weren't there before, and any within a metre or so of something that came or went."""
+    z = np.load(os.path.join(old, "light.npz"))
+    def keys(spot, facing, own, group):
+        whose = np.zeros(len(spot), np.int64)
+        whose[group.reshape(-1)] = own.repeat(3)
+        k = np.concatenate([np.round(spot.astype(np.float32) * 500), np.round(facing.astype(np.float32) * 20), whose[:, None]], 1).astype(np.int32)
+        return np.ascontiguousarray(k).view([("", np.int32)] * k.shape[1]).reshape(-1)
+    now, then = keys(spot, facing, own, group), keys(z["spot"], z["facing"], z["own"], z["group"])
+    seen, first = np.unique(then, return_index=True)
+    at = np.searchsorted(seen, now).clip(0, len(seen) - 1)
+    same = seen[at] == now
+    cell = lambda p: np.floor(p / reach).astype(np.int64)
+    moved = np.unique(np.concatenate([cell(spot[~same]), cell(z["spot"][~np.isin(then, now)])]), axis=0)
+    step = np.stack(np.meshgrid(*[[-1, 0, 1]] * 3, indexing="ij"), -1).reshape(-1, 3)
+    flat = lambda c: ((c + 5000) * [10 ** 8, 10 ** 4, 1]).sum(-1)
+    again = ~same | np.isin(flat(cell(spot)), flat(moved[:, None] + step))
+    return np.flatnonzero(again), {k: z[k][first[at]] for k in z.files if k == "lamps" or k.startswith("sky_")}
+
+
 def lamps(p, tri, own, mat, paint, names):
     """One light for each lit bulb. A string's bulbs share one lamp's light."""
     out = []
@@ -226,7 +247,7 @@ def surface(name, color, through=0.0):
 
 def main():
     a = argparse.ArgumentParser()
-    a.add_argument("glb"), a.add_argument("work"), a.add_argument("--sky", nargs="+", default=[]), a.add_argument("--around")
+    a.add_argument("glb"), a.add_argument("work"), a.add_argument("--sky", nargs="+", default=[]), a.add_argument("--around"), a.add_argument("--again")
     a.add_argument("--turn", type=float, default=0), a.add_argument("--samples", type=int, default=64), a.add_argument("--fine", type=float, default=.14), a.add_argument("--coarse", type=float, default=.35)
     a = a.parse_args()
     began = time.time()
@@ -291,12 +312,14 @@ def main():
     along /= np.linalg.norm(along, axis=1, keepdims=True)
     across = np.cross(facing, along)
     size = .0015
+    todo, kept = unchanged(a.again, spot, facing, own, group) if a.again else (np.arange(count), {})
     probe = np.stack([spot - (along + across) * size, spot + (2 * along - across) * size, spot + (2 * across - along) * size], 1)
     is_cloth = np.zeros(count, bool)
     is_cloth[group.reshape(-1, 3)[cloth[mat]].reshape(-1)] = True                # cloth also takes the light from behind it
-    behind = (probe - 2 * .002 * facing[:, None])[is_cloth][:, ::-1]
+    probe, is_cloth, n = probe[todo], is_cloth[todo], len(todo)
+    behind = (probe - 2 * .002 * facing[todo][:, None])[is_cloth][:, ::-1]
     every = np.concatenate([probe, behind]).reshape(-1, 3)
-    print(f"{count} places to light, {time.time() - began:.0f} s", flush=True)
+    print(f"{n} of {count} places to light, {time.time() - began:.0f} s", flush=True)
     probes = mesh("probes", every, np.arange(len(every)).reshape(-1, 3), surface("probes", (1, 1, 1)))
     for v in ("visible_camera", "visible_diffuse", "visible_glossy", "visible_transmission", "visible_volume_scatter", "visible_shadow"):
         setattr(probes, v, False)
@@ -319,14 +342,16 @@ def main():
     bpy.context.view_layer.objects.active = probes
     probes.select_set(True)
 
-    def gather():
+    def gather(name):
         bpy.ops.object.bake(type="DIFFUSE")
         got = np.empty(len(every) * 4)
         probes.data.color_attributes["light"].data.foreach_get("color", got)
         got = got.reshape(-1, 4)[:, :3].reshape(-1, 3, 3).mean(1)
-        front = got[:count].copy()
-        front[is_cloth] = front[is_cloth] * .5 + got[count:] * .5
-        return front.astype(np.float32)
+        front = got[:n].copy()
+        front[is_cloth] = front[is_cloth] * .5 + got[n:] * .5
+        whole = kept[name].copy() if kept else np.zeros((count, 3), np.float32)
+        whole[todo] = front
+        return whole
 
     found = {}
     # The lamps alone, full up.
@@ -339,7 +364,7 @@ def main():
         o.location = where
         scene.collection.objects.link(o)
         bulbs.append(o)
-    found["lamps"] = gather()
+    found["lamps"] = gather("lamps")
     np.save(os.path.join(a.work, "lamps.npy"), found["lamps"])
     print(f"lamps done, {time.time() - began:.0f} s", flush=True)
     for o in bulbs:
@@ -363,7 +388,7 @@ def main():
             from mathutils import Vector
             s.rotation_euler = (-Vector((math.sin(b_) * math.cos(h_), math.cos(b_) * math.cos(h_), math.sin(h_)))).to_track_quat("-Z", "Y").to_euler()
             scene.collection.objects.link(s)
-        found["sky_" + name] = gather()
+        found["sky_" + name] = gather("sky_" + name)
         hours[name], levels[name] = float(up), sun.get("level")
         if s:
             bpy.data.objects.remove(s)

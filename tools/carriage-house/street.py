@@ -1,10 +1,10 @@
 """Sort what street.mjs lifted out of the Ghent walk into the street that stands round the room.
 
-    python street.py today.json street.npz [--drop -0.178]
+    python street.py today.json street.npz [--drop -0.178] [--clear x0 z0 x1 z1]
 
 Houses, lots, paving and trees as Ghent's survey has them (public/sites/README.md says what was measured and what was drawn). People, birds, signs
 and everything the proposal would change are left out. Leaves are summer green, because the evening is in August; the Ghent walk's are November's. --drop is how
-far the street lies under the room's floor.
+far the street lies under the room's floor. --clear cuts the lawn away from one patch of ground, where the room brings its own paving.
 """
 import argparse
 import base64
@@ -22,9 +22,31 @@ def tamed(c):
     return c * .7 + c @ [[.2126], [.7152], [.0722]] * .3
 
 
+def cut_out(p, c, x0, z0, x1, z1):
+    """Triangles with a rectangle of ground cut out of them."""
+    P, C = [], []
+    for t, k in zip(p, c):
+        q = [np.array(v) for v in t]
+        for axis, at, side in ((0, x0, 1), (0, x1, -1), (2, z0, 1), (2, z1, -1)):          # side by side, keep what's outside and go on with what's inside
+            out, inn = [], []
+            for a, b in zip(q, q[1:] + q[:1]):
+                da, db = (a[axis] - at) * side, (b[axis] - at) * side
+                (inn if da >= 0 else out).append(a)
+                if da * db < 0:
+                    m = a + (b - a) * da / (da - db)
+                    inn.append(m), out.append(m)
+            for i in range(1, len(out) - 1):
+                P.append([out[0], out[i], out[i + 1]]), C.append(k)
+            q = inn
+            if len(q) < 3:
+                break
+    return np.array(P), np.array(C)
+
+
 def main():
     a = argparse.ArgumentParser()
     a.add_argument("lifted"), a.add_argument("out"), a.add_argument("--drop", type=float, default=-.178)
+    a.add_argument("--clear", type=float, nargs=4)
     a = a.parse_args()
     with open(a.lifted) as f:
         d = json.load(f)
@@ -73,6 +95,10 @@ def main():
             add("Shrubs", p, SUMMER * .8)
         elif not i["inst"] and i["vc"] and not i["map"] and -.4 < low < -.05 and i["mat"] == "MeshLambertMaterial":
             add("Trunks", p, c)
+
+    if a.clear and "Lawn" in things:
+        things["Lawn"] = [cut_out(p, c, *a.clear) for p, c in things["Lawn"]]
+        things["Lawn"] = [(p, c) for p, c in things["Lawn"] if len(p)]
 
     ring = np.linspace(0, 2 * np.pi, 49)                                     # the verges, which the survey leaves blank
     rim = np.stack([np.cos(ring) * 76, np.full(49, -.012), np.sin(ring) * 76], 1)

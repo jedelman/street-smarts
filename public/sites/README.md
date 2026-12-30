@@ -55,7 +55,8 @@ The carriage house's `model.glb` and its two skies are committed, not built on d
   Archived iterations keep the round trees they were made with;
 - `tours`: each a title, a note and stops. A stop is `{ "pattern": n }` (the nearest place that pattern made, for
   a generated plan whose elements change every render), `{ "element": "<source id>" }`, or
-  `{ "waypoint": "<id>" }` (a waypoint the model carries: where to stand, what to look at). One tour starts from
+  `{ "waypoint": "<id>" }` (a waypoint the model carries: where to stand, what to look at), which may add a
+  `note`, said after the waypoint's title, and an `era` to cross to on arrival. One tour starts from
   the button; several open a list;
 - `renderers`: `{ "<panel>": "<module>" }`. The walk imports the module the first time that panel opens and calls
   `render(el, { numbers, site, elements, flyTo, goToElement })` into `#<panel>-body`. A panel listed in `live`
