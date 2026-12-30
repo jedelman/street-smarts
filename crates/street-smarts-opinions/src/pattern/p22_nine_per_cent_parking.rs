@@ -17,6 +17,9 @@
 //! that appropriate parking has been zoned and stayed under the cap --
 //! there simply isn't any parking modeled yet either way.
 //!
+//! For Eastside Commons, zero is now the rule: the neighborhood is car free
+//! (docs/local-patterns.md, "Nobody parks a car here").
+//!
 //! `value` = `1.0` if parking area / total parcel area <= 9%, degrading
 //! linearly to `0.0` at 18% (double the cap) and beyond.
 

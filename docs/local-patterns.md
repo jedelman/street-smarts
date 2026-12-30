@@ -273,6 +273,35 @@ lid of long stones and a slot down it, sized in "Where the rain goes". A fire en
 has to get past the posts, so some must lift out or fold down. That's another question for the
 fire marshal.
 
+## Nobody parks a car here
+
+The whole neighborhood is car free (Jason, December 2026). Nobody who lives, works or shops here
+has a place to keep a car in it. The plan already draws no parking. This makes that a rule, not
+something the pipeline just hasn't got to.
+
+**Alexander** allows some: P22 caps parking at 9 percent of the land in any area. **Ours** is none.
+
+**What still comes in on wheels.** Buses and deliveries use the wide streets. The green streets'
+grass roadway is for whatever has to reach a door: fire engines, ambulances, a moving van.
+
+**What it asks for.** The homes are the easy part. Most of the people at the 16,100 desks would live
+somewhere else, and about 4,500 of them would arrive in the busiest hour. Our estimate, at 40 open
+places on a bus:
+
+| | Desks that could fill |
+|---|---|
+| The four bus routes as they run now, 15 buses arriving an hour | about 1 in 5 |
+| The same four routes every ten minutes, 48 an hour | about half |
+| Those buses, plus a two-car train every ten minutes | nearly all |
+
+So the ten-minute buses come with the first homes and shops, and most of the offices wait for the
+train. HRT's study of that line has been paused since August 2023.
+
+**Not worked out.** How the rule is written down (Culdesac, in Tempe, puts it in the lease), how
+the streets next door are kept from filling with parked cars, and where someone whose disability
+means they need a car can keep one. Others own parts of the site, with parking of their own, and
+this plan can't decide that for them.
+
 ## Porches where they fit
 
 A house gets a porch if it can be six feet deep (P167: "less than six feet deep are hardly
