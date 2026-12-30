@@ -17,6 +17,8 @@ public/vibe-render/*.glb
 public/sites/ghent-streets/model.glb
 public/sites/ghent-streets/tiles/
 public/sites/ghent-streets/trees.bin
+# Steps tools/ghent/remember.py keeps so they needn't run again
+.cache/
 # Built from data/downtown/*.json on every deploy (tools/downtown/build.py)
 public/sites/downtown-2100/model.glb
 

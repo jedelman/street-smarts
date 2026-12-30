@@ -64,6 +64,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 import chorus as ghent_chorus  # noqa: E402
 import courtyards  # noqa: E402
 import standing  # noqa: E402
+from remember import remember  # noqa: E402
 
 SURVEY = os.path.join(ROOT, "data/ghent/survey.json")
 PROPOSAL = os.path.join(ROOT, "data/ghent/proposal.json")
@@ -252,12 +253,11 @@ class Geo:
         if poly.is_empty or poly.area < 0.05:
             return
         tris = shapely.constrained_delaunay_triangles(poly)
-        base = len(self.pos)
         verts = {}
-        for t in getattr(tris, "geoms", []):
-            cs = list(t.exterior.coords)[:3]
-            if Polygon(cs).area < 1e-4:
-                continue
+        # Every triangle's corners at once. Asking shapely for them one at a time is slow.
+        corners = shapely.get_coordinates(tris).reshape(-1, 4, 2)[:, :3]
+        (ax, ay), (bx, by), (cx, cy) = corners[:, 0].T, corners[:, 1].T, corners[:, 2].T
+        for cs in corners[np.abs((bx - ax) * (cy - ay) - (by - ay) * (cx - ax)) / 2 >= 1e-4].tolist():
             ids = []
             for x, yy in cs:
                 key = (round(x, 3), round(yy, 3))
@@ -271,7 +271,6 @@ class Geo:
             if (bx - ax) * (cz - az) - (bz - az) * (cx - ax) > 0:
                 ids = [ids[0], ids[2], ids[1]]
             self.idx += ids
-        del base
 
 
 def walls(geo, pts, y0, y1):
@@ -343,6 +342,7 @@ def crosswalks(lines, half_at):
     return cross
 
 
+@remember
 def street_treatments(S, plan, league, half_at, water=None, lights=(), cross=()):
     """
     Each treated street line's new surfaces (survey metres): {i: {"pavers", "soft", "planting": polygons, "trees":
@@ -577,6 +577,7 @@ BRIDGE_HALF = {"footway": 1.5, "path": 2.0, "cycleway": 2.8, "pedestrian": 2.0}
 ROAD_BRIDGE_HALF = 4.5
 
 
+@remember
 def walk_mask(league, parcels, cross, carriage, walks, buildings, water=None, decks=None, open_streets=None):
     """
     Where people walk: the sidewalks, as a raster the walk's people route on (Jason: "people here generally keep to the
@@ -792,7 +793,7 @@ def main(check=False, baseline=None):
     drawn_row = {}
     for st in S["streets"]:
         drawn_row.setdefault(st["name"], st["row"])
-    half_at = lambda i: STREET_HALF.get(drawn_row[S["streets"][i]["name"]], 4.5)
+    half_at = [STREET_HALF.get(drawn_row[st["name"]], 4.5) for st in S["streets"]].__getitem__
     cross = crosswalks([LineString(s["line"]) for s in S["streets"]], half_at)
     W = json.load(open(WATER)) if os.path.exists(WATER) else {"bodies": []}
     water_bodies = [(b, unary_union([Polygon(p[0], p[1:]).buffer(0) for p in b["polygons"]])) for b in W["bodies"]]
