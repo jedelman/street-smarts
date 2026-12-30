@@ -297,10 +297,61 @@ places on a bus:
 So the ten-minute buses come with the first homes and shops, and most of the offices wait for the
 train. HRT's study of that line has been paused since August 2023.
 
-**Not worked out.** How the rule is written down (Culdesac, in Tempe, puts it in the lease), how
-the streets next door are kept from filling with parked cars, and where someone whose disability
-means they need a car can keep one. Others own parts of the site, with parking of their own, and
-this plan can't decide that for them.
+**If you can't walk far.** Accessible transit is the plan's answer (Jason, December 2026). About 7% of
+Norfolk's people have serious trouble walking or climbing stairs
+([Census Bureau, 2020-24](https://www.census.gov/programs-surveys/acs/microdata.html)), which would be
+about 600 people here. The buses and the train do most of the work, since a wheelchair can ride them.
+For the rest, a small accessible van that comes the same day. HRT's paratransit
+[has to be booked the day before](https://gohrt.com/paratransit/faqs/). Two vans running 18 hours a day
+would cost about $1.1 million a year at what HRT's paratransit costs an hour, or about $275 a household.
+
+We measured the plan against that, from every building's walls to where a van could stop:
+
+| | |
+|---|---|
+| Homes within 200 feet of a street a van can use | 81% |
+| The farthest | about 470 feet |
+| Homes that open only onto a green street | 24% |
+| Homes on the ground floor | none |
+
+So three things in the plan have to change before this works. None of them is drawn yet.
+
+1. **A smooth path down every green street.** They're grass with stones set into it, and a wheelchair
+   can't roll on that.
+2. **A lift to the homes.** They're all upstairs, over shops and workshops, and a building with four or
+   more homes needs a step-free way to at least one floor of them. Neighbors could share one. Or some
+   ground-floor workshops, not shops, could be homes: Amsterdam's
+   [GWL Terrein](https://itdp.org/wp-content/uploads/2025/04/2011_ITDP_Europes-New-Low-Carbon-Communities_EnglishSmall.pdf)
+   keeps many of its ground-floor homes for older and disabled people, with ramps.
+3. **A few parking spaces at the edge.** For some people their own van is their mobility aid. Fair
+   housing law makes landlords bend a rule when someone's disability requires it, and
+   [its own example](https://www.ecfr.gov/current/title-24/section-100.204) is a parking space. That's
+   our reading, not a lawyer's.
+
+**Not worked out.** How the rule is written down (Culdesac, in Tempe, puts it in the lease), and how
+the streets next door are kept from filling with parked cars. Others own parts of the site, with
+parking of their own, and this plan can't decide that for them.
+
+## Framed in wood
+
+The buildings are framed in wood (Jason, December 2026), the same way a standard
+American five-over-one is. Virginia's code
+([Tables 504.3 and 504.4](https://up.codes/viewer/virginia/ibc-2021/chapter/5/general-building-heights-and-areas))
+allows it at these heights, with sprinklers:
+
+| Floors | Buildings | How |
+|---|---|---|
+| 3 or 4 | 307 | Wood from the ground up |
+| 5 | 38 | Wood from the ground up, with outside walls that don't burn |
+| 6 | 260 | Five floors of wood [over a concrete first floor](https://www.woodworks.org/resources/code-path-and-requirements-for-podium-projects/) |
+| 8 and 9 | 2 | Heavy timber, or concrete |
+
+It matters for the climate: a concrete frame would add roughly 8 to 20 tons of carbon dioxide a home.
+The brick is a skin over the frame, so nothing drawn changes.
+
+**Not worked out.** The roofs hold three inches of rain and 95 of them are gardens, which is a lot of
+weight for wood. An engineer has to size that. How fire is stopped between neighbors who share a wall
+is a question for the fire marshal.
 
 ## Porches where they fit
 
