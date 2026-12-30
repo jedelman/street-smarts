@@ -1,28 +1,28 @@
 {
   "note": "Written by scripts/test.mjs, never by hand. A push is refused unless every suite here passed on exactly the files being pushed. See Tests in the README.",
   "green": true,
-  "ran": "2026-12-30T18:44Z",
-  "files": "b062d2e80a5256d3fc77c907e1d943ef0676092f0e26343af8b5edfcee5c342b",
+  "ran": "2026-12-30T19:41Z",
+  "files": "a3307fa4fa6893afeffac7034992621102aa3a12f9500760ed17868453221e80",
   "suites": {
     "rust": {
       "passed": true,
       "tests": 745,
-      "seconds": 271
+      "seconds": 21
     },
     "app": {
       "passed": true,
       "tests": 7,
-      "seconds": 249
+      "seconds": 1
     },
     "gallery": {
       "passed": true,
       "tests": 10,
-      "seconds": 240
+      "seconds": 138
     },
     "downtown": {
       "passed": true,
       "tests": 2,
-      "seconds": 77
+      "seconds": 46
     },
     "walk": {
       "passed": true,
@@ -32,18 +32,18 @@
     "ghent": {
       "passed": true,
       "tests": 2,
-      "seconds": 39
+      "seconds": 25
     },
     "place": {
       "passed": true,
       "tests": 2,
-      "seconds": 18
+      "seconds": 12
     },
     "unreal": {
       "passed": true,
-      "tests": 11,
-      "seconds": 84,
-      "files": "7467341d8dbed20724baf4de81702629104ef4a1",
+      "tests": 12,
+      "seconds": 37,
+      "files": "d7eda3ad3ebb793962e7d126aed690c9785e8582",
       "ran": "2026-12-30"
     }
   }

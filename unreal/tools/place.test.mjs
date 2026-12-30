@@ -26,6 +26,10 @@ test("the game can read every tile", () => {
       for (let i = 0; i < m.corners; i++) if (b.readUInt32LE(at + m.index + i * 4) >= m.vertices) assert.fail(`${key}: a triangle points outside its mesh`);
       for (let v = 0; v < m.vertices; v++) { if (b[at + m.paint + v * 4 + 3] >= KINDS.length) assert.fail(`${key}: paint of no known kind`); }
       for (let v = 0; v < m.vertices * 3; v++) if (!Number.isFinite(b.readFloatLE(at + m.place + v * 4))) assert.fail(`${key}: a corner that's nowhere`);
+      if (key === "land") for (let i = 0; i < m.corners; i += 3) {             // a triangle kilometres long shows through the street above it
+        const [p, q, r] = [0, 1, 2].map((k) => { const v = at + m.place + b.readUInt32LE(at + m.index + (i + k) * 4) * 12; return [b.readFloatLE(v) / 100, b.readFloatLE(v + 4) / 100]; });
+        for (const [s, t] of [[p, q], [q, r], [r, p]]) assert.ok(Math.hypot(s[0] - t[0], s[1] - t[1]) < 171, "the plain land isn't cut into squares");
+      }
       let next = 0;                                                          // every triangle belongs to one part, and to one name
       for (const s of m.sections) { assert.equal(s.first, next); next += s.triangles; let own = 0; for (const [who, first, count] of s.owners) { assert.equal(first, own); own += count; assert.ok(who < head.who.length); } assert.equal(own, s.triangles); }
       assert.equal(next * 3, m.corners);

@@ -3,9 +3,13 @@
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
+#include "Materials/MaterialInterface.h"
 #include "Misc/DateTime.h"
 #include "SunPosition.h"
+#include "UObject/ConstructorHelpers.h"
 
 ADaylight::ADaylight()
 {
@@ -25,6 +29,20 @@ ADaylight::ADaylight()
 	SkyLight->SetupAttachment(RootComponent);
 	SkyLight->SetMobility(EComponentMobility::Movable);
 	SkyLight->bRealTimeCapture = true;
+
+	// Both are Epic's and come with the engine. The material asks the air what color it is in each direction, so it follows the sun by itself.
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Shell(TEXT("/Engine/EngineSky/SM_SkySphere"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Painted(TEXT("/Engine/EngineSky/M_SimpleSkyDome"));
+	Dome = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Dome"));
+	Dome->SetupAttachment(RootComponent);
+	Dome->SetMobility(EComponentMobility::Movable);
+	Dome->SetStaticMesh(Shell.Object);
+	Dome->SetMaterial(0, Painted.Object);
+	Dome->SetRelativeScale3D(FVector(400.f));   // the size Epic uses it at: the mesh itself is far smaller than a street
+	Dome->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Dome->SetCastShadow(false);
+	Dome->SetCanEverAffectNavigation(false);
+	Dome->SetVisibility(false);
 }
 
 FVector2D ADaylight::Sun() const
@@ -58,6 +76,8 @@ void ADaylight::Apply()
 	SunLight->SetLightingChannels(bUp, false, false);
 
 	if (!GetWorld()) return;
+	Dome->SetVisibility(GetWorld()->GetFeatureLevel() <= ERHIFeatureLevel::ES3_1);
+	if (!SkyLight->IsRealTimeCaptureEnabled()) SkyLight->RecaptureSky();   // someone has switched the live sky off, so look at it again now
 	const float On = Lamps();
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 	{

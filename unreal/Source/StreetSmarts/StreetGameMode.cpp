@@ -3,9 +3,12 @@
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
+#include "Components/SceneCaptureComponent2D.h"
 #include "Daylight.h"
 #include "Dom/JsonObject.h"
 #include "Engine/ExponentialHeightFog.h"
+#include "Engine/SceneCapture2D.h"
+#include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Misc/CommandLine.h"
@@ -86,10 +89,28 @@ void AStreetGameMode::ReadPictures(const FString& File)
 		const TSharedPtr<FJsonObject> One = Value->AsObject(); FPicture& Now = Pictures.AddDefaulted_GetRef();
 		const auto Point = [&](const TCHAR* Name) { const TArray<TSharedPtr<FJsonValue>>& N = One->GetArrayField(Name); return FVector(N[0]->AsNumber(), N[1]->AsNumber(), N[2]->AsNumber()) * 100; };
 		Now.Path = One->GetStringField(TEXT("path")); Now.At = Point(TEXT("at")); Now.Toward = Point(TEXT("toward"));
-		One->TryGetNumberField(TEXT("hour"), Now.Hour); One->TryGetNumberField(TEXT("fov"), Now.FOV);
+		One->TryGetNumberField(TEXT("hour"), Now.Hour); One->TryGetNumberField(TEXT("fov"), Now.FOV); One->TryGetStringField(TEXT("say"), Now.Say);
+		if (const TArray<TSharedPtr<FJsonValue>>* Spots; One->TryGetArrayField(TEXT("meter"), Spots)) { for (const auto& Spot : *Spots) { Now.Meter.Emplace(Spot->AsArray()[0]->AsNumber(), Spot->AsArray()[1]->AsNumber()); } }
 	}
 	// The whole sky's light each frame, not a slice of it, so a few frames are enough
 	GEngine->Exec(GetWorld(), TEXT("r.SkyLight.RealTimeReflectionCapture.TimeSlice 0"));
+}
+
+void AStreetGameMode::ReadMeter(const FPicture& Picture)
+{
+	constexpr int32 Wide = 640, Tall = 360, Near = 3;
+	ASceneCapture2D* Meter = GetWorld()->SpawnActor<ASceneCapture2D>(Picture.At, (Picture.Toward - Picture.At).Rotation());
+	USceneCaptureComponent2D* Eye = Meter->GetCaptureComponent2D();
+	Eye->TextureTarget = NewObject<UTextureRenderTarget2D>(this); Eye->TextureTarget->RenderTargetFormat = RTF_RGBA32f; Eye->TextureTarget->InitAutoFormat(Wide, Tall);
+	Eye->CaptureSource = SCS_SceneColorHDR; Eye->FOVAngle = Picture.FOV; Eye->bCaptureEveryFrame = false; Eye->CaptureScene();
+	TArray<FLinearColor> Light; Eye->TextureTarget->GameThread_GetRenderTargetResource()->ReadLinearColorPixels(Light);
+	for (const FVector2D& Spot : Picture.Meter)
+	{
+		FLinearColor All(0, 0, 0, 0); int32 Many = 0;
+		for (int32 Y = -Near; Y <= Near; ++Y) { for (int32 X = -Near; X <= Near; ++X, ++Many) { All += Light[FMath::Clamp(int32(Spot.Y * Tall) + Y, 0, Tall - 1) * Wide + FMath::Clamp(int32(Spot.X * Wide) + X, 0, Wide - 1)]; } }
+		All /= Many; UE_LOG(LogWalk, Log, TEXT("meter %s (%.2f, %.2f): %.0f nits, red %.0f green %.0f blue %.0f"), *FPaths::GetBaseFilename(Picture.Path), Spot.X, Spot.Y, All.GetLuminance(), All.R, All.G, All.B);
+	}
+	Meter->Destroy();
 }
 
 void AStreetGameMode::NextPicture()
@@ -98,11 +119,13 @@ void AStreetGameMode::NextPicture()
 	const FPicture& Now = Pictures[0];
 	if (Settling == 0)
 	{
+		if (!Now.Say.IsEmpty()) { GEngine->Exec(GetWorld(), *Now.Say); }
 		ACameraActor* Camera = GetWorld()->SpawnActor<ACameraActor>(Now.At, (Now.Toward - Now.At).Rotation());
 		Camera->GetCameraComponent()->SetFieldOfView(Now.FOV); Camera->GetCameraComponent()->bConstrainAspectRatio = false;
 		Player->SetViewTarget(Camera);
 		if (Now.Hour >= 0) { Day->Hour = Now.Hour; Day->GoToHour(Now.Hour); Day->Apply(); }
 	}
+	if (Settling == 6 && Now.Meter.Num()) { ReadMeter(Now); }
 	if (++Settling == 7) { FScreenshotRequest::RequestScreenshot(Now.Path, false, false); }
 	if (Settling < 9) { return; }
 	UE_LOG(LogWalk, Log, TEXT("took %s"), *Now.Path);
