@@ -22,7 +22,7 @@ import { buildLamps } from "./lamps.js";
 import { layStones, hangLanterns, furnish } from "./streetfloor.js";
 import { plantBeds } from "./beds.js";
 import { buildBirds, SCALE } from "./birds.js";
-import { seeThrough, solid, update as updateSee } from "./seethrough.js";
+import { see, seeThrough, solid, update as updateSee } from "./seethrough.js";
 import { loadWalkMask } from "./walkmask.js";
 import { loadSignFaces } from "./signs.js";
 import { buildTram } from "./tram.js";
@@ -38,6 +38,8 @@ import { pickOpinion, lineFor, questionLine, tidy } from "./chorus.js";
 import { makeVoices } from "./murmur.js";
 import { computeFlows, lineFor as flowLineFor, summaryLine as flowSummary } from "./flows.js";
 import { buildFlowLines } from "./flowlines.js";
+import { crossTo, dressWorld } from "./bakedlight.js";
+import { openAir } from "./openair.js";
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -67,6 +69,8 @@ const TOURS = Array.isArray(SITE.tours) ? SITE.tours : [];
 // Two years in one model (site.json `eras`): the walk shows one at a time, and a key or a button swaps them.
 const ERAS = SITE.eras && Array.isArray(SITE.eras.list) && SITE.eras.list.length > 1 ? SITE.eras : null;
 let era = ERAS ? (ERAS.start || ERAS.list[0].id) : null;
+// A place small enough to be a room (site.json `room`): slower and closer under its roof, and ways through its doors.
+const ROOM = SITE.room || null;
 /** Whether a layer the site ties to one year (`eras.trees`, `eras.detail`) is hidden in the year shown. */
 const eraHides = (layer) => !!(ERAS && ERAS[layer] && ERAS[layer] !== era);
 const STATS = params.has("stats");
@@ -85,7 +89,8 @@ const clamp = THREE.MathUtils.clamp;
 const canvas = $("c");
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: false, powerPreference: "low-power" });
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: !!SITE.room, // a room is small enough to afford smooth edges
+    stencil: false, powerPreference: "low-power" });
 } catch (e) {
   fail("This needs WebGL, which this browser didn't offer.", false);
   throw e;
@@ -161,6 +166,8 @@ const rendered = new Set(); // the site's own panels, rendered the first time ea
 let flowModel = null, flowLines = null; // the flow overlay, built the first time it's switched on
 let chorus = null, talk = null; // talk: { lines, k, speakers, who } while someone is talking
 const voices = makeVoices((syllables, volume) => sound.murmur(syllables, volume)), heard = new Set();
+let air = null; // a room's open air, for finding a way through its doors (openair.js)
+let roofed = 0; // how far under a roof you are, 0 to 1, in a room
 let goal = null; // { point, el, stopDist, arrived(), stuckT, lastPos }
 let tour = null; // { def, stops: [...], i, waitUntil }
 let TOUR_LABEL = "Show me around"; // the tour button's own words, from the page
@@ -189,7 +196,7 @@ let present = [];
   setLoading("Laying the streets…");
   try {
     const [s, v] = await Promise.all([
-      loadSite(GLB_URL, (p) => setLoading(p == null ? "Laying the streets…" : `Laying the streets… ${Math.round(p * 100)}%`, p), tilesReady),
+      loadSite(GLB_URL, (p) => setLoading(p == null ? "Laying the streets…" : `Laying the streets… ${Math.round(p * 100)}%`, p), tilesReady, !!SITE.light),
       VIEWS_URL ? fetch(VIEWS_URL).then((r) => (r.ok ? r.json() : [])).catch(() => []) : [],
     ]);
     site = s;
@@ -215,6 +222,13 @@ let present = [];
   for (const m of site.meshes) if (![...m.userData.kinds].some((k) => /^(water|bank|bridge)$/.test(k))) landY = Math.min(landY, m.geometry.boundingBox.min.y);
   world = buildWorld(scene, site.bounds, site.water && isFinite(landY) ? { floorY: landY, holes: site.water.rings }
     : site.sunk ? { floorY: site.sunk.land, holes: site.sunk.rings } : {});
+  if (site.light && SITE.light) {
+    const loader = new THREE.TextureLoader();
+    const skies = await Promise.all(site.light.hours.map((h) => loader.loadAsync(fromSite(SITE.light.skies[h]))))
+      .catch(() => null); // without its pictures, the walk's own sky
+    if (skies) dressWorld(world, scene, skies, site.light, SITE.light);
+  }
+  if (ROOM) { air = roomAir(); see.uSeeNear.value.set(0.12, 0.32); see.uSeeLow.value = -0.05; } // a room is full of things close by
   become(whichBird(params));
   shadow = new THREE.Mesh(
     new THREE.PlaneGeometry(0.22 * SCALE, 0.22 * SCALE).rotateX(-Math.PI / 2),
@@ -276,7 +290,7 @@ let present = [];
   const STANDING = new Set(["buildings", "canopies", "wall_niches", "context"]);
   for (const m of site.meshes) {
     const { groups, kinds } = m.userData;
-    if (solid(m.material) && ([...groups].some((g) => STANDING.has(g)) || (kinds.size && [...kinds].every((k) => /^platform_(canopy|post)$/.test(k))))) seeThrough(m.material);
+    if (solid(m.material) && (site.light || [...groups].some((g) => STANDING.has(g)) || (kinds.size && [...kinds].every((k) => /^platform_(canopy|post)$/.test(k))))) seeThrough(m.material);
   }
   for (const m of [...(trees ? trees.meshes : []), ...(frontages ? frontages.meshes : []), ...(lamps ? lamps.meshes : []), ...(street ? street.meshes : []), ...(beds ? beds.meshes : [])]) if (solid(m.material)) seeThrough(m.material);
   applyEra(false);
@@ -412,7 +426,7 @@ function spawn() {
 }
 
 function placeBird(at) {
-  const hit = castDown(at.x, site.bounds.max.y + 5, at.z, site.bounds.max.y + 50, false); // start on the ground, not in a crown
+  const hit = castDown(at.x, ROOM ? at.y + 0.1 : site.bounds.max.y + 5, at.z, site.bounds.max.y + 50, false); // start on the ground, not in a crown (or, in a room, on the roof)
   bird.pos.set(at.x, hit ? hit.point.y + 0.01 : world.floorY, at.z);
   bird.vel.set(0, 0, 0);
   bird.air = false;
@@ -605,6 +619,78 @@ function takeOff() {
  * on the way (sampled straight down every 2.5 m), with room to spare.
  */
 const CLEARANCE = 2.5;
+/** A room's open air: every place in and round it a bird fits, so a tap can go in at the door (openair.js). */
+function roomAir() {
+  const r = 0.17, ball = new THREE.Sphere(new THREE.Vector3(), r), ray = new THREE.Ray();
+  const fits = (x, y, z) => {
+    ball.center.set(x, y, z);
+    return y > world.floorY + r && !site.bvh.shapecast({ intersectsBounds: (box) => box.intersectsSphere(ball), intersectsTriangle: (tri) => tri.intersectsSphere(ball) });
+  };
+  const side = new THREE.Vector3();
+  const clear = (p, q) => { // a bird's width of rays, so a chair leg beside the way counts
+    ray.direction.set(q[0] - p[0], q[1] - p[1], q[2] - p[2]);
+    const far = ray.direction.length();
+    if (far < 1e-3) return true;
+    ray.direction.divideScalar(far);
+    side.set(ray.direction.z, 0, -ray.direction.x);
+    if (side.lengthSq() < 1e-4) side.set(1, 0, 0);
+    side.normalize().multiplyScalar(0.11);
+    return [[0, 0], [1, 0], [-1, 0], [0, 0.11], [0, -0.09]].every(([s, up]) => {
+      ray.origin.set(p[0] + side.x * s, p[1] + up, p[2] + side.z * s);
+      return !site.bvh.raycastFirst(ray, THREE.DoubleSide, 0, far);
+    });
+  };
+  return openAir({ min: ROOM.box[0], max: ROOM.box[1] }, fits, clear, 0.4);
+}
+/** Whether `p` is in the room's air: the room itself and its doorsteps (site.json's `room.box`). Past it, it's a street like any other. */
+const inRoom = (p) => p.x > ROOM.box[0][0] && p.x < ROOM.box[1][0] && p.y < ROOM.box[1][1] && p.z > ROOM.box[0][2] && p.z < ROOM.box[1][2];
+/** Whether there's a roof over you, in a room. */
+function castDownRoof() {
+  _ray.origin.set(bird.pos.x, bird.pos.y + 0.25, bird.pos.z);
+  _ray.direction.set(0, 1, 0);
+  return site.raycastFirst(_ray, 6);
+}
+/**
+ * To a goal in a room: through the doors, turn by turn. Whatever you tapped, come to a place in the open air beside it,
+ * on the side you're coming from; if it's somewhere to stand, land on it.
+ */
+function steerThrough(g) {
+  const here = [bird.pos.x, bird.pos.y + 0.12, bird.pos.z];
+  if (!g.ways) {
+    const d = Math.hypot(here[0] - g.point.x, here[2] - g.point.z) || 1, off = g.stopDist > 0.5 ? 0.45 : 0;
+    const to = [g.point.x + ((here[0] - g.point.x) / d) * off, g.point.y + (g.stopDist > 0.5 ? 0.1 : 0.45), g.point.z + ((here[2] - g.point.z) / d) * off];
+    g.ways = air.way(here, to) || [to];
+    g.wayT = t; g.wayBest = Infinity;
+  }
+  const last = g.ways.length === 1, aim = g.ways[0];
+  _tmp.set(aim[0] - here[0], aim[1] - here[1], aim[2] - here[2]);
+  const flat = Math.hypot(_tmp.x, _tmp.z), dist = _tmp.length();
+  if (dist < g.wayBest - 0.1) { g.wayBest = dist; g.wayT = t; }
+  const stuck = t - g.wayT > 2.5;
+  if (dist < (last ? 0.4 : 0.35) || (stuck && last)) {
+    g.ways.shift(); g.wayT = t; g.wayBest = Infinity;
+    if (!last) return;
+    goal = null;
+    if (bird.air && g.land) holdDownFor = 2.5;
+    if (g.arrived) g.arrived();
+    return;
+  }
+  if (stuck) { g.ways = null; if ((g.lost = (g.lost || 0) + 1) > 3) { goal = null; holdDownFor = 2; if (g.arrived) g.arrived(); } return; }
+  if (!bird.air) {
+    if (last && g.stopDist < 0.5 && flat < 3 && Math.abs(g.point.y - bird.pos.y) < 0.12 && t - g.wayT < 1) { // near and level: hop there
+      intent.move.set(_tmp.x, 0, _tmp.z).normalize().multiplyScalar(Math.min(1, flat + 0.3));
+      if (flat < 0.3) { goal = null; if (g.arrived) g.arrived(); }
+      return;
+    }
+    takeOff();
+  }
+  // Slow into each turn, and rise or sink in step with going forward.
+  const turn = last ? 0.3 : 0.5;
+  intent.move.set(_tmp.x, 0, _tmp.z).normalize().multiplyScalar(Math.min(1, flat / 1.6 + turn * Math.min(1, flat / 0.3)));
+  if (Math.abs(_tmp.y) > flat * 1.2 + 0.25) intent.move.multiplyScalar(0.3);
+  intent.up = _tmp.y > 0.12;
+  intent.down = _tmp.y < -0.25;
+}
 function surveyRoute(g) {
   _tmp.subVectors(g.point, bird.pos);
   const horiz = Math.hypot(_tmp.x, _tmp.z);
@@ -645,6 +731,14 @@ function steerToGoal() {
   const g = goal;
   if (g.follow != null && people) g.point.copy(people.people[g.follow].pos); // a person walks on
   if (g.bird != null) g.point.copy(flock.list[g.bird].pos);
+  if (air && !g.past) {
+    const here = inRoom(bird.pos), there = inRoom(g.point);
+    if (here && there) { steerThrough(g); return; }
+    if (here || there) { // in at the door, or out of it: first to the doorstep, then on
+      goal = { point: new THREE.Vector3(...ROOM.doorstep), stopDist: 0.8, land: false, arrived: () => { g.past = here; g.route = null; goal = g; } };
+      return;
+    }
+  }
   _tmp.subVectors(g.point, bird.pos);
   const horiz = Math.hypot(_tmp.x, _tmp.z);
   const reached = horiz < g.stopDist && (bird.air ? Math.abs(_tmp.y) < 1.2 : Math.abs(_tmp.y) < 0.6);
@@ -711,8 +805,8 @@ let holdDownFor = 0;
 const before = new THREE.Vector3();
 function physics(dt) {
   if (holdDownFor > 0) { holdDownFor -= dt; if (bird.air) intent.down = true; }
-  const maxSpeed = bird.air ? (intent.fast ? gait.dash : gait.air) : (intent.fast ? gait.fast : gait.ground) * (bird.afloat ? 1.25 : 1);
-  const resp = bird.air ? 2.6 : 10;
+  const maxSpeed = bird.air ? (intent.fast ? gait.dash : gait.air) * (1 - 0.62 * roofed) : (intent.fast ? gait.fast : gait.ground) * (bird.afloat ? 1.25 : 1);
+  const resp = bird.air ? 2.6 + 1.6 * roofed : 10;
   const k = Math.min(1, resp * dt);
   bird.vel.x += (intent.move.x * maxSpeed - bird.vel.x) * k;
   bird.vel.z += (intent.move.z * maxSpeed - bird.vel.z) * k;
@@ -806,6 +900,7 @@ function probeGround() {
   shadow.position.set(bird.pos.x, bird.groundAt + 0.006, bird.pos.z);
   shadow.material.opacity = clamp(1 - h / 6, 0, 1);
   shadow.scale.setScalar(gait.girth * (1 + h * 0.15));
+  if (ROOM) roofed += ((inRoom(bird.pos) && castDownRoof() ? 1 : 0) - roofed) * 0.06;
   shadow.visible = director.eyes < 0.5 && !(bird.afloat && gait.floats);
   // Stepping onto something new: say so, once it has settled.
   if (!bird.onGround || bird.air) return;
@@ -877,8 +972,8 @@ function indexTouchables() {
       }
   }
 }
-const REACH = { open: [0.6, 1.2], bed: [0.7, 1.4], marker: [1.8, 3.2], canopy: [1.3, 3.4], garden: [0.9, 1.5], nook: [1.1, 2.6] };
-const reachOf = (el) => (el.kind === "bench" ? [0.9, 0.6] : /^(plaza|common|pocket|park|undecided)$/.test(el.kind) ? REACH.open
+const REACH = { open: [0.6, 1.2], bed: [0.7, 1.4], marker: [1.8, 3.2], canopy: [1.3, 3.4], garden: [0.9, 1.5], nook: [1.1, 2.6], thing: [0.6, 0.9] };
+const reachOf = (el) => (el.group === "room" ? REACH.thing : el.kind === "bench" ? [0.9, 0.6] : /^(plaza|common|pocket|park|undecided)$/.test(el.kind) ? REACH.open
   : el.kind === "bed" ? REACH.bed : el.kind === "roof_garden" ? REACH.garden : el.kind === "wall_niche" ? REACH.nook
   : el.kind.startsWith("canopy") ? REACH.canopy : REACH.marker);
 const PERSON_REACH = 3;
@@ -1353,9 +1448,10 @@ function nextStop() {
     const w = s.waypoint;
     goal = { point: w.stand.clone(), el: w.el || null, stopDist: 0.8, land: true, arrived: () => {
       bird.heading = Math.atan2(w.look.x - bird.pos.x, w.look.z - bird.pos.z);
+      if (ROOM) director.faceAhead();
       if (w.el) touch(w.el, { look: false }); else if (w.title) logLine(w.title, "note");
       if (s.note) logLine(s.note, "note");
-      tour.waitUntil = t + (w.wait || 4.5);
+      tour.waitUntil = t + (w.wait || (ROOM ? 8 : 4.5));
     } };
     tour.waitUntil = Infinity;
     return;
@@ -1509,6 +1605,8 @@ const director = (() => {
       look.copy(bird.pos).y += 0.1;
       lookV.set(0, 0, 0);
     },
+    /** Come round behind you, at a swing's pace, though you're standing still: in a room, what a stop looks at may be behind you. */
+    faceAhead() { yawT = yaw + angleTo(yaw, bird.heading + Math.PI); yawSlowUntil = t + 6; pitchT = 0.16; },
     drag(dx, dy) {
       yawSlowUntil = 0; // your hand, not a swing: it answers at once
       yawT -= dx * 0.006;
@@ -1527,6 +1625,7 @@ const director = (() => {
       if (REDUCED) return;
       const b = site.bounds, c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3());
       const from = new THREE.Vector3(c.x + s.x * 0.45, b.max.y + Math.max(s.x, s.z) * 0.45, c.z + s.z * 0.55);
+      if (ROOM && ROOM.opening) { from.fromArray(ROOM.opening.at); c.fromArray(ROOM.opening.look); } // a room is best seen from the street, not from over its roof
       play(() => ({ pos: from, look: c, fov: 55 }), { dur: 4.2, blendIn: 0, blendOut: 3.4, start: true });
     },
     /** Rise over `b` (a Box3: the flows' arcs) and hold there a while, then come back. */
@@ -1588,7 +1687,7 @@ const director = (() => {
       }
       const attract = HERO && !active; // the hero's attract tour: higher and wider, so the place reads
       if (attract) pitchT += (0.28 - pitchT) * Math.min(1, dt * 0.8);
-      const base = (air ? 1.5 + 1.9 * speed01 : 1.15) * gait.back * (idle ? 1.35 : 1) * (tour ? 1.25 : 1) * (attract ? 2.4 : 1);
+      const base = (air ? 1.5 + 1.9 * speed01 : 1.15) * (1 - 0.35 * roofed) * gait.back * (idle ? 1.35 : 1) * (tour ? 1.25 : 1) * (attract ? 2.4 : 1);
       lastBase = base;
       if (hold && (air || Math.hypot(bird.pos.x - hold.x, bird.pos.z - hold.z) > 2.5)) { hold = null; distSlowUntil = t + 2.5; }
       [dist, distV] = smoothDamp(dist, hold ? Math.max(base * zoom, hold.dist) : base * zoom, distV, t < distSlowUntil ? 1.2 : 0.35, dt);
@@ -1972,6 +2071,7 @@ function frame() {
   if (burst) { sound.flutter(); if (Math.random() < 0.5) setTimeout(() => sound.coo(), 400); }
   director.update(dt);
   world.follow(camera);
+  if (world.pass) world.pass(dt);
   placeBubble();
   // Markers breathe; a touched one flares.
   flare = Math.max(0, flare - dt * 0.8);
@@ -2027,6 +2127,7 @@ function applyEra(announce) {
   if (!ERAS) return;
   for (const m of site.meshes) m.visible = !m.userData.era || m.userData.era === era;
   if (site.bvhs && site.bvhs[era]) site.bvh = site.bvhs[era];
+  if (site.light) crossTo(Math.max(0, site.light.hours.indexOf(era)), announce && !REDUCED ? 3 : 0);
   plan = null; // the map is baked from what's drawn: bake it again when it opens
   const cur = ERAS.list.find((x) => x.id === era) || ERAS.list[0];
   const btn = $("era");
@@ -2124,7 +2225,7 @@ function setupUI() {
   $("mute").addEventListener("click", toggleMute);
   if (flowsReady()) { $("flows").hidden = false; $("flows").addEventListener("click", toggleFlows); }
   $("mute").setAttribute("aria-pressed", String(sound.muted));
-  picker = setupBirdPicker(renderer, { current: bird.kind, choose: changeInto, here: () => (flock ? flock.kinds : []) });
+  picker = setupBirdPicker(renderer, { current: bird.kind, choose: changeInto, here: () => (flock ? flock.kinds : []), when: SITE.birds || undefined });
   panels = setupPanels({
     open(name) {
       if (peek) peek.hide();

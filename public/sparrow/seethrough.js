@@ -14,6 +14,8 @@ export const see = {
   uSeeAt: { value: new THREE.Vector3() }, // the sparrow's head, in view space
   uSeeUp: { value: new THREE.Vector3(0, 1, 0) }, // world up, in view space
   uSeeOn: { value: 0 },
+  uSeeNear: { value: new THREE.Vector2(0.35, 0.9) }, // metres from the lens: anything nearer than the first is gone, past the second all there
+  uSeeLow: { value: -1e3 }, // metres above the sparrow's head: what's lower than this never thins (a room's thresholds and steps; off by default)
   uSeeR: { value: Math.tan(THREE.MathUtils.degToRad(17)) }, // the clear circle's angular radius
 };
 
@@ -21,7 +23,8 @@ const VERT = "\nvarying vec3 vSeeView;";
 const FRAG = `
 varying vec3 vSeeView;
 uniform vec3 uSeeAt, uSeeUp;
-uniform float uSeeOn, uSeeR;
+uniform float uSeeOn, uSeeR, uSeeLow;
+uniform vec2 uSeeNear;
 float seeNoise(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 `;
 // How much of a surface to keep, from 1 (all of it) down: `fade` says how far it's in the way, its normal how much.
@@ -35,9 +38,10 @@ if (uSeeOn > 0.5) {
   float seePerp = length(vSeeView - seeDir * seeAlong);
   float seeR = min(max(seeAlong, 0.0) * uSeeR, 12.0); // meters: from high up, a clear path to you and not half the site
   float seeFade = (1.0 - smoothstep(seeR * 0.7, seeR, seePerp)) * (1.0 - smoothstep(seeTz - 0.55, seeTz - 0.25, seeAlong)) * step(0.0, seeAlong);
-  seeFade = max(seeFade, 1.0 - smoothstep(0.35, 0.9, seeD));
+  seeFade = max(seeFade, 1.0 - smoothstep(uSeeNear.x, uSeeNear.y, seeD));
   float seeFlatBelow = step(0.75, abs(dot(seeN, uSeeUp))) * step(dot(vSeeView - uSeeAt, uSeeUp), 0.2);
   seeFade *= 1.0 - seeFlatBelow;
+  seeFade *= step(uSeeLow, dot(vSeeView - uSeeAt, uSeeUp));
   float seeFacing = abs(dot(seeN, vSeeView / max(seeD, 1e-4)));
   float seeKeep = mix(1.0, 0.1 + 0.9 * (1.0 - seeFacing) * (1.0 - seeFacing), seeFade);
   if (seeKeep < 0.999 && seeKeep <= seeNoise(gl_FragCoord.xy)) discard;

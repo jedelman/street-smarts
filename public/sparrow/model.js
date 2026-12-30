@@ -12,6 +12,7 @@ import { MeshBVH } from "three-mesh-bvh";
 import { readElements } from "./answers.js";
 import { takeTrees } from "./trees.js";
 import { readDetail } from "./frontages.js";
+import { bakedMaterial } from "./bakedlight.js";
 
 const NAME = /^(.*?)_(\d+)_(.*)$/; // render.py's f"{group}_{n}_{kind}"
 // Kinds that keep their translucency here: the halos, and the ghostly
@@ -21,8 +22,10 @@ const SEE_THROUGH = new Set(["undecided", "building_unshaped"]);
 
 /** `apart` (a promise of buildings.json, or of null): the elements it lists are kept out of the meshes and the collider,
  *  and handed over as `masses`, for measured.js to stand up and then replace, tile by tile. */
-export async function loadSite(url, onProgress, apart = null) {
-  const gltf = await new GLTFLoader().loadAsync(url, (e) => {
+export async function loadSite(url, onProgress, apart = null, squeezed = false) {
+  const loader = new GLTFLoader();
+  if (squeezed) loader.setMeshoptDecoder((await import("three/addons/libs/meshopt_decoder.module.js")).MeshoptDecoder);
+  const gltf = await loader.loadAsync(url, (e) => {
     if (onProgress) onProgress(e.lengthComputable && e.total ? e.loaded / e.total : null);
   });
   gltf.scene.updateMatrixWorld(true);
@@ -40,7 +43,7 @@ export async function loadSite(url, onProgress, apart = null) {
     if (!x || !x.waypoint) return;
     const eye = o.getWorldPosition(new THREE.Vector3());
     const look = Array.isArray(x.look) ? new THREE.Vector3(...x.look) : eye.clone().add(o.getWorldDirection(new THREE.Vector3()).negate());
-    waypoints.set(x.waypoint, { id: x.waypoint, eye, stand: new THREE.Vector3(eye.x, 0.2, eye.z), look, title: x.title || null, source: x.source || null });
+    waypoints.set(x.waypoint, { id: x.waypoint, eye, stand: table && table.light ? eye.clone() : new THREE.Vector3(eye.x, 0.2, eye.z), look, title: x.title || null, source: x.source || null });
   });
   // Open water's outlines (Ghent's Hague), for a hole in the walk's ground disc where the water lies below it.
   const water = table && table.water && table.water.version === 1 ? table.water : null;
@@ -48,6 +51,8 @@ export async function loadSite(url, onProgress, apart = null) {
   const sunk = table && table.sunk && table.sunk.version === 1 ? table.sunk : null;
   const index = await apart;
   return { ...assemble(parts, index ? new Set(index.tiles.flatMap((t) => t.els)) : null), trees, detail, transit: (table && table.transit) || [], facts: (table && table.facts) || null, waypoints, overlays: (table && table.overlays) || [], water, sunk,
+    /** Light that's painted on: the hours the model holds, and the land's colour in each (bakedlight.js). */
+    light: (table && table.light && table.light.version === 1 && table.light) || null,
     /** Each street's line, for the floor laid on it (streetfloor.js): pack_glb.py's rows. */
     streets: (table && table.streets && table.streets.version === 1 && table.streets.rows) || [] };
 }
@@ -55,10 +60,19 @@ export async function loadSite(url, onProgress, apart = null) {
 // -> { elements, pieces: [{ geometry (world space, position+normal, indexed), ranges, source material }] }
 function packedParts(gltf, table) {
   const elements = readElements(table);
-  const pieces = [];
+  const pieces = [], baked = table.light && table.light.version === 1 ? table.light : null;
   gltf.scene.traverse((o) => {
     if (!o.isMesh || o.isInstancedMesh) return;
     const g = new THREE.BufferGeometry();
+    if (baked) { // its light is painted on (bakedlight.js): finished colours for each hour, and positions packed small
+      const p = o.geometry.attributes.position, at = new Float32Array(p.count * 3), v = new THREE.Vector3();
+      for (let i = 0; i < p.count; i++) v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).toArray(at, i * 3);
+      g.setAttribute("position", new THREE.BufferAttribute(at, 3));
+      baked.hours.forEach((_, k) => g.setAttribute(`light${k}`, o.geometry.attributes[`_light_${k}`]));
+      g.setIndex(o.geometry.index);
+      pieces.push({ geometry: g, ranges: o.userData.ranges || [], material: o.material, baked: { glass: !!o.material.transparent, hours: baked.hours.length } });
+      return;
+    }
     g.setAttribute("position", o.geometry.attributes.position);
     if (o.geometry.attributes.normal) g.setAttribute("normal", o.geometry.attributes.normal);
     g.setIndex(o.geometry.index);
@@ -209,8 +223,8 @@ function assemble({ elements, pieces }, apart = null) {
     const isContext = kinds.size === 1 && kinds.has("context");
     if (isContext) color.lerp(new THREE.Color("#d9cfc0"), 0.35); // backdrop, not the model
     const isWater = kinds.size > 0 && [...kinds].every((k) => k === "pond" || k === "stream" || k === "water");
-    const m = isWater ? waterMaterial(color) : new THREE.MeshLambertMaterial({ color });
-    if (!isWater) shadeWalls(m, kinds);
+    const m = piece.baked ? bakedMaterial(piece.baked) : isWater ? waterMaterial(color) : new THREE.MeshLambertMaterial({ color });
+    if (!isWater && !piece.baked) shadeWalls(m, kinds);
     // A slight brightness difference per solid, so neighbors read apart (style, not data).
     const tint = new Float32Array(pos.count).fill(1);
     for (let k = 0; k < r.length; k += 3) {
