@@ -8,9 +8,9 @@
 # It fills public/ the way the deploy needs it: the WASM app in public/pkg,
 # the vibe-render GLBs and renders in public/vibe-render, the pipeline's
 # stage chain written into public/read.html, and Ghent Streets' model in
-# public/sites/ghent-streets (built from the committed survey and proposal). The tests and the other gates
-# run in GitHub Actions (.github/workflows/ci.yml) on every PR; this only
-# refuses to deploy unpacked GLBs.
+# public/sites/ghent-streets (built from the committed survey and proposal). The tests have been run
+# before anything gets here (scripts/test.mjs, see Tests in the README); this
+# only refuses to deploy what won't build, or unpacked GLBs.
 #
 # Cloudflare's build image has Node and Python but not Rust, so the toolchain
 # and wasm-pack are installed here (about a minute), and it has no libGL, which

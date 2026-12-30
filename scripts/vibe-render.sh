@@ -145,9 +145,10 @@ if has_scenario cluster_interior; then
     "$OUT_DIR/clean_baseline.json" "$OUT_DIR/cluster_interior.json" --radius-m 60
 fi
 
-for scenario in clean_baseline cluster_interior barrio_mallcore mallcore_seeding_stratified mallcore_seeding_fieldguided; do
-  has_scenario "$scenario" || continue
-  echo "==> rendering: $scenario"
+# Side by side: each render uses one core and at most about 1.4 GB, and they
+# share nothing but the folder they write to.
+render() {
+  local scenario="$1"
   if [ "$scenario" = "clean_baseline" ]; then
     # Real surrounding-building massing (Overture Maps, pre-filtered to
     # exclude our own site -- see the file's own _provenance field) --
@@ -165,7 +166,15 @@ for scenario in clean_baseline cluster_interior barrio_mallcore mallcore_seeding
   else
     "$VENV_DIR/bin/python" tools/vibe-render/render.py "$OUT_DIR/$scenario.json" "$OUT_DIR/$scenario"
   fi
+}
+renders=()
+for scenario in clean_baseline cluster_interior barrio_mallcore mallcore_seeding_stratified mallcore_seeding_fieldguided; do
+  has_scenario "$scenario" || continue
+  echo "==> rendering: $scenario"
+  render "$scenario" &
+  renders+=("$!")
 done
+for pid in "${renders[@]}"; do wait "$pid"; done   # one at a time, so that any that fails stops the script
 
 # What the whole-site plan adds up to (floor area, shop fronts, trees...), measured
 # from the pipeline's output and the GLB just rendered from it, for the landing
