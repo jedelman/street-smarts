@@ -26,6 +26,7 @@ SQUEEZE = ["KHR_mesh_quantization", "EXT_meshopt_compression"]
 LUM = np.array([.2126, .7152, .0722])
 INSIDE, OUTSIDE = .017, .0042            # how much each side's light is turned up: a wall by the lamps, and the sidewalk, both come out about mid-grey
 DIM, BRIGHT = ("Glass",), ("Bulb glow", "Emergency lamp glow")
+FLOORS = ("Courtyard paving", "Worn limestone flags")
 SKIN = ("Roofing", "Eaves boards", "Roof chimney for the hood fan", "Sidewalk", "Street")
 
 
@@ -83,6 +84,24 @@ def settle(light, group, open_ground, smooth=2):
     return light
 
 
+def patch(lit, spot, facing, group, own, names):
+    """A brick can have a post on every corner and still be in plain sight. On a floor, a dark place takes the light of the nearest lit one, if that's close by."""
+    for name in FLOORS:
+        if name not in names:
+            continue
+        g = np.unique(group[own == names.index(name)])
+        g = g[facing[g, 2] > .9]
+        g = g[spot[g, 2] > spot[g, 2].max() - .004]
+        total = sum(v[g].sum(1) for v in lit.values())
+        dark, fair = g[total < .01], g[total >= .01]
+        for k in dark:
+            far = np.linalg.norm(spot[fair, :2] - spot[k, :2], axis=1)
+            near = np.argsort(far)[:6]
+            if far[near[0]] < .16:
+                for v in lit.values():
+                    v[k] = v[fair[near]].mean(0)
+
+
 def main():
     a = argparse.ArgumentParser()
     a.add_argument("work"), a.add_argument("out"), a.add_argument("--error", type=float, default=.0016)
@@ -102,6 +121,7 @@ def main():
     bright = {h: told.get("levels", {}).get(h) or 1.0 for h in lit}
     first = bright[next(iter(lit))]
     turn = {h: np.where(inside, INSIDE * (first / bright[h]) ** .12, OUTSIDE * (first / bright[h]) ** .86)[:, None] for h in lit}
+    patch(lit, spot, facing, group, own, names)
     seen = sum(v @ LUM for v in lit.values())
 
     glass = np.array([m["name"].startswith(DIM) for m in paint])
