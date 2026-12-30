@@ -1,14 +1,11 @@
 // Touches Ghent in 600 places and works out, from the plan and the web walk's drawing alone, what's there and whose it is.
-// The Unreal tests then touch the same places. Doesn't use pack.mjs, so a mistake there can't hide.
+// The Unreal tests then touch the same places. Doesn't use pack.js, so a mistake there can't hide.
 // Usage: node truth.mjs OUT.json [SITE]
 import fs from "node:fs";
 import path from "node:path";
-import { registerHooks } from "node:module";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { PUBLIC, addBuilding, buffers } from "./three.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../.."), site = path.resolve(process.argv[3] ?? path.join(root, "public/sites/ghent-streets"));
-registerHooks({ resolve: (s, c, next) => (s === "three" ? { url: pathToFileURL(path.join(root, "public/lib/three-0.185.1/three.module.min.js")).href, shortCircuit: true } : next(s, c)) });
-const { addBuilding, buffers } = await import(pathToFileURL(path.join(root, "public/sparrow/buildings.js")).href);
+const site = path.resolve(process.argv[3] ?? path.join(PUBLIC, "sites/ghent-streets"));
 const model = fs.readFileSync(path.join(site, "model.glb")), about = JSON.parse(model.subarray(20, 20 + model.readUInt32LE(12))).nodes[0].extras.streetSmarts;
 let seed = 12; const rnd = () => ((seed = (seed * 48271) % 2147483647) / 2147483647);
 
