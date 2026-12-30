@@ -56,7 +56,7 @@ export const asYou = (name) => `${an(name)} ${name.split(" ").map((w) => (/^(Ame
  * Put the choice in the intro and the menu (before setupPanels, which wires the menu's rows). `current`: who you are; `choose(name)`: be another; `here()`: the kinds that live
  * on this site. Returns { set(name) }, which redraws the words when you change.
  */
-export function setupBirdPicker(renderer, { current, choose, here }) {
+export function setupBirdPicker(renderer, { current, choose, here, when = "They all spend November in Norfolk." }) {
   const $ = (id) => document.getElementById(id), pics = portraits(renderer), groups = [], heads = [];
   const plate = (group, name) => {
     const label = document.createElement("label"), radio = document.createElement("input"), words = document.createElement("span"), pic = document.createElement("canvas");
@@ -83,7 +83,7 @@ export function setupBirdPicker(renderer, { current, choose, here }) {
   if (h) {
     heads.push(h);
     const pick = document.createElement("p");
-    pick.className = "pick"; pick.textContent = "Or be another. They all spend November in Norfolk.";
+    pick.className = "pick"; pick.textContent = `Or be another. ${when}`;
     h.after(pick, guide("intro-bird", "birds strip"));
   }
   // Its own panel, and its row in the menu, first under "Look around".

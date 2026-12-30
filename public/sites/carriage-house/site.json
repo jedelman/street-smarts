@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "carriage-house",
+  "title": "A carriage house",
+  "place": "a carriage house in Ghent, Norfolk, open to an August sunset",
+  "pipeline": "room",
+  "model": "model.glb",
+  "renderers": {},
+  "live": [],
+  "surface": [],
+  "views": false,
+  "birds": "In August, some of them would still be up north.",
+  "room": { "box": [[-8, -0.2, -6.5], [8, 5.6, 10.5]], "doorstep": [-0.6, 0.6, 7.8], "opening": { "at": [-6.5, 1.7, 12.5], "look": [-1.5, 3.1, 0] } },
+  "light": {
+    "skies": { "730": "evening-730.webp", "746": "evening-746.webp" },
+    "bottom": -5.625,
+    "turn": 26.9,
+    "far": [70, 170],
+    "sun": [280.65, 0.45],
+    "bird": [[1.5, 1.4], [1.0, 0.2]]
+  },
+  "eras": {
+    "key": "KeyR",
+    "start": "730",
+    "list": [
+      { "id": "730", "label": "7:30 pm", "note": "7:30, six minutes before sunset. R for sixteen minutes later." },
+      { "id": "746", "label": "7:46 pm", "note": "7:46. The sun's been down ten minutes and still lights the highest clouds from below. The lamps are nearly all the way up. R for 7:30." }
+    ]
+  },
+  "tours": [
+    {
+      "id": "carriage-house",
+      "title": "Show me around",
+      "note": "The street, the corner, the armchairs, the long table, the tea end, the bar, up by the rafters, the courtyard, and the sunset. About two and a half minutes.",
+      "stops": [
+        { "waypoint": "street", "era": "730", "note": "Four leaves, nine feet tall, folded back so the whole front opens to the street. The floor meets the sidewalk flush." },
+        { "waypoint": "corner", "note": "The quiet seats, under an old mirror. You won't find yourself in it: the light here is painted in." },
+        { "waypoint": "records", "note": "Two leather armchairs, with a tea table between them: one mug, one glass of wine. The record player behind you isn't playing, so the singing's up to you." },
+        { "waypoint": "table", "note": "Stew, bread and wine, with six places laid. It's only 28 inches wide, to leave room to get past the chairs." },
+        { "waypoint": "tea", "note": "It's eight inches lower than the bar, so you can sit down to it. Four tins of tea, and a jar of cookies with a lid on it." },
+        { "waypoint": "kitchen", "note": "Twelve of them, on twelve pegs. Past them is the range, under a plaster hood with no wood in it. The tiles go from the brick to the rafters." },
+        { "waypoint": "up", "note": "The cross beam is a guess: 26 feet is too far for bare rafters. The strings of bulbs run wall to wall." },
+        { "waypoint": "courtyard", "note": "An iron table for two, a climbing plant, and a lantern either side of the door." },
+        { "waypoint": "sunset", "note": "Six minutes to go." },
+        { "waypoint": "sunset", "era": "746" }
+      ]
+    }
+  ],
+  "spawn": { "waypoint": "street" }
+}

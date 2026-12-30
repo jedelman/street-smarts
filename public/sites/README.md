@@ -8,6 +8,9 @@ each site is a bundle: a page, a `site.json`, and the modules that render its ow
 | Eastside Commons (Military Circle) | `/` (`public/index.html`) | patterns: the Rust pipeline invents the plan; `tools/vibe-render` renders it | greenfield: who pays to build it (`eastside-commons/economics.js`) |
 | Ghent Streets (the Ghent Neighborhood League's area) | `/ghent/` | adaptive reuse: `tools/ghent` surveys the City's GIS (`survey.py`), takes the buildings and plants as measured and read in jason-edelman.org's `ghent-streets/data/scripts/buildings` (`standing.py`), measures the ground's paving from the USGS LiDAR and USDA's summer photograph (`surfaces.py`), proposes which ground floors open and what they hold (`propose.py`), and builds the model (`build.py`) | reuse: what opening ground floors brings the city (`ghent-streets/money.js`, quoting Policy Brief No. 2) |
 | Downtown, Unsprawled (downtown Norfolk, Ghent and the blocks round them, by 2100) | `/downtown/` | massing: `tools/downtown` surveys the City's GIS and OpenStreetMap's parks (`survey.py`), takes where Upcycle the Suburbs' Unsprawled model puts people (`squares.py` writes `data/downtown/squares.json` from the model's own code), takes the assessor's floor areas (`survey.py`), fills every block by adaptive reuse, the least-changing room first, up to four floors (`mass.py`), and builds the model in two eras, 2100 and today (`build.py`) | none yet |
+| A carriage house (one room in Ghent, among its neighbors, on an August evening) | `/carriage-house/` | light: `tools/carriage-house` stands a finished room in its street (`street.mjs` takes the street from the Ghent walk, `street.py` sorts it), follows the light of a real evening's sky and the room's lamps round it (`light.py`), and paints what arrives onto the model (`paint.py`) | none |
+
+The carriage house's `model.glb` and its two skies are committed, not built on deploy: following the light takes about twenty minutes, and the room itself isn't in this repo.
 
 ## The contract
 
@@ -52,7 +55,8 @@ each site is a bundle: a page, a `site.json`, and the modules that render its ow
   Archived iterations keep the round trees they were made with;
 - `tours`: each a title, a note and stops. A stop is `{ "pattern": n }` (the nearest place that pattern made, for
   a generated plan whose elements change every render), `{ "element": "<source id>" }`, or
-  `{ "waypoint": "<id>" }` (a waypoint the model carries: where to stand, what to look at). One tour starts from
+  `{ "waypoint": "<id>" }` (a waypoint the model carries: where to stand, what to look at), which may add a
+  `note`, said after the waypoint's title, and an `era` to cross to on arrival. One tour starts from
   the button; several open a list;
 - `renderers`: `{ "<panel>": "<module>" }`. The walk imports the module the first time that panel opens and calls
   `render(el, { numbers, site, elements, flyTo, goToElement })` into `#<panel>-body`. A panel listed in `live`
@@ -73,6 +77,18 @@ each site is a bundle: a page, a `site.json`, and the modules that render its ow
   `peek(ctx)`: the live context plus `touched` (the element just touched, `reason: "touch"`) or `reason: "near"`
   (checked as you go), returning `{ key, text, open? }` or null. The first to answer leads a small card and the rest
   follow as chips; tapping opens the panel. A touch always asks; a place you walk past offers itself once.
+
+- `light` (optional): the skies behind a model whose light is painted on, `{ skies: { <hour>: file }, bottom, turn, sun, far,
+  bird }`: a picture of the whole sky for each hour (north in its middle, `bottom` the height in degrees of its lowest row),
+  how far the model's own south lies west of true south, where the sun is (bearing and height, degrees), how far off the
+  ground starts and finishes going into the sky, and how brightly the bird is lit in each hour. The model says which hours
+  it holds: `extras.streetSmarts.light`, `{ version, hours, ground }`, with each hour's finished colours in the vertex
+  attributes `_LIGHT_0` and `_LIGHT_1`. `eras` with the same ids cross slowly from one to the other
+  (`public/sparrow/bakedlight.js`);
+- `birds` (optional): what the bird chooser says about the season, in place of "They all spend November in Norfolk."
+- `room` (optional): for a site you go into, `{ box, doorstep, opening }`. Inside `box` (two corners, metres) the walk finds its
+  way through the open air, round furniture and in at the doors (`public/sparrow/openair.js`), and the camera comes in
+  close under a roof; `doorstep` is where it goes first on the way in or out; `opening` is where the first look is from.
 
 **The page** holds the site's words: its intro, its panels' prose, its help. It names its bundle with
 `<meta name="street-smarts-site" content="/sites/<id>/site.json">`, links `/sparrow/walk.css`, and loads

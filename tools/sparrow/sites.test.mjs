@@ -3,6 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
+import { tell, readGlb, entryOf } from "../carriage-house/words.mjs";
 import { factsFor, readElements, touchable, promptOf, answerOf, arrivalOf } from "../../public/sparrow/answers.js";
 import { BUSINESSES, ALL_BUSINESSES, growKeep, growFront } from "../../public/sparrow/shopfronts.js";
 
@@ -82,7 +83,7 @@ test("a storefront still grows glass (the generated plan's fronts are unchanged)
   assert.ok(parts.some((p) => p.k === "display"));
 });
 
-for (const id of ["eastside-commons", "ghent-streets"]) {
+for (const id of ["eastside-commons", "ghent-streets", "carriage-house"]) {
   test(`site bundle: ${id}`, () => {
     const site = json(`sites/${id}/site.json`);
     assert.equal(site.version, 1);
@@ -125,4 +126,42 @@ test("Ghent's showcase: every shot photographed, placed, and saying why it was c
     assert.ok(s.stand.length === 2 && s.look.length === 3 && s.stand.every(Number.isFinite) && s.look.every(Number.isFinite), `${s.id}: where to stand and look`);
     assert.ok(Array.isArray(s.why) && s.why.length && s.why[0].startsWith("Chosen"), `${s.id}: why it was chosen`);
   }
+});
+
+test("the carriage house: a model with its light painted on, and everything its site.json names", () => {
+  const site = json("sites/carriage-house/site.json"), dir = "sites/carriage-house/";
+  const b = readFileSync(pub(dir + site.model));
+  const gltf = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString());
+  const told = gltf.nodes.map((n) => n.extras && n.extras.streetSmarts).find(Boolean);
+  assert.deepEqual(told.light.hours, site.eras.list.map((e) => e.id), "the model holds the hours the page offers");
+  assert.equal(told.light.ground.length, told.light.hours.length);
+  for (const h of told.light.hours) assert.ok(existsSync(pub(dir + site.light.skies[h])), `${h} has a sky`);
+  for (const m of gltf.meshes) for (const [k] of told.light.hours.entries()) assert.ok(`_LIGHT_${k}` in m.primitives[0].attributes, `${m.name} is painted for each hour`);
+  const spots = new Map(gltf.nodes.filter((n) => n.extras && n.extras.waypoint).map((n) => [n.extras.waypoint, n.translation]));
+  const [low, high] = site.room.box;
+  for (const s of site.tours[0].stops) {
+    const at = spots.get(s.waypoint);
+    assert.ok(at, `${s.waypoint} is in the model`);
+    assert.ok(at.every((v, i) => v > low[i] && v < high[i]), `${s.waypoint} is in the room's air`);
+  }
+  assert.ok(site.room.doorstep.every((v, i) => v > low[i] && v < high[i]));
+  const hours = site.eras.list.map((e) => e.id);
+  for (const s of site.tours[0].stops) if (s.era) assert.ok(hours.includes(s.era), `the tour crosses to ${s.era}, an hour the page has`);
+  assert.equal(site.tours[0].stops[0].era, hours[0], "the tour starts at the first hour, whenever you start it");
+});
+
+test("the carriage house: everything in the room has something to say, and the model has the latest words", () => {
+  const words = json("../tools/carriage-house/words.json");
+  const { gltf } = readGlb(readFileSync(pub("sites/carriage-house/model.glb")));
+  const table = gltf.nodes.map((n) => n.extras && n.extras.streetSmarts).find(Boolean);
+  const pieces = readElements(table);
+  assert.ok(pieces.length > 400);
+  for (const el of pieces) {
+    assert.ok(entryOf(words, el.typology), `${el.typology}: has an entry in words.json`);
+    if (el.group === "room") assert.ok(touchable(el) && promptOf(el) && answerOf(el).every((l) => l.trim()), `${el.typology}: can be touched, and answers`);
+    if (el.group === "floor") assert.ok(arrivalOf(el), `${el.typology}: says where you've come down`);
+  }
+  for (const w of words.words) assert.ok(pieces.some((el) => el.source === w.id), `${w.id}: something in the room says it`);
+  assert.equal(new Set(words.words.map((w) => w.id)).size, words.words.length, "no two entries share an id");
+  assert.deepEqual(tell(gltf, words), gltf, "run node tools/carriage-house/words.mjs");
 });
