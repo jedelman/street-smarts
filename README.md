@@ -38,6 +38,7 @@ crates/
 public/                         Static assets — HTML, CSS, JS, fixtures, WASM
 data/                           NIR fixtures (Eastside Commons baseline + proposal)
 scripts/                        Helpers (EC parcel-data → NIR converter)
+unreal/                         The walks in Unreal, Ghent first (just begun; unreal/README.md)
 ```
 
 The substrate is Rust + WebAssembly. Compiles via `wasm-pack` and deploys via Cloudflare Workers Assets.

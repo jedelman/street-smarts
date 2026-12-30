@@ -1,0 +1,88 @@
+"""Make everything the game keeps: two materials and an empty level. Nothing about a place is in here. Run it again after changing it.
+
+Walls, roofs, glass and ground share one material, and the paint's fourth number says which pattern to draw (KINDS in tools/pack.mjs). The patterns are the web walk's, worked out
+from metres along and up the wall instead of read from pictures, so there's nothing to download and nothing to blur."""
+import unreal
+
+edit, assets = unreal.MaterialEditingLibrary, unreal.EditorAssetLibrary
+KINDS = ["plain", "brick", "siding", "shingle", "stone", "roof", "glass", "lit", "rail", "ground", "water", "leaf", "bark"]
+K = {name: i for i, name in enumerate(KINDS)}
+
+HELP = """
+struct FHelp {
+  float Hash(float2 P) { P = frac(P * float2(.1031, .1130)); P += dot(P, P.yx + 33.33); return frac((P.x + P.y) * P.x * 97.13); }
+  // How much of a line this wide, at this distance from it, the pixel holds. Far off it settles to its average, so nothing shimmers.
+  float Line(float X, float Every, float Wide) { float W = max(fwidth(X), 1e-5), Near = abs(frac(X / Every + .5) - .5) * Every; return lerp(saturate((Wide * .5 - Near) / W + .5), Wide / Every, saturate(W / Every * 2 - .5)); }
+  float Rows(float2 P, float Tall, float Long, float Gap, float Vary, float Dark) {      // courses of blocks, each a little different
+    float Row = floor(P.y / Tall), X = P.x + (fmod(abs(Row), 2) < .5 ? 0 : Long * .5), Far = saturate(max(fwidth(P.x) / Long, fwidth(P.y) / Tall) * 2 - .5);
+    float Tone = 1 - Vary * lerp(Hash(float2(floor(X / Long), Row)), .5, Far);
+    return lerp(Tone, Dark, max(Line(P.y, Tall, Gap), Line(X, Long, Gap)));
+  }
+  float Soft(float2 P) { float2 I = floor(P), F = frac(P); F = F * F * (3 - 2 * F); return lerp(lerp(Hash(I), Hash(I + float2(1, 0)), F.x), lerp(Hash(I + float2(0, 1)), Hash(I + 1), F.x), F.y); }
+} H;
+"""
+LOOK = HELP + f"""
+int Kind = (int)round(Paint.a * 255); float2 P = float2(UV.x, -UV.y); float Tone = 1, Rough = .85;
+if (Kind == {K['brick']}) Tone = H.Rows(P, .075, .215, .012, .18, .74);
+else if (Kind == {K['siding']}) Tone = lerp(.96, .62, H.Line(P.y, .14, .02));
+else if (Kind == {K['shingle']}) Tone = H.Rows(P, .14, .13, .010, .22, .6);
+else if (Kind == {K['stone']}) Tone = H.Rows(P, .30, .48, .012, .16, .7);
+else if (Kind == {K['roof']}) {{ Tone = H.Rows(P, .15, .22, .012, .28, .62); Rough = .8; }}
+else if (Kind == {K['glass']}) Rough = .06;
+else if (Kind == {K['water']}) Rough = .08;
+else if (Kind == {K['ground']}) {{ float W = fwidth(UV.x) + fwidth(UV.y); Tone = 1 + (H.Soft(UV * .35) - .5) * .22 + (H.Soft(UV * 9) - .5) * .18 * saturate(1 - W * 9); Rough = .92; }}
+else if (Kind == {K['leaf']} || Kind == {K['bark']}) Rough = .9;
+return float4(Paint.rgb * Tint * Tone, Rough);"""
+GLOW = f"return (int)round(Paint.a * 255) == {K['lit']} ? Paint.rgb * Bright : 0;"
+HOLES = "float2 P = float2(frac(UV.x / .14), -UV.y); return (abs(P.x - .5) < .19) ? 1 : 0;"
+
+
+def custom(made, code, kind, y, **wires):
+    node = edit.create_material_expression(made, unreal.MaterialExpressionCustom, -400, y)
+    inputs = []
+    for called in wires:
+        one = unreal.CustomInput(); one.set_editor_property("input_name", called); inputs.append(one)
+    for key, value in dict(output_type=kind, code=code, inputs=inputs).items():
+        node.set_editor_property(key, value)
+    for called, (source, output) in wires.items():
+        if not edit.connect_material_expressions(source, output, node, called):
+            raise RuntimeError(f"{called} didn't connect")
+    return node
+
+
+def material(name, holes):
+    path = f"/Game/{name}"
+    if assets.does_asset_exist(path):
+        made = unreal.load_asset(path); edit.delete_all_material_expressions(made)
+    else:
+        made = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, "/Game", unreal.Material, unreal.MaterialFactoryNew())
+    made.set_editor_property("two_sided", True)       # like the web walk's
+    made.set_editor_property("used_with_instanced_static_meshes", True)
+    if holes:
+        made.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
+    add = lambda kind, y: edit.create_material_expression(made, kind, -900, y)
+    color, alpha, uv = (add(unreal.MaterialExpressionVertexColor, 0), ""), None, (add(unreal.MaterialExpressionTextureCoordinate, 200), "")
+    both = add(unreal.MaterialExpressionAppendVector, 80)
+    edit.connect_material_expressions(color[0], "", both, "A"); edit.connect_material_expressions(color[0], "A", both, "B")
+    # each tree's own green. Only a vertex can read it, so it's carried across the triangle. White for everything that isn't a copy.
+    own = add(unreal.MaterialExpressionPerInstanceCustomData3Vector, 320); own.set_editor_property("const_default_value", unreal.LinearColor(1, 1, 1, 1))
+    carry = edit.create_material_expression(made, unreal.MaterialExpressionVertexInterpolator, -650, 320); edit.connect_material_expressions(own, "", carry, "")
+    look = custom(made, LOOK, unreal.CustomMaterialOutputType.CMOT_FLOAT4, 0, Paint=(both, ""), UV=uv, Tint=(carry, ""))
+    for y, output, mask in ((0, unreal.MaterialProperty.MP_BASE_COLOR, "rgb"), (120, unreal.MaterialProperty.MP_ROUGHNESS, "a")):
+        cut = edit.create_material_expression(made, unreal.MaterialExpressionComponentMask, -150, y)
+        for channel in "rgba":
+            cut.set_editor_property(channel, channel in mask)
+        edit.connect_material_expressions(look, "", cut, ""); edit.connect_material_property(cut, "", output)
+    bright = add(unreal.MaterialExpressionScalarParameter, 460); bright.set_editor_property("parameter_name", "WindowNits"); bright.set_editor_property("default_value", 400.0)
+    edit.connect_material_property(custom(made, GLOW, unreal.CustomMaterialOutputType.CMOT_FLOAT3, 300, Paint=(both, ""), Bright=(bright, "")), "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    if holes:
+        edit.connect_material_property(custom(made, HOLES, unreal.CustomMaterialOutputType.CMOT_FLOAT1, 500, UV=uv), "", unreal.MaterialProperty.MP_OPACITY_MASK)
+    edit.recompile_material(made); assets.save_asset(path)
+
+
+material("MA_Street", False)
+material("MA_Rails", True)
+if not assets.does_asset_exist("/Game/Street"):
+    unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).new_level("/Game/Street")
+    unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).save_current_level()
+unreal.log("made: " + ", ".join(sorted(assets.list_assets("/Game"))))

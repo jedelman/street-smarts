@@ -1,0 +1,7 @@
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+# Made by Content/Python/make.py
+Content/*.uasset
+Content/*.umap

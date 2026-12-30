@@ -1,0 +1,54 @@
+#pragma once
+
+#include "GameFramework/Actor.h"
+#include "PlacePack.h"
+#include "StreetPlace.generated.h"
+
+class UStaticMeshComponent;
+
+/** A place, built from its plan while the walk is running. Refresh() compares the list of tiles with what's standing and rebuilds only the ones that changed.
+ *  A new tile is drawn at once and gets solid a moment later, on other threads. Until then the tile it replaces stays solid, unseen, so nobody falls through a roof. */
+UCLASS()
+class STREETSMARTS_API AStreetPlace : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AStreetPlace();
+
+	/** Where tools/place.mjs put place.json and its tiles. */
+	UPROPERTY(EditAnywhere, Category = "Place") FString Folder;
+	/** Walls, roofs, glass: everything solid. The paint's fourth number says what it's made of. */
+	UPROPERTY(EditAnywhere, Category = "Place") TObjectPtr<UMaterialInterface> Solid;
+	/** Railings: a picture with holes. */
+	UPROPERTY(EditAnywhere, Category = "Place") TObjectPtr<UMaterialInterface> Holes;
+
+	/** How many tiles were rebuilt or taken away, or -1 if the list couldn't be read. */
+	int32 Refresh();
+	/** The plan's name for what a trace touched, such as "building:407". The trace has to ask for face indices. */
+	FString WhoseIs(const FHitResult& Hit) const;
+	int32 TileCount() const { return Standing.Num(); }
+	/** False while some new walls can still be walked through. */
+	bool IsSolid() const { return Cooking == 0; }
+	/** A line on how long the last Refresh took, and on what. */
+	FString Took;
+
+private:
+	struct FStanding
+	{
+		FString File;
+		TArray<FString> Who;
+		TArray<FPlaceMesh> Meshes;   // only the owners are left; Unreal has the rest
+		TArray<TWeakObjectPtr<UStaticMeshComponent>> Parts;
+		int32 Waiting = 0;               // parts that aren't solid yet
+		TSharedPtr<FStanding> Before;    // what this replaces, kept until this is solid
+	};
+	TMap<FString, TSharedPtr<FStanding>> Standing;
+	TMap<TWeakObjectPtr<const UPrimitiveComponent>, TPair<TSharedPtr<FStanding>, int32>> Whose;
+	int32 Cooking = 0;
+	double Began = 0;
+
+	void Raise(const FString& File, FPlaceTile&& Tile);
+	void Remove(TSharedPtr<FStanding> Gone);
+	void GotSolid(TWeakPtr<FStanding> Tile, TWeakObjectPtr<UStaticMeshComponent> Part);
+};
