@@ -1,4 +1,5 @@
 #include "Components/PrimitiveComponent.h"
+#include "Async/Async.h"
 #include "Async/TaskGraphInterfaces.h"
 #include "Components/StaticMeshComponent.h"
 #include "Dom/JsonObject.h"
@@ -11,6 +12,7 @@
 #include "Misc/Paths.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
+#include "../PlaceGiven.h"
 #include "../StreetPlace.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -63,6 +65,19 @@ namespace
 		Add(Place); Add(UV); Add(Way); Add(Paint); Add(Index);
 		return Out;
 	}
+	/** What the page does in a browser: writes a name and its bytes straight into the game's memory. */
+	bool Hand(const FString& Name, TConstArrayView<uint8> Bytes)
+	{
+		const FTCHARToUTF8 Plain(*Name); uint8* At = FPlaceGiven::Get().Begin(Plain.Length(), Bytes.Num()); if (!At) { return false; }
+		FMemory::Memcpy(At, Plain.Get(), Plain.Length()); FMemory::Memcpy(At + Plain.Length(), Bytes.GetData(), Bytes.Num());
+		FPlaceGiven::Get().Give();
+		return true;
+	}
+	void HandList(const TCHAR* Tiles)
+	{
+		const FTCHARToUTF8 Plain(*FString::Printf(TEXT("{\"version\":1,\"tiles\":[%s],\"views\":[{\"title\":\"A corner\",\"at\":[1,2,3],\"look\":[2,2,3]}]}"), Tiles));
+		Hand(TEXT("place.json"), MakeArrayView((const uint8*)Plain.Get(), Plain.Length()));
+	}
 	void List(const FString& Folder, const TCHAR* Tiles) { FFileHelper::SaveStringToFile(FString::Printf(TEXT("{\"version\":1,\"tiles\":[%s]}"), Tiles), *(Folder / TEXT("place.json"))); }
 }
 
@@ -105,30 +120,95 @@ bool FPlaceChange::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPlaceGivenOverlap, "StreetSmarts.Place.APageCanBeHalfwayThroughTheNextChange", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FPlaceGivenOverlap::RunTest(const FString&)
+{
+	FStage Stage{ FString() }; AStreetPlace& Place = *Stage.Place;
+	const auto Height = [&] { return Stage.Touch({ 6000, 6000, 5000 }, { 6000, 6000, -100 }).ImpactPoint.Z; };
+	const FString Key(TEXT("0_0")), Who(TEXT("house:a"));
+	TestFalse(TEXT("nothing given, nothing new"), Place.News());
+	Hand(TEXT("a1.place"), Roof(Key, Who, 300));
+	TestFalse(TEXT("a tile alone isn't news"), Place.News());
+	HandList(TEXT("{\"key\":\"0_0\",\"file\":\"a1.place\"}"));
+	TestTrue(TEXT("its list is"), Place.News()); TestFalse(TEXT("once"), Place.News());
+	Hand(TEXT("a2.place"), Roof(Key, Who, 700));                    // the next change starts to arrive before this one's been read
+	TestEqual(TEXT("the first goes up"), Stage.Refresh(), 1); TestEqual(TEXT("at its own height"), Height(), 300., .1);
+	TestEqual(TEXT("with somewhere to stand"), Place.Views.Num(), 1); TestEqual(TEXT("which is where the plan says"), Place.Views[0].GetLocation(), FVector(100, 300, 200));
+	HandList(TEXT("{\"key\":\"0_0\",\"file\":\"a2.place\"}"));
+	TestTrue(TEXT("then the next"), Place.News()); TestEqual(TEXT("goes up"), Stage.Refresh(), 1); TestEqual(TEXT("and wasn't thrown away"), Height(), 700., .1);
+
+	Hand(TEXT("a3.place"), Roof(Key, Who, 800)); HandList(TEXT("{\"key\":\"0_0\",\"file\":\"a3.place\"}"));
+	Hand(TEXT("a4.place"), Roof(Key, Who, 900)); HandList(TEXT("{\"key\":\"0_0\",\"file\":\"a4.place\"}"));
+	TestTrue(TEXT("two changes before we look"), Place.News()); TestEqual(TEXT("are one"), Stage.Refresh(), 1); TestEqual(TEXT("the newest"), Height(), 900., .1);
+	TArray<uint8> Bytes; TestFalse(TEXT("and the one nobody saw isn't kept"), FPlaceGiven::Get().Take(TEXT("a3.place"), Bytes));
+
+	HandList(TEXT("{\"key\":\"0_0\",\"file\":\"a5.place\"}"));
+	AddExpectedError(TEXT("the page never gave it"), EAutomationExpectedErrorFlags::Contains, 1);
+	TestTrue(TEXT("a list that names what never came"), Place.News()); TestEqual(TEXT("changes nothing"), Stage.Refresh(), 0); TestEqual(TEXT("and the roof stays"), Height(), 900., .1);
+	return true;
+}
+
+namespace
+{
+	/** Touch the place where the answer key says, and see that it's there and whose it is. */
+	bool TouchAll(FAutomationTestBase& Test, const FStage& Stage)
+	{
+		FString Truth, Text; TArray<TSharedPtr<FJsonValue>> Spots; FParse::Value(FCommandLine::Get(), TEXT("Truth="), Truth);
+		if (!Test.TestTrue(TEXT("truth"), FFileHelper::LoadFileToString(Text, *Truth) && FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Spots) && Spots.Num() > 100)) { return false; }
+		int32 Missed = 0, Off = 0, Wrong = 0; double Worst = 0;
+		for (const TSharedPtr<FJsonValue>& Value : Spots)
+		{
+			const FJsonObject& Spot = *Value->AsObject(); TArray<FString> Who; Spot.TryGetStringArrayField(TEXT("who"), Who);
+			const FVector From = Point(Spot.GetArrayField(TEXT("from"))), To = Point(Spot.GetArrayField(TEXT("to")));
+			const FHitResult Hit = Stage.Touch(From, To);
+			const FString Line = From.ToString() + TEXT(" to ") + To.ToString() + TEXT(", wanted ") + FString::Join(Who, TEXT("/"));
+			if (!Hit.bBlockingHit) { ++Missed; Test.AddInfo(TEXT("spot: ") + Line + TEXT(", nothing there")); continue; }
+			const double By = FMath::Abs(Hit.Distance - Spot.GetNumberField(TEXT("far"))); Worst = FMath::Max(Worst, By);
+			const bool bOff = By > 2, bWrong = !bOff && !Who.Contains(Stage.Place->WhoseIs(Hit));
+			Off += bOff; Wrong += bWrong;
+			if (bOff || bWrong) { Test.AddInfo(FString::Printf(TEXT("spot: %s at %.2f, got '%s' at %.2f, triangle %d"), *Line, Spot.GetNumberField(TEXT("far")), *Stage.Place->WhoseIs(Hit), Hit.Distance, Hit.FaceIndex)); }
+		}
+		Test.AddInfo(FString::Printf(TEXT("%d spots: %d missed, %d more than 2 cm off, %d given to the wrong building. Farthest off: %.2f cm"), Spots.Num(), Missed, Off, Wrong, Worst));
+		Test.TestEqual(TEXT("missed"), Missed, 0); Test.TestEqual(TEXT("off"), Off, 0); Test.TestEqual(TEXT("wrong building"), Wrong, 0);
+		return true;
+	}
+	bool PlaceFolder(FAutomationTestBase& Test, FString& Folder)
+	{
+		if (FParse::Value(FCommandLine::Get(), TEXT("Place="), Folder)) { return true; }
+		Test.AddWarning(TEXT("Not run. It needs -Place=FOLDER (tools/place.mjs) and -Truth=FILE (tools/truth.mjs)")); return false;
+	}
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPlaceGhent, "StreetSmarts.Place.GhentStandsWhereThePlanSays", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
 bool FPlaceGhent::RunTest(const FString&)
 {
-	FString Folder, Truth, Text; TArray<TSharedPtr<FJsonValue>> Spots;
-	if (!FParse::Value(FCommandLine::Get(), TEXT("Place="), Folder) || !FParse::Value(FCommandLine::Get(), TEXT("Truth="), Truth)) { AddWarning(TEXT("Not run. It needs -Place=FOLDER (tools/place.mjs) and -Truth=FILE (tools/truth.mjs)")); return true; }
-	if (!TestTrue(TEXT("truth"), FFileHelper::LoadFileToString(Text, *Truth) && FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Spots) && Spots.Num() > 100)) { return false; }
+	FString Folder; if (!PlaceFolder(*this, Folder)) { return true; }
 	FStage Stage(Folder);
+	TestTrue(TEXT("there's a place"), Stage.Place->News()); TestFalse(TEXT("and it's news once"), Stage.Place->News());
 	TestTrue(TEXT("it goes up"), Stage.Refresh() > 0);
 	AddInfo(Stage.Place->Took);
+	return TouchAll(*this, Stage);
+}
 
-	int32 Missed = 0, Off = 0, Wrong = 0; double Worst = 0;
-	for (const TSharedPtr<FJsonValue>& Value : Spots)
+// All of it but the browser: another thread hands Ghent over the way a page does, while the walk keeps looking.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPlaceGivenGhent, "StreetSmarts.Place.GhentFromAPageStandsTheSame", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FPlaceGivenGhent::RunTest(const FString&)
+{
+	FString Folder; if (!PlaceFolder(*this, Folder)) { return true; }
+	FStage Stage{ FString() };
+	const TFuture<int32> Page = Async(EAsyncExecution::Thread, [Folder]
 	{
-		const FJsonObject& Spot = *Value->AsObject(); TArray<FString> Who; Spot.TryGetStringArrayField(TEXT("who"), Who);
-		const FHitResult Hit = Stage.Touch(Point(Spot.GetArrayField(TEXT("from"))), Point(Spot.GetArrayField(TEXT("to"))));
-		const FString Line = Point(Spot.GetArrayField(TEXT("from"))).ToString() + TEXT(" to ") + Point(Spot.GetArrayField(TEXT("to"))).ToString() + TEXT(", wanted ") + FString::Join(Who, TEXT("/"));
-		if (!Hit.bBlockingHit) { ++Missed; AddInfo(TEXT("spot: ") + Line + TEXT(", nothing there")); continue; }
-		const double By = FMath::Abs(Hit.Distance - Spot.GetNumberField(TEXT("far"))); Worst = FMath::Max(Worst, By);
-		const bool bOff = By > 2, bWrong = !bOff && !Who.Contains(Stage.Place->WhoseIs(Hit));
-		Off += bOff; Wrong += bWrong;
-		if (bOff || bWrong) { AddInfo(FString::Printf(TEXT("spot: %s at %.2f, got '%s' at %.2f, triangle %d"), *Line, Spot.GetNumberField(TEXT("far")), *Stage.Place->WhoseIs(Hit), Hit.Distance, Hit.FaceIndex)); }
-	}
-	AddInfo(FString::Printf(TEXT("%d spots: %d missed, %d more than 2 cm off, %d given to the wrong building. Farthest off: %.2f cm"), Spots.Num(), Missed, Off, Wrong, Worst));
-	TestEqual(TEXT("missed"), Missed, 0); TestEqual(TEXT("off"), Off, 0); TestEqual(TEXT("wrong building"), Wrong, 0);
-	return true;
+		TArray<FString> Files; IFileManager::Get().FindFiles(Files, *(Folder / TEXT("*.place")), true, false); int32 Handed = 0;
+		TArray<uint8> Bytes; for (const FString& File : Files) { Handed += FFileHelper::LoadFileToArray(Bytes, *(Folder / File)) && Hand(File, Bytes); }
+		if (FFileHelper::LoadFileToArray(Bytes, *(Folder / TEXT("place.json")))) { Hand(TEXT("place.json"), Bytes); }
+		return Handed;
+	});
+	const double Until = FPlatformTime::Seconds() + 60; bool bNews = false;
+	while (!(bNews = Stage.Place->News()) && FPlatformTime::Seconds() < Until) { FPlatformProcess::Sleep(.001f); }
+	if (!TestTrue(TEXT("the page's list came"), bNews)) { Page.Wait(); return false; }
+	TestEqual(TEXT("every tile it handed over goes up"), Stage.Refresh(), Page.Get());
+	AddInfo(Stage.Place->Took);
+	TestTrue(TEXT("with the plan's places to stand"), Stage.Place->Views.Num() > 0);
+	return TouchAll(*this, Stage);
 }
 #endif

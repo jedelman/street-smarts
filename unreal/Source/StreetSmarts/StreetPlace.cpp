@@ -5,9 +5,11 @@
 #include "Dom/JsonObject.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/Material.h"
+#include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "PhysicsEngine/BodySetup.h"
+#include "PlaceGiven.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 
@@ -19,19 +21,39 @@ AStreetPlace::AStreetPlace()
 	RootComponent->SetMobility(EComponentMobility::Static);
 }
 
+bool AStreetPlace::News()
+{
+	if (Folder.IsEmpty()) { return FPlaceGiven::Get().TakeList(List); }
+	const FDateTime Now = IFileManager::Get().GetTimeStamp(*(Folder / TEXT("place.json")));
+	if (Now == FDateTime::MinValue() || Now == Seen) { return false; }
+	Seen = Now;
+	return true;
+}
+
 int32 AStreetPlace::Refresh()
 {
 	Began = FPlatformTime::Seconds();
-	FString Text; TSharedPtr<FJsonObject> Doc; const TArray<TSharedPtr<FJsonValue>>* List;
-	if (!FFileHelper::LoadFileToString(Text, *(Folder / TEXT("place.json"))) || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Doc) || !Doc->TryGetArrayField(TEXT("tiles"), List))
+	const bool bGiven = Folder.IsEmpty();
+	FString Text = bGiven ? List : FString(); TSharedPtr<FJsonObject> Doc; const TArray<TSharedPtr<FJsonValue>>*Tiles, *Stops;
+	if ((!bGiven && !FFileHelper::LoadFileToString(Text, *(Folder / TEXT("place.json")))) || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Doc) || !Doc || !Doc->TryGetArrayField(TEXT("tiles"), Tiles))
 	{
-		UE_LOG(LogPlace, Error, TEXT("No list of tiles in %s"), *Folder);
+		UE_LOG(LogPlace, Error, TEXT("No list of tiles in %s"), bGiven ? TEXT("what the page gave us") : *Folder);
 		return -1;
+	}
+	if (Doc->TryGetArrayField(TEXT("views"), Stops))
+	{
+		Views.Reset();
+		for (const TSharedPtr<FJsonValue>& Stop : *Stops)
+		{
+			const auto Point = [&](const TCHAR* Name) { const TArray<TSharedPtr<FJsonValue>>& N = Stop->AsObject()->GetArrayField(Name); return FVector(N[0]->AsNumber(), N[2]->AsNumber(), N[1]->AsNumber()) * 100; };
+			const FVector At = Point(TEXT("at"));
+			Views.Emplace(FRotator(0, (Point(TEXT("look")) - At).Rotation().Yaw, 0), At);
+		}
 	}
 
 	struct FWork { FString Key, File, Why; FPlaceTile Tile; bool bGood = false; };
 	TArray<FWork> Work; TSet<FString> Wanted;
-	for (const TSharedPtr<FJsonValue>& Value : *List)
+	for (const TSharedPtr<FJsonValue>& Value : *Tiles)
 	{
 		FWork W; W.Key = Value->AsObject()->GetStringField(TEXT("key")); W.File = Value->AsObject()->GetStringField(TEXT("file"));
 		Wanted.Add(W.Key);
@@ -41,8 +63,10 @@ int32 AStreetPlace::Refresh()
 	ParallelFor(Work.Num(), [&](int32 I)
 	{
 		TArray<uint8> Bytes;
-		if (FFileHelper::LoadFileToArray(Bytes, *(Folder / Work[I].File))) { Work[I].bGood = Work[I].Tile.Read(Bytes, Work[I].Why); } else { Work[I].Why = TEXT("couldn't open it"); }
+		const bool bHere = bGiven ? FPlaceGiven::Get().Take(Work[I].File, Bytes) : FFileHelper::LoadFileToArray(Bytes, *(Folder / Work[I].File));
+		if (bHere) { Work[I].bGood = Work[I].Tile.Read(Bytes, Work[I].Why); } else { Work[I].Why = bGiven ? TEXT("the page never gave it") : TEXT("couldn't open it"); }
 	});
+	if (bGiven) { FPlaceGiven::Get().Clear(); }
 	const double Read = FPlatformTime::Seconds();
 
 	int32 Changed = 0;
@@ -57,6 +81,7 @@ int32 AStreetPlace::Refresh()
 	Took = FString::Printf(TEXT("%d of %d tiles in %.0f ms: %.0f reading, %.0f standing them up"), Changed, Standing.Num(),
 		(FPlatformTime::Seconds() - Began) * 1000, (Read - Began) * 1000, (FPlatformTime::Seconds() - Read) * 1000);
 	UE_LOG(LogPlace, Log, TEXT("%s"), *Took);
+	if (bGiven && Cooking == 0) { FPlaceGiven::Solid(); }   // nothing new to wait for
 	return Changed;
 }
 
@@ -114,7 +139,11 @@ void AStreetPlace::Raise(const FString& File, FPlaceTile&& Tile)
 
 void AStreetPlace::GotSolid(TWeakPtr<FStanding> Tile, TWeakObjectPtr<UStaticMeshComponent> Part)
 {
-	if (--Cooking == 0) { UE_LOG(LogPlace, Log, TEXT("solid after %.0f ms"), (FPlatformTime::Seconds() - Began) * 1000); }
+	if (--Cooking == 0)
+	{
+		UE_LOG(LogPlace, Log, TEXT("solid after %.0f ms"), (FPlatformTime::Seconds() - Began) * 1000);
+		if (Folder.IsEmpty()) { FPlaceGiven::Solid(); }
+	}
 	const TSharedPtr<FStanding> Now = Tile.Pin();
 	if (!Now || !Part.IsValid()) { return; }   // replaced while it was getting solid
 	Part->SetCollisionProfileName(TEXT("BlockAll"));

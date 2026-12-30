@@ -6,8 +6,8 @@
 class ADaylight;
 class AStreetPlace;
 
-/** The walk: stands the place up, waits until the ground will hold someone, then lets them in. With -Watch it looks for a new plan once a second and rebuilds what changed around them.
- *  -Place=FOLDER says where the place is. -At=X,Y (metres, from the middle, east and south) and -Facing=DEGREES say where to start, otherwise at the first of the plan's own views. -Hour=17.5 sets the clock.
+/** The walk: stands the place up, waits until the ground will hold someone, then lets them in. With -Watch it keeps looking for a new plan and rebuilds what changed around them.
+ *  -Place=FOLDER says where the place is. In a browser the page brings it instead (PlaceGiven.h), and may change it whenever it likes. -At=X,Y (metres, from the middle, east and south) and -Facing=DEGREES say where to start, otherwise at the first of the plan's own views. -Hour=17.5 sets the clock.
  *  -Pictures=FILE takes pictures of the running walk and quits: a JSON list of { path, at: [east, south, up], toward, hour, fov }, in metres. */
 UCLASS()
 class STREETSMARTS_API AStreetGameMode : public AVisitGameMode
@@ -27,12 +27,9 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInterface> Solid;
 	UPROPERTY() TObjectPtr<UMaterialInterface> Holes;
 	FTransform Start;
-	FDateTime Seen;
 	bool bWatch = false;
 	bool bLetIn = false;
 	float SinceLook = 0;
-
-	FDateTime ListTime() const;
 
 	struct FPicture { FString Path; FVector At, Toward; float Hour = -1, FOV = 80; };
 	TArray<FPicture> Pictures;

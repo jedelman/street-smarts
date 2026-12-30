@@ -18,7 +18,7 @@ struct FPlaceMesh
 	int32 WhoseTriangle(int32 Triangle) const;
 };
 
-/** A 120 m square of the plan, as tools/pack.mjs lays it out. */
+/** A 120 m square of the plan, as public/place/pack.js lays it out. */
 struct FPlaceTile
 {
 	FString Key;
