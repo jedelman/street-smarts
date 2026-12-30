@@ -2,9 +2,13 @@
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Daylight.h"
+#include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
 #include "GameFramework/WorldSettings.h"
+#include "InputCoreTypes.h"
+#include "InputKeyEventArgs.h"
 #include "Misc/AutomationTest.h"
 #include "Visitor.h"
 
@@ -76,6 +80,28 @@ bool FVisitorWalks::RunTest(const FString&)
 	Stage.Run(4.f, [V] { V->AddMovementInput(FVector::ForwardVector); });
 	TestNearlyEqual(TEXT("up the step"), float(EyesOf(V)), 178.f, 4.f);
 	TestNearlyEqual(TEXT("and stopped by the wall"), float(V->GetActorLocation().X), 372.f, 3.f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVisitorKeys, "Expertise.Visitor.GoesWhereTheKeysSay", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FVisitorKeys::RunTest(const FString&)
+{
+	FStage Stage; Stage.Block({ 0, 0, -10 }, { 2000, 2000, 20 });
+	AVisitor* V = Stage.Someone({ 0, 0, 0 }, 160.f);
+	APlayerController* Hands = Stage.World->SpawnActor<APlayerController>();
+	Hands->SetPlayer(NewObject<ULocalPlayer>(GEngine)); Hands->Possess(V);
+	Stage.Run(.5f);
+	const auto Press = [Hands](const FKey& Key, EInputEvent How) { Hands->InputKey(FInputKeyEventArgs(nullptr, FInputDeviceId::CreateFromInternalId(0), Key, How, 0)); };
+	const FVector Ahead = FVector::ForwardVector, Right = FVector::RightVector;
+	const TPair<FKey, FVector> Ways[] = { { EKeys::W, Ahead }, { EKeys::S, -Ahead }, { EKeys::D, Right }, { EKeys::A, -Right }, { EKeys::Up, Ahead }, { EKeys::Down, -Ahead }, { EKeys::Right, Right }, { EKeys::Left, -Right } };
+	for (const auto& [Key, Way] : Ways)
+	{
+		const FVector From = V->GetActorLocation();
+		Press(Key, IE_Pressed); Stage.Run(1.f); Press(Key, IE_Released); Stage.Run(.5f);
+		const FVector Went = V->GetActorLocation() - From; const double Along = Went | Way;
+		TestTrue(FString::Printf(TEXT("%s goes %.0f cm its own way, and %.0f any other"), *Key.ToString(), Along, (Went - Way * Along).Size2D()), Along > 90 && Along < 125 && (Went - Way * Along).Size2D() < 3);
+		const FVector Let = V->GetActorLocation(); Stage.Run(.25f); TestTrue(FString::Printf(TEXT("and stops when %s is let go"), *Key.ToString()), FVector::Dist2D(Let, V->GetActorLocation()) < .5);
+	}
 	return true;
 }
 

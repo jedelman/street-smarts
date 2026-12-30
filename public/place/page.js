@@ -5,7 +5,7 @@
 //   ?watch       look for a new plan every second, and rebuild what changed around whoever is walking
 //
 // The game sets window.streetSmartsGive(name, bytes) when it can take tiles, and fires "street-smarts-ready". When everything it was given holds a person up, it fires
-// "street-smarts-solid". (unreal/Source/StreetSmarts/PlaceGiven.cpp.) How long each step took is in window.streetSmarts, newest last, and in the console.
+// "street-smarts-solid", and says how long the game stopped to stand it up, and how long a picture takes. (unreal/Source/StreetSmarts/PlaceGiven.cpp.) How long each step took is in window.streetSmarts, newest last, and in the console.
 import { cut } from "./cut.js";
 
 const asked = new URLSearchParams(location.search), site = new URL(`../sites/${asked.get("site") ?? "ghent-streets"}/`, import.meta.url);
@@ -18,7 +18,10 @@ const ALWAYS = ["buildings.json", "model.glb"], read = async (name) => new Uint8
 let since = performance.now();
 const rest = async () => { if (performance.now() - since < 8) return; await new Promise((go) => { const c = new MessageChannel(); c.port1.onmessage = go; c.port2.postMessage(0); }); since = performance.now(); };
 
-const STEP = 8e6;    // bytes of tiles at a time. The game stands them up between two frames, so more would be a jolt to whoever is walking
+// Bytes of tiles at a time. The game stands them up between two pictures, so too many are a jolt to whoever is walking. But each step waits for a picture, so where pictures are slow, small steps take forever and spare
+// nobody anything. So: as much as the game stands up in 20 ms, or in a quarter of a picture if that's longer, going by how the last step went.
+const LEAST = 2e6, MOST = 64e6; let room = 8e6;
+const pace = (bytes, { held, picture } = {}) => { if (held > 0 && bytes >= LEAST / 2) room = Math.min(MOST, Math.max(LEAST, (bytes / held) * Math.max(20, picture / 4))); };
 let last = null;
 /** Cuts the plan and hands over what's new. The first time, what's near the start goes as soon as it's cut, and the rest a step at a time, each when the step before is solid. */
 async function bring() {
@@ -36,12 +39,12 @@ async function bring() {
     for (let done = false; !done;) {
       const now = performance.now(), nearby = step.steps === 0 && enough ? enough.many : 0; let many = 0, bytes = 0;
       for (const [file, what] of waiting) {
-        if (many && many >= nearby && bytes + what.length > STEP) break;
+        if (many && many >= nearby && bytes + what.length > room) break;
         if (!list || list.tiles.some((t) => t.file === file)) { give(file, what); standing.set(keyOf(file), file); many++; bytes += what.length; }
         waiting.delete(file); await rest();
       }
       done = list != null && !waiting.size;
-      const solid = new Promise((go) => window.addEventListener("street-smarts-solid", go, { once: true }));
+      const solid = new Promise((go) => window.addEventListener("street-smarts-solid", go, { once: true })).then((e) => pace(bytes, e.detail ?? {}));
       // The list goes last, when the game has everything it names. What it doesn't name is taken away, so until all of it has come it names what's standing.
       give("place.json", new TextEncoder().encode(JSON.stringify(done ? list : { ...(list ?? enough.so), tiles: [...standing].map(([key, file]) => ({ key, file })) })));
       step.steps++; step.bytes += bytes; step.handing += Math.round(performance.now() - now);

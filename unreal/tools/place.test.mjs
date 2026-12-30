@@ -44,7 +44,14 @@ test("a browser cuts the same place, hands it over once, and then only what chan
   cpSync(site, copy, { recursive: true });
   // Stands in for the game: slow to wake, as the real one is, and it copies what it's given, as the real one does.
   writeFileSync(path.join(stage, "index.html"), `<!doctype html><html><head><title>stand-in</title></head><body><script>
-    window.got = []; setTimeout(() => { window.streetSmartsGive = (name, bytes) => { got.push([name, bytes.slice()]); if (name === "place.json") setTimeout(() => dispatchEvent(new Event("street-smarts-solid")), 20); return true; }; dispatchEvent(new Event("street-smarts-ready")); }, 1500);
+    window.got = []; window.picture = 16; let came = 0;                       // ms a picture takes, and the bytes since the last list. Tiles stand up at 400 kB a ms, near what the game does on a desktop
+    setTimeout(() => {
+      window.streetSmartsGive = (name, bytes) => {
+        got.push([name, bytes.slice()]); if (name !== "place.json") { came += bytes.length; return true; }
+        const detail = { held: came / 4e5, picture }; came = 0; setTimeout(() => dispatchEvent(new CustomEvent("street-smarts-solid", { detail })), picture); return true;
+      };
+      dispatchEvent(new Event("street-smarts-ready"));
+    }, 1500);
     window.long = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) window.long = Math.max(window.long, e.duration); }).observe({ entryTypes: ["longtask"] });
   </script></body></html>`);
   const host = await serve({ "/game/": stage, "/sites/ghent-streets/": copy }), { chromium } = createRequire(import.meta.url)("playwright"), browser = await chromium.launch();
@@ -86,4 +93,16 @@ test("a browser cuts the same place, hands it over once, and then only what chan
   writeFileSync(path.join(box, "next.json"), JSON.stringify(plan)); renameSync(path.join(box, "next.json"), path.join(copy, "buildings.json"));
   const all = lists(await taken(3)); assert.ok(all.length > 5); for (const now of all) assert.deepEqual(now.tiles.map((x) => x.key).sort(), whole.tiles.map((x) => x.key).sort(), "part of the place went away while it was redrawn");
   assert.deepEqual(said.filter((l) => /uncaught|error/i.test(l)), []);
+
+  // Where a picture takes long, many small steps would take forever. The game says so, and gets bigger ones.
+  const slow = await browser.newPage(); await slow.addInitScript(() => Object.defineProperty(window, "picture", { get: () => 700, set: () => {} }));
+  await slow.goto(`${host.url}/game/`); await slow.waitForFunction(() => window.streetSmarts?.[0]?.solid != null, null, { timeout: 60000 });
+  const few = await slow.evaluate(() => streetSmarts[0]); assert.ok(few.steps <= 8, `${few.steps} steps where a picture takes 700 ms`); assert.equal(few.cut, tiles.size);
+  t.diagnostic(`where a picture takes 700 ms: ${few.steps} steps, everything after ${few.solid} ms`);
+});
+
+test("nothing a packed game points at is left out behind the packer's back", () => {
+  // DefaultPakFileRules.ini is read after Unreal has checked what points at what. An asset taken out there stops the packed game as it opens, and nothing says so before.
+  const rules = readFileSync(new URL("../Config/DefaultPakFileRules.ini", import.meta.url), "utf8").match(/^\+Files=.*$/gm); assert.ok(rules?.length);
+  for (const r of rules) assert.match(r, /\.(ttf|ufont|otf|png|txt)"$/, `${r} could take out an asset. DefaultGame.ini is the place for that`);
 });

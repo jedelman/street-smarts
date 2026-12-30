@@ -53,7 +53,7 @@ const RUN = {
     }
     const text = await sh("bash", run);
     if (!/spots: 0 missed, 0 more than 2 cm off, 0 given to the wrong building/.test(text)) throw new Error("nobody touched the buildings");
-    return text.match(/Test Completed\. Result=\{Success\}/g)?.length ?? 0;
+    return (text.match(/Test Completed\. Result=\{Success\}/g)?.length ?? 0) + (/The packed game opens/.test(text) ? 1 : 0);
   },
 };
 async function node(sh, ...globs) { return sum(await sh("node", "--test", "--test-reporter=tap", ...globs), /^# pass (\d+)/gm); }

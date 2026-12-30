@@ -22,7 +22,7 @@ The same code cuts the tiles either way. On a desktop, `tools/place.mjs` writes 
 | `Source/StreetSmarts/StreetPlace` | stands tiles up, and knows whose wall you touched |
 | `Source/StreetSmarts/StreetGameMode` | sun, ground, someone to walk as. Its header lists the switches (`-Place`, `-Watch`, `-At`, `-Pictures`) |
 | `Content/Python/make.py` | makes the two materials and the empty level. The assets themselves aren't kept here |
-| `test.sh` | compiles, makes the assets, runs every test |
+| `test.sh` | compiles, makes the assets, runs every test, then packs the game and opens it |
 | `web/build.sh OUT`, `web/serve.mjs OUT/Wasm` | builds the game for a browser, and tries it on this computer |
 
 `Plugins/Expertise` holds two pieces copied unchanged from our own private library, tests and all: someone to walk as (Visitor), and the real sun for a place, date and hour (Daylight). Change them there first, then copy
@@ -49,15 +49,27 @@ With `-Watch`, run `tools/place.mjs $WORK/place` again after a change to the pla
 The place isn't in the build. `serve.mjs` puts two lines into the game's page on its way out, and they load `public/place/page.js`, which cuts the plan and hands it over. Change the plan
 (`tools/ghent/build.py`) with the page open on `?watch`, and the street changes around you. How long each step took is in the browser's console, and in `window.streetSmarts`.
 
-Nobody waits for all of it. The land comes first, with the buildings within 150 m of where the walk starts, and once those are solid you're let in. The rest arrives while you walk, about 8 MB of tiles
-at a time, outward from the start.
+Nobody waits for all of it. The land comes first, with the buildings within 150 m of where the walk starts, and once those are solid you're let in. The rest arrives while you walk, outward from the
+start, as much at a time as the game can stand up without a jolt. It says after each step how long that took, and how long a picture takes.
 
 What somebody downloads before they can walk is mostly Unreal, not the place. Unreal packs things a game never uses, because its own classes mention them: a 10 MB sky full of clouds, import tools, the editor's
 icons. `Config/DefaultGame.ini` and `Config/DefaultPakFileRules.ini` leave those out, a line for each, so any of them can come back.
 
 **It has run in a real browser,** on 2026-12-30, as a guest inside another project's already compiled web engine, so `web/build.sh` itself hasn't been run as it's written. Software drawing, 4 cores, no
-graphics card: it opened in 20 to 22 s, about 76 MB came down on the first visit, and a changed plan was on the street 3.6 s after it was saved. Not tried: a graphics card, a phone, a slow connection.
-That was with the whole place handed over at once, and before anything was left out of the download. The change since then hasn't been timed in a browser yet.
+graphics card. Not tried: a graphics card, a phone, a slow connection.
+
+| from opening the page | all of Ghent at once | what's near first |
+|---|---|---|
+| somewhere to stand | not measured | 13 s |
+| ready for a click | 19.5 s | 16 to 18 s |
+| all of it solid | 18.5 s | 35 to 71 s |
+| a changed plan, from saved to standing | 3.8 s | 1.0 to 2.6 s |
+| the game's download | 61.9 MB | 41.7 MB |
+
+The place is another 19 MB as `serve.mjs` sends it, or about 5.4 zipped, as a real site would. The program is 26.7 of the 41.7, and that was squeezed lightly, to save time. Squeezed fully it's 15.7, so the game would be
+about 31 MB. That's a sum, not a measurement.
+
+All of it got solid later because every step waits for a picture, a picture took over 2 s there, and the steps were small. Since then their size goes by the game's pace. That hasn't been timed in a browser yet.
 
 In the first run sunlit ground was nearly white. Browsers get Unreal's simpler renderer, which never paints the sky itself, so nothing lit the shade and the camera opened up too far. `Daylight` brings a sky dome now. With
 the same renderer on a desktop, the sky is within 4% of the full renderer's, and the street looks the same in both. A second browser run, the same day, showed lit shade and
@@ -79,6 +91,8 @@ Not measured: a change that moves a building's outline (the plan's walking step 
 
 ## Things that cost time to find out
 
+- The editor forgives a lot. The first time we opened a packed game it stopped at once: we'd taken out a font's `.uasset`, and the packing had said nothing. After that it showed three more faults the editor never had, so
+  `test.sh` packs the game for this computer and stands in it, whenever something in `unreal/` that goes into it has changed.
 - Leaving a folder out of the packing (`DirectoriesToNeverCook`) stops the packing with an error if anything that's still packed points into it. The log names both ends. Leave the one that points out as well.
 - A mesh made while the game runs can only be made solid if its owner has a world, so the meshes belong to the actor.
 - Unreal's triangles stop you from one side only. `bDoubleSidedGeometry` makes them stop you from both.

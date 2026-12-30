@@ -24,8 +24,8 @@ public:
 
 	/** Tell the page we're ready to be given a place. */
 	static void Open();
-	/** Tell the page that all it gave us is solid. */
-	static void Solid();
+	/** Tell the page that all it gave us is solid, how long the last of it held up the game, and how long a picture takes here. Both in milliseconds. The page decides from them how much to bring next. */
+	static void Solid(double Held, double Picture);
 
 private:
 	FCriticalSection Lock;             // held only to move things in and out, never while anything is copied
