@@ -28,10 +28,10 @@ export function packSpray() {
   return pack({ key: SPRAY, middle: [0, 0], who: [""] }, [{ shape: SPRAY, levels }]);
 }
 
+const crownsOf = ({ nodes, meshes, materials }) => nodes.find((n) => n.extensions?.EXT_mesh_gpu_instancing && /crown/.test(materials[meshes[n.mesh].primitives[0].material].name));
 /** The squares that have trees, from a site's model and its crowns file (or null): [{ key, x, z, from(), grow() }]. from() is everything its trees grow from, written down, and grow() is the tile. */
 export function woods(land, crowns, name, size) {
-  const { nodes, meshes, materials } = land.gltf, about = nodes[0].extras.streetSmarts, read = reader(land);
-  const node = nodes.find((n) => n.extensions?.EXT_mesh_gpu_instancing && /crown/.test(materials[meshes[n.mesh].primitives[0].material].name));
+  const { nodes, meshes, materials } = land.gltf, about = nodes[0].extras.streetSmarts, read = reader(land), node = crownsOf(land.gltf);
   if (!node) return [];
   const stand = node.extensions.EXT_mesh_gpu_instancing.attributes, mesh = meshes[node.mesh], base = node.extras?.elementBase ?? mesh.extras?.elementBase ?? -1;
   const at = read(stand.TRANSLATION), half = read(stand.SCALE), tint = stand._COLOR_0 == null ? null : read(stand._COLOR_0), plain = materials[mesh.primitives[0].material].pbrMetallicRoughness.baseColorFactor;
@@ -47,6 +47,9 @@ export function woods(land, crowns, name, size) {
   }
   return [...squares.values()].map(({ key, x, z, trees }) => ({ key, x, z, from: () => JSON.stringify(trees), grow: () => packTrees(key, [x + size / 2, z + size / 2], trees) }));
 }
+
+/** Where every trunk is: x, height, z, one after another. */
+export function trunks(land) { const node = crownsOf(land.gltf); return node ? reader(land)(node.extensions.EXT_mesh_gpu_instancing.attributes.TRANSLATION) : []; }
 
 function packTrees(key, middle, trees) {
   const grown = trees.map((t) => { const { spec, bark } = treeOf(t), g = growTree(spec); return { g, limbs: g.limbs, bark: new Color(bark), leaf: new Color().setRGB(...t.leaf) }; });

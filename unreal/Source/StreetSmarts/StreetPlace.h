@@ -24,6 +24,8 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Place") TObjectPtr<UMaterialInterface> Holes;
 	/** Leaves: they let light through, and move in the wind. */
 	UPROPERTY(EditAnywhere, Category = "Place") TObjectPtr<UMaterialInterface> Leaves;
+	/** People: they walk, turn their heads and talk with their hands (StreetLife.h). */
+	UPROPERTY(EditAnywhere, Category = "Place") TObjectPtr<UMaterialInterface> Alive;
 
 	/** True when there's a list we haven't seen. */
 	bool News();
@@ -34,6 +36,10 @@ public:
 	/** Whose is the first thing between two points, or nothing if there's nothing there. Leaves count for ECC_Visibility and not for ECC_Pawn. */
 	FString WhoseIsFirst(const FVector& From, const FVector& To, ECollisionChannel For, const AActor* Asking = nullptr) const;
 	int32 TileCount() const { return Standing.Num(); }
+	/** Whoever is about, a few at a time. */
+	void EachParty(TFunctionRef<void(const FLifeParty&)> Do) const { for (const auto& Each : Standing) { for (const FLifeParty& Party : Each.Value->Life) { Do(Party); } } }
+	/** One of the shapes that stand in many places, or nothing if no tile has brought it yet. */
+	UStaticMesh* Shape(const FString& Name) const { return Shapes.FindRef(Name); }
 	/** False while some new walls can still be walked through. */
 	bool IsSolid() const { return Cooking == 0; }
 	/** A line on how long the last Refresh took, and on what. */
@@ -47,6 +53,7 @@ private:
 		FString File;
 		TArray<FString> Who;
 		TArray<FPlaceMesh> Meshes;   // only the owners are left; Unreal has the rest
+		TArray<FLifeParty> Life;
 		TArray<TWeakObjectPtr<UStaticMeshComponent>> Parts;
 		int32 Waiting = 0;               // parts that will be solid and aren't yet
 		TSharedPtr<FStanding> Before;    // what this replaces, kept until this is solid

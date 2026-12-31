@@ -1,4 +1,4 @@
-"""Make everything the game keeps: three materials and an empty level. Nothing about a place is in here. After changing it, take the old .uasset and .umap files out of Content and run it again:
+"""Make everything the game keeps: four materials and an empty level. Nothing about a place is in here. After changing it, take the old .uasset and .umap files out of Content and run it again:
 the game holds its materials from the moment Unreal starts, and pulling one apart while it's held is a crash. (test.sh does all that.)
 
 Walls, roofs, glass and ground share one material, and the paint's fourth number says which pattern to draw (KINDS in public/place/pack.js). The patterns are the web walk's, worked out
@@ -6,7 +6,7 @@ from metres along and up the wall instead of read from pictures, so there's noth
 import unreal
 
 edit, assets = unreal.MaterialEditingLibrary, unreal.EditorAssetLibrary
-KINDS = ["plain", "brick", "siding", "shingle", "stone", "roof", "glass", "lit", "rail", "ground", "water", "leaf", "bark"]
+KINDS = ["plain", "brick", "siding", "shingle", "stone", "roof", "glass", "lit", "rail", "ground", "water", "leaf", "bark", "worn", "feather"]
 K = {name: i for i, name in enumerate(KINDS)}
 
 HELP = """
@@ -40,6 +40,35 @@ LEAF = "return float4(Paint.rgb * Tint, .9);"
 THROUGH = "return Paint.rgb * Tint * float3(.62, .66, .30);"
 # The web walk's breeze (public/sparrow/trees.js): the top of a spray sways and its foot stays, and because it goes by where a leaf is, a gust crosses the street. Centimetres.
 SWAY = "float Ph = (At.x * .37 + At.y * .23) / 100, Lift = clamp(Local.z / 100 + .5, 0, 1.5); return float3(sin(T * 1.3 + Ph) * 4.6 * Lift, cos(T * 1.05 + Ph * 1.7) * 3.4 * Lift, 0);"
+# Someone moving. All of them are one shape in many places, so the limbs are turned here: each corner of it knows which joint it hangs from and how high that is (public/place/people.js), and each
+# copy says how it's standing (StreetLife.h). The poses are the web walk's (public/sparrow/people.js), and so are the axes here: metres, x to the side, y up, z the way they face.
+POSE = """
+struct FPose {
+  float Phase, Step, Look, Hands;
+  float3 Nod(float3 P, float A) { float S, C; sincos(A, S, C); return float3(P.x, P.y * C - P.z * S, P.y * S + P.z * C); }
+  float3 Turn(float3 P, float A) { float S, C; sincos(A, S, C); return float3(P.x * C + P.z * S, P.y, P.z * C - P.x * S); }
+  // Whole is 1 for a place and 0 for a direction, which only turns.
+  float3 Of(float3 P, int Joint, float High, float Whole) {
+    float S = sin(Phase), Side = (Joint == 2 || Joint == 4 || Joint == 6) ? 1 : -1; float3 Pivot = float3(0, High * Whole, 0);
+    if (Joint == 8) return P + float3(0, High * S * Whole, 0);                                                  // a wing's corner, and how far it goes up and down
+    if (Joint == 3 || Joint == 4) { P = Nod(P - Pivot, max(0, Side * S) * .7 * Step) + Pivot; Pivot *= 2; }       // a shin, from a knee that's halfway up the leg
+    if (Joint >= 1 && Joint <= 4) P = Nod(P - Pivot, Side * S * .45 * Step) + Pivot;
+    if (Joint == 5 || Joint == 6) {
+      float Says = Side < 0 ? -.2 - max(0, sin(Phase * 2.3)) * .9 : -.1 - max(0, sin(Phase * 1.7 + 1)) * .6;
+      P = Nod(P - Pivot, lerp(lerp(.05, Says, Hands), -Side * S * .4, Step)) + Pivot;
+    }
+    if (Joint == 7) P = Turn(P, Look);
+    P = Nod(P, sin(Phase * .9) * .04 * (1 - Step));                                                         // nobody stands quite still
+    return P + float3(0, abs(cos(Phase)) * .03 * Step * Whole, 0);
+  }
+} Pose; Pose.Phase = Phase; Pose.Step = Step; Pose.Look = Look; Pose.Hands = Hands; int Joint = (int)round(UV.x);
+"""
+MOVE = POSE + "float3 P = Local.xzy / 100; return (Pose.Of(P, Joint, UV.y, 1) - P).xzy * 100;"
+FACE = POSE + "return Pose.Of(Way.xzy, Joint, 0, 0).xzy;"
+# What someone has on: the paint says which of their four colors, and each of those is one number, a web page's 0xrrggbb. A bird's paint is its color.
+WEARS = f"""if ((int)round(Paint.a * 255) == {K['feather']}) return Paint.rgb;
+int Which = (int)round(Paint.r * 255); float N = Which == 0 ? A : Which == 1 ? B : Which == 2 ? C : D;
+float3 Seen = float3(floor(N / 65536), floor(fmod(N, 65536) / 256), fmod(N, 256)) / 255; return select(Seen <= .04045, Seen / 12.92, pow((Seen + .055) / 1.055, 2.4));"""
 HOLES = "float2 P = float2(frac(UV.x / .14), -UV.y); return (abs(P.x - .5) < .19) ? 1 : 0;"
 
 
@@ -56,13 +85,18 @@ def custom(made, code, kind, y, **wires):
     return node
 
 
-def material(name, holes=False, leaves=False):
+def begin(name, many):
     path = f"/Game/{name}"
     if assets.does_asset_exist(path):
         raise RuntimeError(f"There's a {name} already. Take it out of Content first")
     made = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, "/Game", unreal.Material, unreal.MaterialFactoryNew())
     made.set_editor_property("two_sided", True)       # like the web walk's
-    made.set_editor_property("used_with_instanced_static_meshes", leaves)
+    made.set_editor_property("used_with_instanced_static_meshes", many)
+    return made, path
+
+
+def material(name, holes=False, leaves=False):
+    made, path = begin(name, many=leaves)
     if holes:
         made.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
     if leaves:
@@ -97,9 +131,41 @@ def material(name, holes=False, leaves=False):
     edit.recompile_material(made); assets.save_asset(path)
 
 
+def alive(name):
+    made, path = begin(name, many=True)
+    add = lambda kind, y: edit.create_material_expression(made, kind, -1200, y)
+    join = lambda source, sink, pin="", out="": edit.connect_material_expressions(source, out, sink, pin) or (_ for _ in ()).throw(RuntimeError(f"{pin} didn't connect"))
+    says = []
+    for i in range(8):   # FLifeFigure::Says
+        one = add(unreal.MaterialExpressionPerInstanceCustomData, 300 + 70 * i); one.set_editor_property("data_index", i); says.append((one, ""))
+    paint, both, uv = add(unreal.MaterialExpressionVertexColor, 0), add(unreal.MaterialExpressionAppendVector, 80), add(unreal.MaterialExpressionTextureCoordinate, 160)
+    join(paint, both, "A"); join(paint, both, "B", "A")
+    pose = dict(UV=(uv, ""), Phase=says[4], Step=says[5], Look=says[6], Hands=says[7])
+
+    def turned(code, y, **wires):   # worked out in the figure's own directions, then in the street's
+        way = edit.create_material_expression(made, unreal.MaterialExpressionTransform, -150, y)
+        way.set_editor_property("transform_source_type", unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_INSTANCE)
+        way.set_editor_property("transform_type", unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD)
+        join(custom(made, code, unreal.CustomMaterialOutputType.CMOT_FLOAT3, y, **wires, **pose), way)
+        return way
+
+    def carried(source, y):         # only a corner can ask what its copy says, so it's carried across the triangle
+        carry = edit.create_material_expression(made, unreal.MaterialExpressionVertexInterpolator, 50, y); join(source, carry)
+        return carry
+
+    edit.connect_material_property(turned(MOVE, 900, Local=(add(unreal.MaterialExpressionPreSkinnedPosition, 900), "")), "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
+    made.set_editor_property("tangent_space_normal", False)
+    edit.connect_material_property(carried(turned(FACE, 600, Way=(add(unreal.MaterialExpressionPreSkinnedNormal, 1000), "")), 600), "", unreal.MaterialProperty.MP_NORMAL)
+    edit.connect_material_property(carried(custom(made, WEARS, unreal.CustomMaterialOutputType.CMOT_FLOAT3, 0, Paint=(both, ""), A=says[0], B=says[1], C=says[2], D=says[3]), 0), "", unreal.MaterialProperty.MP_BASE_COLOR)
+    for y, value, output in ((1100, .85, unreal.MaterialProperty.MP_ROUGHNESS), (1180, .25, unreal.MaterialProperty.MP_SPECULAR)):
+        dull = add(unreal.MaterialExpressionConstant, y); dull.set_editor_property("r", value); edit.connect_material_property(dull, "", output)
+    edit.recompile_material(made); assets.save_asset(path)
+
+
 material("MA_Street")
 material("MA_Rails", holes=True)
 material("MA_Leaf", leaves=True)
+alive("MA_Alive")
 unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).new_level("/Game/Street")
 unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).save_current_level()
 unreal.log("made: " + ", ".join(sorted(assets.list_assets("/Game"))))

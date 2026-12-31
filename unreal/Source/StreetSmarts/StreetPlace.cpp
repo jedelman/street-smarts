@@ -90,7 +90,7 @@ int32 AStreetPlace::Refresh()
 void AStreetPlace::Raise(const FString& File, FPlaceTile&& Tile)
 {
 	const TSharedRef<FStanding> Now = MakeShared<FStanding>();
-	Now->File = File; Now->Who = MoveTemp(Tile.Who); Now->Meshes = MoveTemp(Tile.Meshes);
+	Now->File = File; Now->Who = MoveTemp(Tile.Who); Now->Meshes = MoveTemp(Tile.Meshes); Now->Life = MoveTemp(Tile.Life);
 	if (const TSharedPtr<FStanding> Old = Standing.FindRef(Tile.Key))
 	{
 		// Replaced again before it was solid? Then what it was replacing is still the one to keep.
@@ -143,7 +143,7 @@ UStaticMesh* AStreetPlace::Make(FPlaceMesh& From)
 	Mesh->bAllowCPUAccess = true;
 	Mesh->bSupportRayTracing = false;
 	UMaterialInterface* Plain = UMaterial::GetDefaultMaterial(MD_Surface);
-	Mesh->GetStaticMaterials() = { FStaticMaterial(Solid ? Solid.Get() : Plain, TEXT("Solid")), FStaticMaterial(Holes ? Holes.Get() : Plain, TEXT("Holes")), FStaticMaterial(Leaves ? Leaves.Get() : Plain, TEXT("Leaves")) };
+	Mesh->GetStaticMaterials() = { FStaticMaterial(Solid ? Solid.Get() : Plain, TEXT("Solid")), FStaticMaterial(Holes ? Holes.Get() : Plain, TEXT("Holes")), FStaticMaterial(Leaves ? Leaves.Get() : Plain, TEXT("Leaves")), FStaticMaterial(Alive ? Alive.Get() : Plain, TEXT("Alive")) };
 	for (FStaticMaterial& Each : Mesh->GetStaticMaterials()) { Each.UVChannelData = FMeshUVChannelInfo(1.f); }   // how big a picture looks on it. There are no pictures, but it's asked for, and only the editor works it out by itself
 	Mesh->SetRenderData(MoveTemp(From.Render));
 #if WITH_EDITOR

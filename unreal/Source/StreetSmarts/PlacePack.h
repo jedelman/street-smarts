@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "StaticMeshResources.h"
+#include "StreetLife.h"
 
 /** One part of a tile: a mesh, ready for Unreal to draw, and whose each triangle is. Or a shape for other tiles to use. Or that shape, in many places. */
 struct FPlaceMesh
@@ -30,6 +31,7 @@ struct FPlaceTile
 	FVector Middle = FVector::ZeroVector;
 	TArray<FString> Who;
 	TArray<FPlaceMesh> Meshes;
+	TArray<FLifeParty> Life;   // whoever is about in it
 
 	/** Safe on any thread. On false, Why says what's wrong and nothing here can be used. */
 	bool Read(TConstArrayView<uint8> Bytes, FString& Why);

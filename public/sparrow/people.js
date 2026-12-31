@@ -10,18 +10,9 @@ import { aside } from "./streetplan.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { MeshBVH } from "three-mesh-bvh";
 import { kitMesh } from "./wheels.js";
+import { BOTTOMS, H, HAIRS, HIP, LEG, NECK, SHOULDER, SKINS, SLOTS, TOPS, TORSO, limbs, pick, sizeOf } from "./person.js";
 
-// Ghent's palettes, as they are there.
-const TOPS = [0x8a2b1f, 0x2f4a3a, 0x3d4f7a, 0xd9b46a, 0x5b3a5e, 0xe9dfc7, 0x6b5a46, 0x7a8f9a, 0xb5653a];
-const BOTTOMS = [0x2b2b2b, 0x3d4f7a, 0x5a4a3a, 0x1f2a44, 0x7a6a55, 0x8c8478];
-const SKINS = [0xe2b996, 0xc68a62, 0x8d5a3b, 0xf1d0b0, 0xa86f4c, 0x6b4430];
-const HAIRS = [0x2a1d14, 0x4a3324, 0x8a6a3a, 0x1a1714, 0xc9b8a0];
-
-// A 1.7 m body in Ghent's proportions; each person scales it to their height.
-const H = 1.7, LEG = H * 0.47, TORSO = H * 0.31, HEAD_R = H * 0.062;
 const SEAT_Y = 0.48;
-
-const pick = (rng, xs) => xs[Math.floor(rng() * xs.length)];
 
 /** benches: [{ x, y, z, yaw }]. One merged mesh, and a BVH so the sparrow can stand on them. */
 export function buildBenches(scene, benches) {
@@ -53,16 +44,6 @@ function part(geo, count, scene) {
   scene.add(mesh);
   return mesh;
 }
-
-// Walking together, side by side: where each companion keeps to, relative to whoever leads
-// (x to the leader's right, z ahead), by the group's size.
-const SLOTS = {
-  2: [[0.7, 0]],
-  3: [[0.7, 0], [-0.7, 0]],
-  4: [[0.7, 0], [-0.7, 0], [0.35, -0.9]],
-};
-// How walkers come: alone, in twos, threes and fours (ours).
-const SIZES = [[1, 0.34], [2, 0.4], [3, 0.17], [4, 0.09]];
 
 /**
  * opts: { benches, spots: [{x,y,z}] places worth walking to, groups: [{x,y,z}] where a few stand and talk,
@@ -139,9 +120,8 @@ export function buildPeople(scene, { benches, spots, groups, count, rng, clearLi
   }
   // Walking: alone, or together; a family now and then. Their groups are numbered after the spots'.
   let dyn = groups.length;
-  const sizeOf = () => { let r = rng(); for (const [n, w] of SIZES) { if ((r -= w) <= 0) return n; } return 1; };
   while (people.length < count && spots.length) {
-    const size = Math.min(sizeOf(), count - people.length);
+    const size = Math.min(sizeOf(rng), count - people.length);
     const sp = spots[Math.floor(rng() * spots.length)];
     const lead = makePerson();
     lead.walker = true;
@@ -188,12 +168,12 @@ export function buildPeople(scene, { benches, spots, groups, count, rng, clearLi
     give("stroller", 0.03, (p) => adult(p) && p.followers);
   }
   const kitMeshes = Object.entries(kits).filter(([, who]) => who.length).map(([kind, who]) => [kind, kitMesh(scene, kind, who.length)]), kitOf = Object.fromEntries(kitMeshes);
-  const thighs = part(new THREE.BoxGeometry(0.13, LEG / 2, 0.15), n * 2, scene);
-  const shins = part(new THREE.BoxGeometry(0.11, LEG / 2, 0.13), n * 2, scene);
-  const torsos = part(new THREE.BoxGeometry(0.38, TORSO, 0.22), n, scene);
-  const arms = part(new THREE.CylinderGeometry(0.05, 0.045, H * 0.32, 6), n * 2, scene);
-  const heads = part(new THREE.SphereGeometry(HEAD_R, 10, 8), n, scene);
-  const hairs = part(new THREE.SphereGeometry(HEAD_R * 1.04, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), n, scene);
+  const body = limbs(), thighs = part(body.thigh, n * 2, scene);
+  const shins = part(body.shin, n * 2, scene);
+  const torsos = part(body.torso, n, scene);
+  const arms = part(body.arm, n * 2, scene);
+  const heads = part(body.head, n, scene);
+  const hairs = part(body.hair, n, scene);
   people.forEach((p, i) => {
     for (const k of [0, 1]) { thighs.setColorAt(i * 2 + k, p.bottom); shins.setColorAt(i * 2 + k, p.bottom); arms.setColorAt(i * 2 + k, p.top); }
     torsos.setColorAt(i, p.top); heads.setColorAt(i, p.skin); hairs.setColorAt(i, p.hair);
@@ -502,7 +482,7 @@ export function buildPeople(scene, { benches, spots, groups, count, rng, clearLi
           const s = Math.sin(p.phase);
           hipA = [-s * 0.45, s * 0.45];
           kneeA = [Math.max(0, -s) * 0.7, Math.max(0, s) * 0.7];
-          armA = [-s * 0.4, s * 0.4];
+          armA = [s * 0.4, -s * 0.4]; // each arm with the other side's leg
           hipsY = LEG + Math.abs(Math.cos(p.phase)) * 0.03;
         } else if (p.state === "sit") {
           hipA = [-Math.PI / 2, -Math.PI / 2];
@@ -535,15 +515,15 @@ export function buildPeople(scene, { benches, spots, groups, count, rng, clearLi
         if (p.kit) kitOf[p.kit].setMatrixAt(p.kitAt, M);
         H0.copy(M).multiply(T.makeTranslation(0, hipsY, 0)).multiply(R.makeRotationX(lean));
         for (let k = 0; k < 2; k++) {
-          A.copy(H0).multiply(T.makeTranslation(k ? 0.09 : -0.09, 0, 0)).multiply(R.makeRotationX(hipA[k])); // the hip
+          A.copy(H0).multiply(T.makeTranslation(k ? HIP[0] : -HIP[0], HIP[1], 0)).multiply(R.makeRotationX(hipA[k])); // the hip
           thighs.setMatrixAt(i * 2 + k, B.copy(A).multiply(T.makeTranslation(0, -LEG / 4, 0)));
           A.multiply(T.makeTranslation(0, -LEG / 2, 0)).multiply(R.makeRotationX(kneeA[k])).multiply(T.makeTranslation(0, -LEG / 4, 0));
           shins.setMatrixAt(i * 2 + k, A);
-          A.copy(H0).multiply(T.makeTranslation(k ? 0.24 : -0.24, TORSO - 0.05, 0)).multiply(R.makeRotationX(armA[k])).multiply(T.makeTranslation(0, -H * 0.16, 0));
+          A.copy(H0).multiply(T.makeTranslation(k ? SHOULDER[0] : -SHOULDER[0], SHOULDER[1], 0)).multiply(R.makeRotationX(armA[k])).multiply(T.makeTranslation(0, -H * 0.16, 0));
           arms.setMatrixAt(i * 2 + k, A);
         }
         torsos.setMatrixAt(i, B.copy(H0).multiply(T.makeTranslation(0, TORSO / 2, 0)));
-        A.copy(H0).multiply(T.makeTranslation(0, TORSO + HEAD_R + 0.04, 0)).multiply(R.makeRotationY(p.look));
+        A.copy(H0).multiply(T.makeTranslation(...NECK, 0)).multiply(R.makeRotationY(p.look));
         heads.setMatrixAt(i, A);
         hairs.setMatrixAt(i, A.multiply(R.makeRotationX(-0.25)));
       }

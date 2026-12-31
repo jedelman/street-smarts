@@ -21,6 +21,6 @@ if ! cmp -s "$game/Content/Python/make.py" "$work/made.py" || [ ! -f "$game/Cont
   mkdir -p "$work/gone"; find "$game/Content" -maxdepth 1 -type f \( -name '*.uasset' -o -name '*.umap' \) -exec mv -f -t "$work/gone" {} +
   "${editor[@]}" ${UE_DRAW:--RenderOffscreen} "-ExecutePythonScript=$game/Content/Python/make.py" > "$work/make.log" 2>&1 || true
   if grep -a -E "LogPython.*Error|Failed to compile|error X[0-9]" "$work/make.log"; then exit 1; fi
-  grep -a -q "made: .*MA_Leaf.*MA_Rails.*MA_Street.*Street" "$work/make.log" || { tail -40 "$work/make.log"; echo "make.py didn't finish"; exit 1; }
+  grep -a -q "made: .*MA_Alive.*MA_Leaf.*MA_Rails.*MA_Street.*Street" "$work/make.log" || { tail -40 "$work/make.log"; echo "make.py didn't finish"; exit 1; }
   cp "$game/Content/Python/make.py" "$work/made.py"
 fi
