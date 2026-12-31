@@ -1,9 +1,10 @@
 #include "Components/PrimitiveComponent.h"
 #include "Async/Async.h"
 #include "Async/TaskGraphInterfaces.h"
-#include "Components/StaticMeshComponent.h"
+#include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Dom/JsonObject.h"
 #include "Engine/Engine.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "HAL/FileManager.h"
 #include "Misc/AutomationTest.h"
@@ -12,6 +13,7 @@
 #include "Misc/Paths.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
+#include "StaticMeshResources.h"
 #include "../PlaceGiven.h"
 #include "../StreetPlace.h"
 
@@ -37,12 +39,12 @@ namespace
 		/** Rebuild what changed, and wait for it to be solid. */
 		int32 Refresh() const { const int32 Changed = Place->Refresh(); Settle(); return Changed; }
 		void Settle() const { for (int32 I = 0; I < 60000 && !Place->IsSolid(); ++I) { FTaskGraphInterface::Get().ProcessThreadUntilIdle(ENamedThreads::GameThread); FPlatformProcess::Sleep(.001f); } }
-		FHitResult Touch(FVector From, FVector To) const
+		/** Only what the answer key knows about: buildings, or trees. What's in front of them is left out. */
+		FHitResult Touch(FVector From, FVector To, bool bTrees = false, ECollisionChannel Who = ECC_Visibility) const
 		{
 			FCollisionQueryParams Ask; Ask.bReturnFaceIndex = true; Ask.bTraceComplex = true;
-			// The answer key only knows buildings, so leave out what's in front of them.
-			Place->ForEachComponent<UStaticMeshComponent>(false, [&](UStaticMeshComponent* Part) { const FString Tag = Part->ComponentTags[0].ToString(); if (Tag.StartsWith(TEXT("trees")) || Tag.StartsWith(TEXT("ground")) || Tag == TEXT("land")) { Ask.AddIgnoredComponent(Part); } });
-			FHitResult Hit; World->LineTraceSingleByChannel(Hit, From, To, ECC_Visibility, Ask);
+			Place->ForEachComponent<UStaticMeshComponent>(false, [&](UStaticMeshComponent* Part) { const FString Tag = Part->ComponentTags[0].ToString(); if (Tag.StartsWith(TEXT("trees")) != bTrees || Tag.StartsWith(TEXT("ground")) || Tag == TEXT("land")) { Ask.AddIgnoredComponent(Part); } });
+			FHitResult Hit; World->LineTraceSingleByChannel(Hit, From, To, Who, Ask);
 			return Hit;
 		}
 	};
@@ -53,7 +55,7 @@ namespace
 	TArray<uint8> Roof(const FString& Key, const FString& Who, float Height, int32 Corners = 6)
 	{
 		const FString Middle = Key == TEXT("0_0") ? TEXT("[60,60]") : TEXT("[180,60]");
-		FString Text = FString::Printf(TEXT("{\"version\":1,\"key\":\"%s\",\"middle\":%s,\"who\":[\"%s\"],\"meshes\":[{\"vertices\":4,\"corners\":%d,\"sections\":[{\"holes\":0,\"first\":0,\"triangles\":%d,\"owners\":[[0,0,%d]]}],\"place\":0,\"uv\":48,\"way\":80,\"paint\":96,\"index\":112}]}"),
+		FString Text = FString::Printf(TEXT("{\"version\":2,\"key\":\"%s\",\"middle\":%s,\"who\":[\"%s\"],\"meshes\":[{\"vertices\":4,\"corners\":%d,\"sections\":[{\"look\":0,\"first\":0,\"triangles\":%d,\"owners\":[[0,0,%d]]}],\"place\":0,\"uv\":48,\"way\":80,\"paint\":96,\"index\":112}]}"),
 			*Key, *Middle, *Who, Corners, Corners / 3, Corners / 3);
 		while (Text.Len() % 4) { Text += TEXT(" "); }
 		const FTCHARToUTF8 Plain(*Text);
@@ -61,7 +63,7 @@ namespace
 		const auto Add = [&](const auto& Block) { Out.Append((const uint8*)&Block, sizeof(Block)); };
 		const uint32 Length = Plain.Length(); Add(Length); Out.Append((const uint8*)Plain.Get(), Length);
 		const float Place[] = { -500, -500, Height, 500, -500, Height, 500, 500, Height, -500, 500, Height }, UV[8] = {}; const int8 Way[] = { 0, 0, 127, 0, 0, 0, 127, 0, 0, 0, 127, 0, 0, 0, 127, 0 };
-		const uint8 Paint[16] = {}; const uint32 Index[] = { 0, 2, 1, 0, 3, 2 };
+		const uint8 Paint[16] = {}; const uint16 Index[] = { 0, 2, 1, 0, 3, 2 };
 		Add(Place); Add(UV); Add(Way); Add(Paint); Add(Index);
 		return Out;
 	}
@@ -155,21 +157,24 @@ namespace
 	{
 		FString Truth, Text; TArray<TSharedPtr<FJsonValue>> Spots; FParse::Value(FCommandLine::Get(), TEXT("Truth="), Truth);
 		if (!Test.TestTrue(TEXT("truth"), FFileHelper::LoadFileToString(Text, *Truth) && FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Spots) && Spots.Num() > 100)) { return false; }
-		int32 Missed = 0, Off = 0, Wrong = 0; double Worst = 0;
+		int32 Missed = 0, Off = 0, Wrong = 0, Trees = 0, Blocked = 0; double Worst = 0;
 		for (const TSharedPtr<FJsonValue>& Value : Spots)
 		{
 			const FJsonObject& Spot = *Value->AsObject(); TArray<FString> Who; Spot.TryGetStringArrayField(TEXT("who"), Who);
 			const FVector From = Point(Spot.GetArrayField(TEXT("from"))), To = Point(Spot.GetArrayField(TEXT("to")));
-			const FHitResult Hit = Stage.Touch(From, To);
+			const bool bTree = Spot.HasField(TEXT("tree")); const FHitResult Hit = Stage.Touch(From, To, bTree);
 			const FString Line = From.ToString() + TEXT(" to ") + To.ToString() + TEXT(", wanted ") + FString::Join(Who, TEXT("/"));
 			if (!Hit.bBlockingHit) { ++Missed; Test.AddInfo(TEXT("spot: ") + Line + TEXT(", nothing there")); continue; }
 			const double By = FMath::Abs(Hit.Distance - Spot.GetNumberField(TEXT("far"))); Worst = FMath::Max(Worst, By);
 			const bool bOff = By > 2, bWrong = !bOff && !Who.Contains(Stage.Place->WhoseIs(Hit));
 			Off += bOff; Wrong += bWrong;
+			// Whoever is walking goes through leaves, and meets nothing there but wood
+			if (bTree) { ++Trees; Blocked += Stage.Touch(From, To, true, ECC_Pawn).GetComponent() == Hit.GetComponent(); }
 			if (bOff || bWrong) { Test.AddInfo(FString::Printf(TEXT("spot: %s at %.2f, got '%s' at %.2f, triangle %d"), *Line, Spot.GetNumberField(TEXT("far")), *Stage.Place->WhoseIs(Hit), Hit.Distance, Hit.FaceIndex)); }
 		}
-		Test.AddInfo(FString::Printf(TEXT("%d spots: %d missed, %d more than 2 cm off, %d given to the wrong building. Farthest off: %.2f cm"), Spots.Num(), Missed, Off, Wrong, Worst));
-		Test.TestEqual(TEXT("missed"), Missed, 0); Test.TestEqual(TEXT("off"), Off, 0); Test.TestEqual(TEXT("wrong building"), Wrong, 0);
+		Test.AddInfo(FString::Printf(TEXT("%d spots: %d missed, %d more than 2 cm off, %d given to the wrong building or tree. Farthest off: %.2f cm. %d are leaves, and %d of those are in the way"), Spots.Num(), Missed, Off, Wrong, Worst, Trees, Blocked));
+		Test.TestEqual(TEXT("missed"), Missed, 0); Test.TestEqual(TEXT("off"), Off, 0); Test.TestEqual(TEXT("wrong building or tree"), Wrong, 0);
+		Test.TestTrue(TEXT("trees among them"), Trees > 100); Test.TestEqual(TEXT("leaves nobody could walk through"), Blocked, 0);
 		return true;
 	}
 	bool PlaceFolder(FAutomationTestBase& Test, FString& Folder)
@@ -187,6 +192,22 @@ bool FPlaceGhent::RunTest(const FString&)
 	TestTrue(TEXT("there's a place"), Stage.Place->News()); TestFalse(TEXT("and it's news once"), Stage.Place->News());
 	TestTrue(TEXT("it goes up"), Stage.Refresh() > 0);
 	AddInfo(Stage.Place->Took);
+
+	// Leaves are one shape in many places, simpler the farther off it is, and wear their own material. The editor likes to put its own guesses over both.
+	int32 Sprays = 0, Squares = 0, Unlike = 0, Plain = 0; const UStaticMesh* Shape = nullptr;
+	Stage.Place->ForEachComponent<UHierarchicalInstancedStaticMeshComponent>(false, [&](UHierarchicalInstancedStaticMeshComponent* Leaves)
+	{
+		++Squares; Sprays += Leaves->GetInstanceCount(); Unlike += Shape && Shape != Leaves->GetStaticMesh(); Shape = Leaves->GetStaticMesh();
+		Plain += Leaves->PerInstanceSMCustomData.Num() != Leaves->GetInstanceCount() * 3 || Leaves->PerInstanceSMCustomData[0] <= 0;
+	});
+	AddInfo(FString::Printf(TEXT("%d sprays of leaves in %d squares"), Sprays, Squares));
+	TestTrue(TEXT("there are leaves"), Sprays > 100000); TestEqual(TEXT("all the same shape"), Unlike, 0); TestEqual(TEXT("each its own color"), Plain, 0);
+	if (TestNotNull(TEXT("the shape"), Shape) && TestEqual(TEXT("it has three levels"), Shape->GetNumLODs(), 3))
+	{
+		const FStaticMeshRenderData& Render = *Shape->GetRenderData();
+		TestTrue(TEXT("each takes over farther off"), Render.ScreenSize[0].Default >= 1 && Render.ScreenSize[1].Default < .3f && Render.ScreenSize[2].Default < Render.ScreenSize[1].Default / 2 && Render.ScreenSize[2].Default > 0);
+		for (const FStaticMeshLODResources& LOD : Render.LODResources) { for (const FStaticMeshSection& Part : LOD.Sections) { TestEqual(TEXT("in the leaves' material"), Part.MaterialIndex, 2); } }
+	}
 	return TouchAll(*this, Stage);
 }
 

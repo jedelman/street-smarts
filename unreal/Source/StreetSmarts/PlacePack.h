@@ -3,14 +3,19 @@
 #include "CoreMinimal.h"
 #include "StaticMeshResources.h"
 
-/** One mesh of a tile, ready for Unreal to draw, and whose each triangle is. */
+/** One part of a tile: a mesh, ready for Unreal to draw, and whose each triangle is. Or a shape for other tiles to use. Or that shape, in many places. */
 struct FPlaceMesh
 {
+	enum class ESolid : uint8 { Yes, Touch, No };   // Touch: a trace meets it, and whoever is walking goes through
 	struct FOwner { int32 Who, First, Count; };
-	TUniquePtr<FStaticMeshRenderData> Render;
+	TUniquePtr<FStaticMeshRenderData> Render;   // nothing, if this is a shape from another tile
 	TArray<FOwner> Owners;   // in triangle order, over the whole mesh
 	int32 Triangles = 0;
-	/** Where it stands, if it stands in many places (a tree), and each one's color. Then the whole of a copy belongs to the name with its number. */
+	ESolid Solid = ESolid::Yes;
+	bool bUnseen = false;   // it's only there to be touched
+	float Until = 0;        // cm away, and it's no longer drawn. 0: always drawn
+	/** The shape this is, or the shape that stands in all of Copies, each with its own color. */
+	FString Shape;
 	TArray<FTransform> Copies;
 	TArray<FLinearColor> Tints;
 

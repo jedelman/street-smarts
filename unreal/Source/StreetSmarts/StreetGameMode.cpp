@@ -27,8 +27,8 @@ DEFINE_LOG_CATEGORY_STATIC(LogWalk, Log, All);
 AStreetGameMode::AStreetGameMode()
 {
 	PrimaryActorTick.bCanEverTick = true;
-	static ConstructorHelpers::FObjectFinderOptional<UMaterialInterface> Street(TEXT("/Game/MA_Street")), Rails(TEXT("/Game/MA_Rails"));
-	Solid = Street.Get(); Holes = Rails.Get();
+	static ConstructorHelpers::FObjectFinderOptional<UMaterialInterface> Street(TEXT("/Game/MA_Street")), Rails(TEXT("/Game/MA_Rails")), Leaf(TEXT("/Game/MA_Leaf"));
+	Solid = Street.Get(); Holes = Rails.Get(); Leaves = Leaf.Get();
 }
 
 void AStreetGameMode::StartPlay()
@@ -39,7 +39,7 @@ void AStreetGameMode::StartPlay()
 	bWatch = FParse::Param(FCommandLine::Get(), TEXT("Watch"));
 
 	Place = GetWorld()->SpawnActor<AStreetPlace>();
-	Place->Folder = Folder; Place->Solid = Solid; Place->Holes = Holes;
+	Place->Folder = Folder; Place->Solid = Solid; Place->Holes = Holes; Place->Leaves = Leaves;
 	if (Folder.IsEmpty()) { bWatch = true; FPlaceGiven::Open(); }
 	else if (Place->News()) { Place->Refresh(); }
 	else { UE_LOG(LogWalk, Error, TEXT("There's no place in %s. tools/place.mjs makes one"), *Folder); }

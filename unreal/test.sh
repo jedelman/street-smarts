@@ -1,5 +1,5 @@
 #!/bin/bash
-# Everything Unreal can test about the walk: compile it, make its assets, stand Ghent up, touch it in 600 places. scripts/test.mjs runs this when UE_ROOT names an Unreal 5.9.
+# Everything Unreal can test about the walk: compile it, make its assets, stand Ghent up, touch it in 900 places. scripts/test.mjs runs this when UE_ROOT names an Unreal 5.9.
 # ready.sh says what it needs. It leaves its logs, and a build, in WORK.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); . "$here/ready.sh"
@@ -33,8 +33,8 @@ if [ "$now" != "$(cat "$work/opened" 2>/dev/null)" ]; then
   "$packed/StreetSmarts/Binaries/Linux/StreetSmarts" StreetSmarts -unattended -nosound -ResX=320 -ResY=180 ${UE_DRAW:--RenderOffscreen} -stdout -FullStdOutLogOutput "-Place=$work/place" > "$work/open.log" 2>&1 & running=$!
   for _ in $(seq 90); do sleep 1; grep -a -q "someone is standing in it" "$work/open.log" && break; kill -0 $running 2>/dev/null || break; done
   sleep 3; alive=; kill -9 $running 2>/dev/null && alive=1; wait $running 2>/dev/null || true
-  # What it says when something it wants wasn't packed, or our own code asks for something wrong. It doesn't know a graphics card that's only software, and that's no fault of ours.
-  wrong=$(grep -a -E "Fatal error|Ensure condition failed|Log(Streaming|UObjectGlobals|Place|Walk|Material|Linker): Error" "$work/open.log" | grep -v EGpuVendorId | cut -c1-300 | sort -u | head -12 || true)
+  # What it says when something it wants wasn't packed, or our own code asks for something wrong. A material that isn't ready for what wears it is only a warning, and gets drawn in Unreal's gray. It doesn't know a graphics card that's only software, and that's no fault of ours.
+  wrong=$(grep -a -E "Fatal error|Ensure condition failed|missing usage flag|Default Material will be used|Log(Streaming|UObjectGlobals|Place|Walk|Material|Linker): Error" "$work/open.log" | grep -v EGpuVendorId | cut -c1-300 | sort -u | head -12 || true)
   if [ -z "$alive" ] || [ -n "$wrong" ] || ! grep -a -q "someone is standing in it" "$work/open.log"; then echo "$wrong"; tail -3 "$work/open.log"; echo "the packed game didn't open as it should"; exit 1; fi
   echo "$now" > "$work/opened"; rm -rf "${game:?}/Saved/StagedBuilds" "${game:?}/Saved/Cooked"   # over a gigabyte
 fi
