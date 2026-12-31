@@ -14,27 +14,35 @@ const tiles = new Map(), list = await cut({ read: (f) => readFileSync(path.join(
 
 test("the game can read every tile", () => {
   assert.ok(list.tiles.length > 100); assert.equal(new Set(list.tiles.map((t) => t.key)).size, list.tiles.length, "two tiles in one square");
-  const plan = JSON.parse(readFileSync(path.join(site, "buildings.json"))), built = /^-?\d+_-?\d+$/; let named = 0;
+  const plan = JSON.parse(readFileSync(path.join(site, "buildings.json"))), built = /^-?\d+_-?\d+$/, shapes = new Set(), trees = new Set(); let named = 0, planted = 0;
   for (const { key, file } of list.tiles) {
     const b = Buffer.from(tiles.get(file)), long = b.readUInt32LE(4), head = JSON.parse(b.subarray(8, 8 + long)), at = 8 + long;
-    assert.equal(b.toString("latin1", 0, 4), "PLCE"); assert.equal(head.version, 1); assert.equal(head.key, key); assert.equal(at % 4, 0);
+    assert.equal(b.toString("latin1", 0, 4), "PLCE"); assert.equal(head.version, 2); assert.equal(head.key, key); assert.equal(at % 4, 0);
     if (built.test(key)) { assert.ok(head.who.every(Boolean), `${key}: a building with no name`); named += head.who.length; }
-    for (const m of head.meshes) {
-      const fits = (from, each) => assert.ok(from >= 0 && at + from + each <= b.length, `${key} is cut short`);
-      fits(m.place, m.vertices * 12); fits(m.uv, m.vertices * 8); fits(m.way, m.vertices * 4); fits(m.paint, m.vertices * 4); fits(m.index, m.corners * 4);
-      if (m.standing) { fits(m.copies, m.standing * 52); assert.equal(m.standing, head.who.length); }
-      for (let i = 0; i < m.corners; i++) if (b.readUInt32LE(at + m.index + i * 4) >= m.vertices) assert.fail(`${key}: a triangle points outside its mesh`);
+    if (key.startsWith("trees")) { planted += head.who.length; for (const w of head.who) trees.add(w); assert.deepEqual(head.meshes.map((m) => [m.solid, m.unseen ?? false, m.standing > 0]), [[undefined, false, false], ["no", false, false], ["touch", true, false], [undefined, false, true]].filter((_, i) => i !== 1 || head.meshes.length === 4), `${key} isn't trunks, limbs, crowns and leaves`); }
+    const fits = (from, each) => assert.ok(from >= 0 && at + from + each <= b.length, `${key} is cut short`);
+    for (const m of head.meshes.flatMap((m) => m.levels ?? [m])) {
+      if (m.standing) {
+        fits(m.copies, m.standing * 52); assert.ok(shapes.has(m.shape), `${key} wears ${m.shape} before it's come`);
+        for (let i = 0; i < m.standing * 13; i++) { const v = b.readFloatLE(at + m.copies + i * 4); assert.ok(Number.isFinite(v) && (i % 13 < 7 || v > 0), `${key}: leaves with no size or no color`); }
+        continue;
+      }
+      fits(m.place, m.vertices * 12); if (m.uv != null) fits(m.uv, m.vertices * 8); fits(m.way, m.vertices * 4); fits(m.paint, m.vertices * 4); fits(m.index, m.corners * 2);
+      for (let i = 0; i < m.corners; i++) if (b.readUInt16LE(at + m.index + i * 2) >= m.vertices) assert.fail(`${key}: a triangle points outside its mesh`);
       for (let v = 0; v < m.vertices; v++) { if (b[at + m.paint + v * 4 + 3] >= KINDS.length) assert.fail(`${key}: paint of no known kind`); }
       for (let v = 0; v < m.vertices * 3; v++) if (!Number.isFinite(b.readFloatLE(at + m.place + v * 4))) assert.fail(`${key}: a corner that's nowhere`);
       if (key === "land") for (let i = 0; i < m.corners; i += 3) {             // a triangle kilometres long shows through the street above it
-        const [p, q, r] = [0, 1, 2].map((k) => { const v = at + m.place + b.readUInt32LE(at + m.index + (i + k) * 4) * 12; return [b.readFloatLE(v) / 100, b.readFloatLE(v + 4) / 100]; });
+        const [p, q, r] = [0, 1, 2].map((k) => { const v = at + m.place + b.readUInt16LE(at + m.index + (i + k) * 2) * 12; return [b.readFloatLE(v) / 100, b.readFloatLE(v + 4) / 100]; });
         for (const [s, t] of [[p, q], [q, r], [r, p]]) assert.ok(Math.hypot(s[0] - t[0], s[1] - t[1]) < 171, "the plain land isn't cut into squares");
       }
       let next = 0;                                                          // every triangle belongs to one part, and to one name
       for (const s of m.sections) { assert.equal(s.first, next); next += s.triangles; let own = 0; for (const [who, first, count] of s.owners) { assert.equal(first, own); own += count; assert.ok(who < head.who.length); } assert.equal(own, s.triangles); }
       assert.equal(next * 3, m.corners);
     }
+    for (const m of head.meshes) if (m.levels) { shapes.add(m.shape); for (const [i, l] of m.levels.entries()) if (i) assert.ok(l.below < (m.levels[i - 1].below ?? 1) && l.corners < m.levels[i - 1].corners, `${m.shape} doesn't get simpler with distance`); }
   }
+  const model = readFileSync(path.join(site, "model.glb")), about = JSON.parse(model.subarray(20, 20 + model.readUInt32LE(12))).nodes[0].extras.streetSmarts, group = about.strings.indexOf("trees");
+  const survey = about.elements.filter((e) => e[about.fields.indexOf("group")] === group).map((e) => about.strings[e[about.fields.indexOf("source")]]); assert.ok(survey.length > 7000); assert.equal(planted, survey.length, "a tree is missing"); assert.deepEqual([...trees].sort(), [...new Set(survey)].sort());
   const drawn = plan.tiles.flatMap((t) => JSON.parse(readFileSync(path.join(site, t.file))).recs ?? []).length;
   assert.equal(named, drawn, "a building is missing");
 });
@@ -70,7 +78,7 @@ test("a browser cuts the same place, hands it over once, and then only what chan
   for (const [i, now] of grown.entries()) { const names = new Set(now.tiles.map((x) => x.file)); for (const n of names) assert.ok(now.came.has(n), `${n} was named before it came`); for (const { file } of grown[i - 1]?.tiles ?? []) assert.ok(names.has(file), `${file} was taken away again`); }
   const { came, ...last } = grown.at(-1); assert.deepEqual(last, whole); assert.ok(grown.length > 5, `all of it came in ${grown.length} steps`);
   const near = new Set(grown[0].tiles.map((x) => x.key)); assert.deepEqual(grown[0].views, whole.views); assert.ok(near.size < list.tiles.length - 100, "nobody gets in before it's all there");
-  for (const { key } of list.tiles) { const [x, z] = key.split("_").map(Number); if (/[a-z]/.test(key)) assert.ok(near.has(key), `no ${key} to stand on`); else if (Math.abs(x * 120 + 60 - start[0]) < 120 && Math.abs(z * 120 + 60 - start[2]) < 120) assert.ok(near.has(key), `${key} is next to the start, and came late`); }
+  for (const { key } of list.tiles) { const [x, z] = key.replace("trees_", "").split("_").map(Number); if (/^(ground|land|spray)/.test(key)) assert.ok(near.has(key), `no ${key} to stand on`); else if (Math.abs(x * 120 + 60 - start[0]) < 120 && Math.abs(z * 120 + 60 - start[2]) < 120) assert.ok(near.has(key), `${key} is next to the start, and came late`); }
   assert.equal(first.length, tiles.size + grown.length, "something came twice, or not at all"); for (const [name, sum] of first) if (name !== "place.json") assert.equal(sum, hash(tiles.get(name)), `${name} came out different in a browser`);
   const steps = await page.evaluate(() => [streetSmarts[0], long]);
   t.diagnostic(`a browser had somewhere to stand after ${steps[0].near} ms and everything after ${steps[0].solid}: ${steps[0].cut} tiles cut in ${steps[0].cutting} ms, ${(steps[0].bytes / 1e6).toFixed(0)} MB in ${steps[0].steps} steps. The longest it held up a frame was ${Math.round(steps[1])} ms`);

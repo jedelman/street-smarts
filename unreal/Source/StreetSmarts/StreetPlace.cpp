@@ -1,7 +1,7 @@
 #include "StreetPlace.h"
 
 #include "Async/ParallelFor.h"
-#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Dom/JsonObject.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/Material.h"
@@ -98,49 +98,73 @@ void AStreetPlace::Raise(const FString& File, FPlaceTile&& Tile)
 		if (Now->Before) { for (const TWeakObjectPtr<UStaticMeshComponent>& Part : Now->Before->Parts) { if (Part.IsValid()) { Part->SetVisibility(false); } } }
 	}
 	Standing.Add(Tile.Key, Now);
-	Now->Waiting = Now->Meshes.Num(); Cooking += Now->Waiting;
-	if (Now->Waiting == 0) { Remove(MoveTemp(Now->Before)); }
+	for (const FPlaceMesh& Each : Now->Meshes) { Now->Waiting += Each.Solid != FPlaceMesh::ESolid::No; }
+	Cooking += Now->Waiting;
 	for (int32 M = 0; M < Now->Meshes.Num(); ++M)
 	{
-		UStaticMesh* Mesh = NewObject<UStaticMesh>(this);   // owned by this actor: walls can only be made solid in a running game if the mesh can find its world
-		Mesh->NeverStream = true;
-		Mesh->bAllowCPUAccess = true;
-		Mesh->bSupportRayTracing = false;
-		UMaterialInterface* Plain = UMaterial::GetDefaultMaterial(MD_Surface);
-		Mesh->GetStaticMaterials() = { FStaticMaterial(Solid ? Solid.Get() : Plain, TEXT("Solid")), FStaticMaterial(Holes ? Holes.Get() : Plain, TEXT("Holes")) };
-		for (FStaticMaterial& Each : Mesh->GetStaticMaterials()) { Each.UVChannelData = FMeshUVChannelInfo(1.f); }   // how big a picture looks on it. There are no pictures, but it's asked for, and only the editor works it out by itself
-		Mesh->SetRenderData(MoveTemp(Now->Meshes[M].Render));
-		Mesh->InitResources();
-		Mesh->CalculateExtendedBounds();
-		Mesh->CreateBodySetup();
-		// The triangles themselves are what's solid, so a bird can stand on a cornice and a touch knows whose wall it is.
-		Mesh->GetBodySetup()->CollisionTraceFlag = CTF_UseComplexAsSimple;
-		Mesh->GetBodySetup()->bDoubleSidedGeometry = true;
+		FPlaceMesh& From = Now->Meshes[M]; const bool bMany = !From.Copies.IsEmpty();
+		if (From.Render && !From.Shape.IsEmpty()) { Shapes.Add(From.Shape, Make(From)); continue; }   // nothing to see until a tile puts it somewhere
+		UStaticMesh* Mesh = bMany ? Shapes.FindRef(From.Shape).Get() : Make(From);
+		if (!Mesh) { UE_LOG(LogPlace, Error, TEXT("%s: nobody brought the shape '%s'"), *File, *From.Shape); continue; }
 
-		const TArray<FTransform>& Copies = Now->Meshes[M].Copies;
-		UStaticMeshComponent* Part = Copies.IsEmpty() ? NewObject<UStaticMeshComponent>(this) : NewObject<UInstancedStaticMeshComponent>(this);
+		UStaticMeshComponent* Part = bMany ? NewObject<UHierarchicalInstancedStaticMeshComponent>(this) : NewObject<UStaticMeshComponent>(this);
 		Part->ComponentTags.Add(*Tile.Key);
 		Part->SetMobility(EComponentMobility::Static);
 		Part->SetStaticMesh(Mesh);
 		// Or registering it would stop everything to make it solid right now. By name, because the component goes back to its mesh's own setting if only the switch is off.
 		Part->SetCollisionProfileName(TEXT("NoCollision"));
+		Part->SetVisibility(!From.bUnseen);
+		Part->LDMaxDrawDistance = Part->CachedMaxDrawDistance = From.Until;
 		Part->SetupAttachment(RootComponent);
 		Part->SetRelativeLocation(Tile.Middle);
-		if (UInstancedStaticMeshComponent* Many = Cast<UInstancedStaticMeshComponent>(Part))
+		if (UHierarchicalInstancedStaticMeshComponent* Many = Cast<UHierarchicalInstancedStaticMeshComponent>(Part))
 		{
+			Many->bAutoRebuildTreeOnInstanceChanges = false;   // sorted once below, when every copy has its color
 			Many->SetNumCustomDataFloats(3);
-			Many->AddInstances(Copies, false);
-			for (int32 I = 0; I < Copies.Num(); ++I) { const FLinearColor& Tint = Now->Meshes[M].Tints[I]; Many->SetCustomData(I, MakeArrayView(&Tint.R, 3)); }
+			Many->AddInstances(From.Copies, false);
+			for (int32 I = 0; I < From.Copies.Num(); ++I) { Many->SetCustomData(I, MakeArrayView(&From.Tints[I].R, 3)); }
+			From.Copies.Empty(); From.Tints.Empty();
 		}
 		Part->RegisterComponent();
+		if (UHierarchicalInstancedStaticMeshComponent* Many = Cast<UHierarchicalInstancedStaticMeshComponent>(Part)) { Many->BuildTreeIfOutdated(true, true); }
 		Now->Parts.Add(Part);
+		if (From.Solid == FPlaceMesh::ESolid::No) { continue; }
 		Whose.Add(Part, { Now, M });
 		Mesh->GetBodySetup()->CreatePhysicsMeshesAsync(FOnAsyncPhysicsCookFinished::CreateWeakLambda(this,
-			[this, Tile = Now.ToWeakPtr(), Part = MakeWeakObjectPtr(Part)](bool) { GotSolid(Tile, Part); }));
+			[this, Tile = Now.ToWeakPtr(), Part = MakeWeakObjectPtr(Part), bTouch = From.Solid == FPlaceMesh::ESolid::Touch](bool) { GotSolid(Tile, Part, bTouch); }));
 	}
+	if (Now->Waiting == 0) { Remove(MoveTemp(Now->Before)); }
 }
 
-void AStreetPlace::GotSolid(TWeakPtr<FStanding> Tile, TWeakObjectPtr<UStaticMeshComponent> Part)
+UStaticMesh* AStreetPlace::Make(FPlaceMesh& From)
+{
+	UStaticMesh* Mesh = NewObject<UStaticMesh>(this);   // owned by this actor: walls can only be made solid in a running game if the mesh can find its world
+	Mesh->NeverStream = true;
+	Mesh->bAllowCPUAccess = true;
+	Mesh->bSupportRayTracing = false;
+	UMaterialInterface* Plain = UMaterial::GetDefaultMaterial(MD_Surface);
+	Mesh->GetStaticMaterials() = { FStaticMaterial(Solid ? Solid.Get() : Plain, TEXT("Solid")), FStaticMaterial(Holes ? Holes.Get() : Plain, TEXT("Holes")), FStaticMaterial(Leaves ? Leaves.Get() : Plain, TEXT("Leaves")) };
+	for (FStaticMaterial& Each : Mesh->GetStaticMaterials()) { Each.UVChannelData = FMeshUVChannelInfo(1.f); }   // how big a picture looks on it. There are no pictures, but it's asked for, and only the editor works it out by itself
+	Mesh->SetRenderData(MoveTemp(From.Render));
+#if WITH_EDITOR
+	// The editor's Unreal thinks a mesh without a source file has lost its settings, and puts its own guesses over which material each part wears and how far off each level takes over.
+	FStaticMeshRenderData& Ours = *Mesh->GetRenderData(); TArray<int32> Wears; for (const FStaticMeshLODResources& LOD : Ours.LODResources) { for (const FStaticMeshSection& Each : LOD.Sections) { Wears.Add(Each.MaterialIndex); } }
+	float Sizes[MAX_STATIC_MESH_LODS]; for (int32 L = 0; L < MAX_STATIC_MESH_LODS; ++L) { Sizes[L] = Ours.ScreenSize[L].Default; }
+	Mesh->InitResources();
+	int32 Next = 0; for (FStaticMeshLODResources& LOD : Ours.LODResources) { for (FStaticMeshSection& Each : LOD.Sections) { Each.MaterialIndex = Wears[Next++]; } }
+	for (int32 L = 0; L < MAX_STATIC_MESH_LODS; ++L) { Ours.ScreenSize[L].Default = Sizes[L]; }
+#else
+	Mesh->InitResources();
+#endif
+	Mesh->CalculateExtendedBounds();
+	Mesh->CreateBodySetup();
+	// The triangles themselves are what's solid, so a bird can stand on a cornice and a touch knows whose wall it is.
+	Mesh->GetBodySetup()->CollisionTraceFlag = CTF_UseComplexAsSimple;
+	Mesh->GetBodySetup()->bDoubleSidedGeometry = true;
+	return Mesh;
+}
+
+void AStreetPlace::GotSolid(TWeakPtr<FStanding> Tile, TWeakObjectPtr<UStaticMeshComponent> Part, bool bTouch)
 {
 	if (--Cooking == 0)
 	{
@@ -150,7 +174,7 @@ void AStreetPlace::GotSolid(TWeakPtr<FStanding> Tile, TWeakObjectPtr<UStaticMesh
 	const TSharedPtr<FStanding> Now = Tile.Pin();
 	if (!Now || !Part.IsValid()) { return; }   // replaced while it was getting solid
 	Part->SetCollisionProfileName(TEXT("BlockAll"));
-	if (Part->ComponentTags[0].ToString().StartsWith(TEXT("trees_leaf"))) { Part->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore); Part->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore); }   // you can touch leaves and walk through them
+	if (bTouch) { Part->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore); Part->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore); }   // you can touch leaves and walk through them
 	if (--Now->Waiting == 0) { Remove(MoveTemp(Now->Before)); }
 }
 
@@ -167,7 +191,6 @@ FString AStreetPlace::WhoseIs(const FHitResult& Hit) const
 	const TPair<TSharedPtr<FStanding>, int32>* Where = Whose.Find(Hit.GetComponent());
 	if (!Where) { return FString(); }
 	const TSharedPtr<FStanding>& Tile = Where->Key;
-	const FPlaceMesh& Mesh = Tile->Meshes[Where->Value];
-	const int32 Who = Mesh.Copies.IsEmpty() ? Mesh.WhoseTriangle(Hit.FaceIndex) : Hit.Item;
+	const int32 Who = Tile->Meshes[Where->Value].WhoseTriangle(Hit.FaceIndex);
 	return Tile->Who.IsValidIndex(Who) ? Tile->Who[Who] : FString();
 }

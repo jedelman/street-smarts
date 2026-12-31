@@ -9,3 +9,5 @@ registerHooks({ resolve: (name, from, next) => (name === "three" ? { url: three,
 export const { cut } = await load("place/cut.js");
 export const { addBuilding, buffers } = await load("sparrow/buildings.js");
 export const { KINDS } = await load("place/pack.js");
+export const { growTree, unpackClumps } = await load("sparrow/grove.js");
+export const { treeOf } = await load("sparrow/treeform.js");

@@ -27,6 +27,7 @@ private:
 	UPROPERTY() TObjectPtr<ADaylight> Day;
 	UPROPERTY() TObjectPtr<UMaterialInterface> Solid;
 	UPROPERTY() TObjectPtr<UMaterialInterface> Holes;
+	UPROPERTY() TObjectPtr<UMaterialInterface> Leaves;
 	FTransform Start;
 	bool bWatch = false;
 	bool bLetIn = false;

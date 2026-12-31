@@ -13,7 +13,7 @@ const seen = (window.streetSmarts = []), waiting = new Map(), standing = new Map
 const ready = new Promise((go) => { if (window.streetSmartsGive) go(); else window.addEventListener("street-smarts-ready", go, { once: true }); });
 const fetched = async (url, how) => { const r = await fetch(url, how); if (!r.ok) throw new Error(`${r.status} for ${url.pathname}`); return r; };
 // The plan and the model keep their names when they change, so ask whether they have. A tile's name changes with it, so what's kept is always right.
-const ALWAYS = ["buildings.json", "model.glb"], read = async (name) => new Uint8Array(await (await fetched(new URL(name, site), { cache: ALWAYS.includes(name) ? "no-cache" : "default" })).arrayBuffer());
+const ALWAYS = ["buildings.json", "model.glb"], read = async (name) => new Uint8Array(await (await fetched(new URL(name, site), { cache: name.startsWith("tiles/") ? "default" : "no-cache" })).arrayBuffer());
 // The game draws from this thread, so stop for it between tiles, but not for longer than it takes. A page nobody is looking at gets no frames.
 let since = performance.now();
 const rest = async () => { if (performance.now() - since < 8) return; await new Promise((go) => { const c = new MessageChannel(); c.port1.onmessage = go; c.port2.postMessage(0); }); since = performance.now(); };
@@ -50,7 +50,7 @@ async function bring() {
       step.steps++; step.bytes += bytes; step.handing += Math.round(performance.now() - now);
       if (step.near == null && first) solid.then(() => { step.near = took(); console.log(`[place] somewhere to stand after ${step.near} ms`); });
       if (done) solid.then(() => { step.solid = took(); console.log(`[place] all of it solid after ${step.solid} ms`); });
-      else { await solid; await until(() => list || waiting.size); }
+      else { await solid; await until(() => list || [...waiting.values()].reduce((sum, what) => sum + what.length, 0) >= LEAST); }
     }
   } finally { await cutting; }
   standing.clear(); for (const t of list.tiles) standing.set(t.key, t.file);   // the game forgets what's left the list

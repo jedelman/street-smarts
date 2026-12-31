@@ -22,6 +22,8 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Place") TObjectPtr<UMaterialInterface> Solid;
 	/** Railings: a picture with holes. */
 	UPROPERTY(EditAnywhere, Category = "Place") TObjectPtr<UMaterialInterface> Holes;
+	/** Leaves: they let light through, and move in the wind. */
+	UPROPERTY(EditAnywhere, Category = "Place") TObjectPtr<UMaterialInterface> Leaves;
 
 	/** True when there's a list we haven't seen. */
 	bool News();
@@ -44,17 +46,20 @@ private:
 		TArray<FString> Who;
 		TArray<FPlaceMesh> Meshes;   // only the owners are left; Unreal has the rest
 		TArray<TWeakObjectPtr<UStaticMeshComponent>> Parts;
-		int32 Waiting = 0;               // parts that aren't solid yet
+		int32 Waiting = 0;               // parts that will be solid and aren't yet
 		TSharedPtr<FStanding> Before;    // what this replaces, kept until this is solid
 	};
 	TMap<FString, TSharedPtr<FStanding>> Standing;
 	TMap<TWeakObjectPtr<const UPrimitiveComponent>, TPair<TSharedPtr<FStanding>, int32>> Whose;
+	/** Shapes that stand in many places, by name. A tile brings each one, before any tile that uses it. */
+	UPROPERTY() TMap<FString, TObjectPtr<UStaticMesh>> Shapes;
 	int32 Cooking = 0;
 	double Began = 0, Held = 0, Picture = 0;   // of the last list: when it came, how long the game stopped for it, and how long the picture before it took, both in milliseconds
 	FString List;     // the newest one a page gave us
 	FDateTime Seen;   // when the folder's was written
 
 	void Raise(const FString& File, FPlaceTile&& Tile);
+	UStaticMesh* Make(FPlaceMesh& From);
 	void Remove(TSharedPtr<FStanding> Gone);
-	void GotSolid(TWeakPtr<FStanding> Tile, TWeakObjectPtr<UStaticMeshComponent> Part);
+	void GotSolid(TWeakPtr<FStanding> Tile, TWeakObjectPtr<UStaticMeshComponent> Part, bool bTouch);
 };

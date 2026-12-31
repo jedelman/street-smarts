@@ -13,15 +13,15 @@ The same code cuts the tiles either way. On a desktop, `tools/place.mjs` writes 
 
 | | |
 |---|---|
-| `../public/place/cut.js` | a site into tiles, only what changed. `pack.js` is the tile format, `land.js` the ground, water and trees |
+| `../public/place/cut.js` | a site into tiles, only what changed. `pack.js` is the tile format, `land.js` the ground and water, `trees.js` the trees |
 | `../public/place/page.js` | the browser's half: cuts, hands over what's near the start first, and with `?watch` looks for a new plan every second |
 | `tools/place.mjs OUT [SITE]` | the desktop's half: writes a place to a folder, all of it at once |
-| `tools/truth.mjs OUT.json [SITE]` | an answer key: 600 touches worked out without Unreal, for the test |
+| `tools/truth.mjs OUT.json [SITE]` | an answer key: 900 touches, on walls, roofs and crowns, worked out without Unreal, for the test |
 | `Source/StreetSmarts/PlacePack` | reads a tile, on any thread, and refuses a broken one |
 | `Source/StreetSmarts/PlaceGiven` | where a page leaves tiles for the game, and the few lines of JavaScript it's called by |
-| `Source/StreetSmarts/StreetPlace` | stands tiles up, and knows whose wall you touched |
+| `Source/StreetSmarts/StreetPlace` | stands tiles up, and knows whose wall, or whose tree, you touched |
 | `Source/StreetSmarts/StreetGameMode` | sun, ground, someone to walk as. Its header lists the switches (`-Place`, `-Watch`, `-At`, `-Pictures`) |
-| `Content/Python/make.py` | makes the two materials and the empty level. The assets themselves aren't kept here |
+| `Content/Python/make.py` | makes the three materials and the empty level. The assets themselves aren't kept here |
 | `test.sh` | compiles, makes the assets, runs every test, then packs the game and opens it |
 | `web/build.sh OUT`, `web/serve.mjs OUT/Wasm` | builds the game for a browser, and tries it on this computer |
 
@@ -78,17 +78,26 @@ In the first run sunlit ground was nearly white. Browsers get Unreal's simpler r
 the same renderer on a desktop, the sky is within 4% of the full renderer's, and the street looks the same in both. A second browser run, the same day, showed lit shade and
 ground that's bright but no longer white.
 
+## The trees
+
+They're the web walk's own, grown by the same code (`../public/sparrow/grove.js`) from the same survey: 7,193 of them, and for 4,173 the laser saw where each clump of leaves is. A 120 m square of trees is four things.
+Trunks are solid, and drawn from within 500 m. Limbs are only drawn, and only from within 300 m. Crowns are never drawn: they're there so a touch knows whose leaves it met, and you can walk through them. And the leaves are one spray, standing in
+135,838 places, each its own green or gold. It comes in three levels: 355 triangles up close, 47 from about 25 m, and 8 from about 100 m. A tree square's name comes from what its trees grow from, so painting a house doesn't grow a single tree again.
+
+The web walk draws whole clumps beyond 36 m. Here it's sprays at every distance, so the crowns look fuller. They cast real shadows, light comes through the leaves, and they move in the web walk's breeze. Twigs are left out: there are
+201,465 of them, and they'd weigh more than the rest of the trees.
+
 ## Not here yet
 
-The trees are plain far-off shapes, not the crowns the web walk grows. There are no birds, no people, and nothing to read when you touch a house.
+Street markings, lamps, hedges and benches. Birds and people. Anything to read when you touch a house.
 
 ## Measured, 2026-12-30, on a 4-core cloud machine with no graphics card
 
-- All of Ghent (1,882 buildings, the ground, 7,193 trees; 727 tiles) stands in 0.6 s and is solid by 1.7 s.
-- 600 touches on 476 buildings: all within 0.01 cm of the answer key, all given to the right building.
+- All of Ghent (1,882 buildings, the ground, 7,193 trees; 566 tiles) stands in 0.5 to 0.7 s and is solid by 1.4 s. (With the trees, 2026-12-31.)
+- 900 touches on 771 buildings and trees: all within 0.01 cm of the answer key, all given to the right one.
 - One building painted, from saving the plan to solid in the running game: 26 s. The plan's own build is 24.7 of them (65 to 89 before `tools/ghent/remember.py`, and the web walk waits for it too), cutting the tile 1.0, Unreal 0.2.
 
-- In Chromium, without Unreal: enough to stand in is cut and ready to hand over within 1.5 s, and all of Ghent within 3 (151 MB, in about 20 steps). One changed square: 0.1 s.
+- In Chromium, without Unreal: enough to stand in is cut and ready to hand over within 1.5 s, and all of Ghent within 3.5 (176 MB, in about 45 steps; before the trees, 2.3 s and 151 MB). One changed square: 0.1 s.
 
 Not measured: a change that moves a building's outline (the plan's walking step runs again then).
 
@@ -97,6 +106,8 @@ Not measured: a change that moves a building's outline (the plan's walking step 
 - The editor forgives a lot. The first time we opened a packed game it stopped at once: we'd taken out a font's `.uasset`, and the packing had said nothing. After that it showed three more faults the editor never had, so
   `test.sh` packs the game for this computer and stands in it, whenever something in `unreal/` that goes into it has changed.
 - Leaving a folder out of the packing (`DirectoriesToNeverCook`) stops the packing with an error if anything that's still packed points into it. The log names both ends. Leave the one that points out as well.
+- In the editor, `InitResources` thinks a mesh made by hand has lost its settings. It guesses which material each part wears (by the part's place in the list) and how far off each level of detail takes over. Our leaves came out in
+  the walls' material, which became Unreal's gray stand-in, and always at their coarsest. `StreetPlace` puts both back. A packed game doesn't do it.
 - A mesh made while the game runs can only be made solid if its owner has a world, so the meshes belong to the actor.
 - Unreal's triangles stop you from one side only. `bDoubleSidedGeometry` makes them stop you from both.
 - Registering a component makes it solid on the spot, on the game thread. Give it the `NoCollision` profile first (by name: the switch alone is forgotten), cook on other threads, then turn it on.
