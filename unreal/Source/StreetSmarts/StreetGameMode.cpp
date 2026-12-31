@@ -77,7 +77,8 @@ void AStreetGameMode::Tick(float Seconds)
 		UE_LOG(LogWalk, Log, TEXT("someone is standing in it, %.2f s after the program started"), FPlatformTime::Seconds() - GStartTime);
 	}
 	if (bLetIn && Pictures.Num()) { NextPicture(); }
-	if (bWatch && (SinceLook += Seconds) > .25f) { SinceLook = 0; if (Place->News()) { Place->Refresh(); } }
+	// A page hands a place over in steps and waits for each, and asking costs nothing. Asking a folder does.
+	if (bWatch && (Place->Folder.IsEmpty() || (SinceLook += Seconds) > .25f)) { SinceLook = 0; if (Place->News()) { Place->Refresh(); } }
 }
 
 void AStreetGameMode::ReadPictures(const FString& File)

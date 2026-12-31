@@ -16,6 +16,7 @@ public:
 	AVisitor();
 	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual void BeginPlay() override;
+	virtual void Tick(float Seconds) override;
 	virtual void SetupPlayerInputComponent(UInputComponent* Input) override;
 
 	/** Floor to eyes, in cm. About 160 for a grown person standing, 120 sitting at a table, 110 for a child of six. */

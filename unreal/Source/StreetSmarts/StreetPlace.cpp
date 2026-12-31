@@ -6,6 +6,7 @@
 #include "Engine/StaticMesh.h"
 #include "Materials/Material.h"
 #include "HAL/FileManager.h"
+#include "Misc/App.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "PhysicsEngine/BodySetup.h"
@@ -32,7 +33,7 @@ bool AStreetPlace::News()
 
 int32 AStreetPlace::Refresh()
 {
-	Began = FPlatformTime::Seconds();
+	Began = FPlatformTime::Seconds(); Picture = FApp::GetDeltaTime() * 1000;
 	const bool bGiven = Folder.IsEmpty();
 	FString Text = bGiven ? List : FString(); TSharedPtr<FJsonObject> Doc; const TArray<TSharedPtr<FJsonValue>>*Tiles, *Stops;
 	if ((!bGiven && !FFileHelper::LoadFileToString(Text, *(Folder / TEXT("place.json")))) || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Doc) || !Doc || !Doc->TryGetArrayField(TEXT("tiles"), Tiles))
@@ -78,10 +79,11 @@ int32 AStreetPlace::Refresh()
 	}
 	for (auto It = Standing.CreateIterator(); It; ++It) { if (!Wanted.Contains(It.Key())) { Remove(It.Value()); It.RemoveCurrent(); ++Changed; } }
 
-	Took = FString::Printf(TEXT("%d of %d tiles in %.0f ms: %.0f reading, %.0f standing them up"), Changed, Standing.Num(),
-		(FPlatformTime::Seconds() - Began) * 1000, (Read - Began) * 1000, (FPlatformTime::Seconds() - Read) * 1000);
+	Held = (FPlatformTime::Seconds() - Began) * 1000;
+	Took = FString::Printf(TEXT("%d of %d tiles in %.0f ms: %.0f reading, %.0f standing them up"), Changed, Standing.Num(), Held,
+		(Read - Began) * 1000, (FPlatformTime::Seconds() - Read) * 1000);
 	UE_LOG(LogPlace, Log, TEXT("%s"), *Took);
-	if (bGiven && Cooking == 0) { FPlaceGiven::Solid(); }   // nothing new to wait for
+	if (bGiven && Cooking == 0) { FPlaceGiven::Solid(Held, Picture); }   // nothing new to wait for
 	return Changed;
 }
 
@@ -106,6 +108,7 @@ void AStreetPlace::Raise(const FString& File, FPlaceTile&& Tile)
 		Mesh->bSupportRayTracing = false;
 		UMaterialInterface* Plain = UMaterial::GetDefaultMaterial(MD_Surface);
 		Mesh->GetStaticMaterials() = { FStaticMaterial(Solid ? Solid.Get() : Plain, TEXT("Solid")), FStaticMaterial(Holes ? Holes.Get() : Plain, TEXT("Holes")) };
+		for (FStaticMaterial& Each : Mesh->GetStaticMaterials()) { Each.UVChannelData = FMeshUVChannelInfo(1.f); }   // how big a picture looks on it. There are no pictures, but it's asked for, and only the editor works it out by itself
 		Mesh->SetRenderData(MoveTemp(Now->Meshes[M].Render));
 		Mesh->InitResources();
 		Mesh->CalculateExtendedBounds();
@@ -142,7 +145,7 @@ void AStreetPlace::GotSolid(TWeakPtr<FStanding> Tile, TWeakObjectPtr<UStaticMesh
 	if (--Cooking == 0)
 	{
 		UE_LOG(LogPlace, Log, TEXT("solid after %.0f ms"), (FPlatformTime::Seconds() - Began) * 1000);
-		if (Folder.IsEmpty()) { FPlaceGiven::Solid(); }
+		if (Folder.IsEmpty()) { FPlaceGiven::Solid(Held, Picture); }
 	}
 	const TSharedPtr<FStanding> Now = Tile.Pin();
 	if (!Now || !Part.IsValid()) { return; }   // replaced while it was getting solid
