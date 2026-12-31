@@ -37,7 +37,8 @@ const RUN = {
     const all = glbs("target/gallery"); await sh(PY, "tools/vibe-render/check_packed.py", ...all);
     // A change that's meant to look different updates the baseline first: tools/vibe-render/perceptual_hash.py update-baseline
     await sh(PY, "tools/vibe-render/perceptual_hash.py", "check", "tools/vibe-render/baselines/isometric.json", "target/vibe-render");
-    return made + all.length + 1;
+    await sh(PY, "tools/vibe-render/plan_numbers.py", "--check");
+    return made + all.length + 2;
   },
   async downtown(sh) { await python(sh); await sh(PY, "tools/downtown/build.py", "--check"); await sh(PY, "tools/vibe-render/check_packed.py", sites("downtown-2100")); return 2; },
   async ghent(sh) { await python(sh); await sh(PY, "tools/ghent/build.py", "--check"); await sh(PY, "tools/vibe-render/check_packed.py", sites("ghent-streets")); return 2; },

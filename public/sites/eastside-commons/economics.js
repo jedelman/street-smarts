@@ -86,20 +86,23 @@ export function freeShare(noi, cost) { return Math.max(0, 1 - noi / (borrowFacto
 export function whole(n) {
   const floorSf = n.floor_area_m2 * SF, upperSf = n.upper_floor_area_m2 * SF;
   const liveSf = (n.live_m2 != null ? n.live_m2 : n.upper_floor_area_m2) * SF, workSf = (n.work_m2 || 0) * SF, playSf = floorSf - liveSf - workSf;
+  // The floor shops can rent is what's measured behind their fronts, counted once where two share a corner. Plans archived
+  // before that was measured have the old guess, 900 sq ft a front.
+  const shopFloorSf = n.shop_floor_m2 != null ? n.shop_floor_m2 * SF : n.shop_fronts * A.shopSf, shopSf = n.shop_fronts ? shopFloorSf / n.shop_fronts : A.shopSf;
   const cost = { homes: liveSf * A.homesBuildPsf * (1 + A.softShare), work: workSf * A.officeBuildPsf * (1 + A.softShare), shops: playSf * A.buildPsf * (1 + A.softShare) };
   cost.total = cost.homes + cost.work + cost.shops + A.landPaid;
   const noi = {
     // rent is asked on the home, not on the stairs, halls and walls around it: the usable share
     homes: liveSf * A.usable * A.aptPsfMo * 12 * (1 - A.aptVac) * (1 - A.aptOpex),
     work: workSf * A.usable * A.officeRent * (1 - A.officeVac) * (1 - A.officeOpex),
-    shops: n.shop_fronts * A.shopSf * A.shopNet * (1 - A.shopVac),
+    shops: shopFloorSf * A.shopNet * (1 - A.shopVac),
   };
   noi.total = noi.homes + noi.work + noi.shops;
   let lo = 0, hi = 0.2;
   for (let it = 0; it < 60; it++) { const mid = (lo + hi) / 2; if (ann(mid, A.stackYears) * cost.total > noi.total) hi = mid; else lo = mid; }
   const homes = liveSf * A.usable / A.homeSf, desks = (n.work_m2 || 0) * A.usable / A.m2PerDesk;
   return {
-    floorSf, upperSf, liveSf, workSf, playSf, cost, noi, payRate: lo,
+    floorSf, upperSf, liveSf, workSf, playSf, shopFloorSf, shopSf, cost, noi, payRate: lo,
     freeNeed: freeShare(noi.total, cost.total), site: siteWorks(n),
     homes, people: homes * A.perHome, desks,
     spend: homes * A.spendPerHome, deskSpend: desks * A.deskWeek * A.deskWeeks,

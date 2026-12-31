@@ -420,8 +420,8 @@ Just over half of the owners planned to move into a storefront. The study found 
 more on the way. Money was the biggest worry. It was also hard to find a storefront of the right size at the
 right time.
 
-A cart is 28 square feet. Our numbers assume 900 for a shopfront, at about $24,300 a year in rent. The rooms in between
-are the starter shops, below: a typical one is about 210 square feet, or $5,800 a year at the same rent per foot, though
+A cart is 28 square feet. A typical shopfront has about 910 behind it, or $24,600 a year at the $27 a square foot our money
+numbers use. The rooms in between are the starter shops, below: a typical one is about 210 square feet, or $5,800 a year at the same rent per foot, though
 small rooms usually cost more per foot.
 
 **Not worked out.** Norfolk has food carts work out of a [shared licensed kitchen](https://www.norfolk.gov/2259/Food-Truck-Vendor-Program),
@@ -435,15 +435,15 @@ Portland study found. Someone also has to decide who gets which spot.
 In the walk, come up to a shopfront and it opens: go in at the door, tap the window, or use the menu's "Go inside".
 
 **The plan's.** Where the front and its door are, how wide it is, and how deep the building goes behind it. We measured all
-1,601 fronts. The typical one has a rectangle of about 910 square feet behind it, which is close to the 900 our money numbers
-assume for a shop. That's before anything is taken out for stairs, lifts or bins.
+1,601 fronts. The typical one has a rectangle of about 910 square feet behind it, before anything is taken out for stairs,
+lifts or bins.
 
-**The floor doesn't add up to 1,601 shops of 900 square feet.** Behind a corner, two fronts often look onto the same floor.
-Counted once, there are about 1.2 million square feet behind all the fronts. Our money numbers charge rent on 1.44 million, so
-they count too much shop rent. We haven't corrected them yet.
+On a corner, two fronts often look onto the same floor. Counted once, there are 1.13 million square feet behind all the fronts,
+or about 710 for each. That's what our money numbers charge rent on. The rest of those ground floors, about a quarter, is left
+for stairs, lifts, bins and entrances.
 
-**Starter shops.** 198 fronts have another wall of the building less than 14 feet behind them. We first wrote that this was too
-close for a shop to work. It's too close for a big one. 116 of them have at least 150 square feet, the size of room a cart
+**Starter shops.** 198 fronts have another wall of the building less than 14 feet behind them. That's too close for a big
+shop, but not for a small one. 116 of them have at least 150 square feet, the size of room a cart
 owner might move up to, so they open as starter shops, one counter deep:
 
 | | Smallest | Typical | Largest |
