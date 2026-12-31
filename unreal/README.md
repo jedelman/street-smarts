@@ -69,7 +69,7 @@ graphics card. Not tried: a graphics card, a phone, a slow connection.
 | a changed plan, from saved to standing | 3.8 s | 2.1 to 4.1 s |
 | the game's download | 61.9 MB | 40.4 MB |
 
-One run before, three after. Holding W walks. No one has tried the other keys or the mouse in a browser.
+One run before, three after. Holding W walks. The other keys and the mouse were tried a day later (see The words).
 
 **With the trees, 2026-12-31.** The same browser on the same kind of machine, but it was slower that day, so #80 ran again beside it, two runs each in a 960 by 540 window. Somewhere to stand: 11 and 13 s (10.6 and 11.5 without the trees).
 Ready for a click: 14 and 17 (13 and 15). All of it solid: 28 and 33 (19 and 28). Once it's all there, a picture takes 4.1 and 4.3 s (1.8 and 3.1), and the long one after the last step 12 and 7 (5 and 6). So in software the trees cost a
@@ -104,13 +104,15 @@ walk's own `../public/sparrow/answers.js`. So there's one place to change a word
 
 E used to turn the day here. In the web walks it touches, so now it does here too.
 
+**The words have run in a real browser,** on 2026-12-31: Chrome without a window, software drawing. The dot and the prompt are there right after the click, E opens a card and closes it, W and the mouse work with one up, the comma and the full stop turn the day, and the
+words are drawn over the game when only it fills the screen. Not tried: a graphics card, a phone, a pad, clicking the prompt, reading on through a long card, and walking off from one. Going full screen turned the view to the sky there, perhaps only
+because that browser has no real mouse. The list of keys along the top is `KeyHint` in `Config/DefaultEngine.ini`, and a test holds it to the keys the game uses.
+
 If the game's canvas has the whole screen, the words are still drawn over it, but a browser lets nobody click them there. With keys that's no matter. A phone would need the whole page full screen, and not just the game.
 
 ## Not here yet
 
-Street markings, lamps, hedges and benches. Birds and people. The assessor's photos and Street View links the web walk shows for a house, and its log of patterns met. The words haven't been tried with the real game in a browser yet: the test's
-page stands in for it, and the game's own end has only been tried on a desktop.
-
+Street markings, lamps, hedges and benches. Birds and people. The assessor's photos and Street View links the web walk shows for a house, and its log of patterns met.
 ## Measured, 2026-12-30, on a 4-core cloud machine with no graphics card
 
 - All of Ghent (1,882 buildings, the ground, 7,193 trees; 566 tiles) stands in 0.5 to 0.7 s and is solid by 1.4 s. (With the trees, 2026-12-31.)

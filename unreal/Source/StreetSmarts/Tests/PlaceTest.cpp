@@ -179,6 +179,12 @@ bool FStreetVisitorAsks::RunTest(const FString&)
 	Face(80); TestEqual(TEXT("looking away isn't leaving"), V->Touched(), B); Press(EKeys::Gamepad_FaceButton_Bottom); TestEqual(TEXT("a pad's bottom button touches too"), V->Touched(), A);
 	Hands->SetControlRotation(FRotator(80, 0, 0)); Press(EKeys::Q); TestEqual(TEXT("no other key does"), V->Touched(), A);
 	V->SetActorLocation(FVector(18000, 6000, 395)); Run(.25f); TestEqual(TEXT("they've left"), V->Touched(), Nothing); TestEqual(TEXT("for the other roof"), V->StandingOn(), B);
+
+	// The page lists the keys from a line in DefaultEngine.ini, and nothing else would notice if it went out of date
+	FString Hint; TArray<FString> Lines; TMap<FString, FString> KeyFor; GConfig->GetString(TEXT("/Script/WasmTargetPlatform.WasmTargetSettings"), TEXT("KeyHint"), Hint, GEngineIni);
+	Hint.ParseIntoArray(Lines, TEXT(";")); for (const FString& Line : Lines) { FString Key, Does; if (Line.Split(TEXT("="), &Key, &Does)) { KeyFor.Add(Does, Key); } }
+	TestEqual(TEXT("the page's list says what touches"), KeyFor.FindRef(TEXT("Read about it")), EKeys::E.GetDisplayName().ToString());
+	TestEqual(TEXT("and what turns the day"), KeyFor.FindRef(TEXT("Turn the day")), V->EarlierKey.GetDisplayName().ToString() + TEXT(" and ") + V->LaterKey.GetDisplayName().ToString().ToLower());
 	return true;
 }
 
