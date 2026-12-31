@@ -1,0 +1,135 @@
+/* The front page: the plan for Military Circle told one block at a time (village.js draws it), then the way into the walks. */
+@font-face { font-family: Gabarito; src: url(fonts/gabarito.woff2) format("woff2"); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: "Atkinson Hyperlegible Next"; src: url(fonts/atkinson-next.woff2) format("woff2"); font-weight: 200 800; font-display: swap; }
+:root {
+  --ink: #16241b; --soft: #47564c; --paper: #f8faf6; --line: #d5ddd3; --mist: #e6ebe3;
+  --garden: #1f7a3a; --garden-deep: #175e2c; --sun: #ffc531;
+  --body: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", Verdana, sans-serif;
+  --display: Gabarito, "Trebuchet MS", sans-serif;
+  --bar: 60px; --side: clamp(20px, 5vw, 64px);
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: calc(var(--bar) + 12px); }
+body { margin: 0; color-scheme: light; background: var(--paper); color: var(--ink); font: 400 17px/1.55 var(--body); }
+h1, h2, h3 { font-family: var(--display); font-weight: 700; line-height: 1.08; margin: 0; text-wrap: balance; letter-spacing: -.01em; }
+h1 { font-size: clamp(2.2rem, 1.4rem + 2.6vw, 3.6rem); }
+h2 { font-size: clamp(1.7rem, 1.4rem + 1vw, 2.2rem); }
+h3 { font-size: 1.25rem; }
+p { margin: 0; max-width: 62ch; }
+a { color: var(--garden); text-underline-offset: 3px; }
+img { display: block; width: 100%; height: auto; }
+:is(a, button, select, summary, #map):focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.go { display: inline-block; font: 700 18px/1.2 var(--display); color: #fbfdf9; background: var(--garden); padding: 14px 22px; border-radius: 10px; text-decoration: none; }
+.go:hover { background: var(--garden-deep); }
+
+.bar { position: sticky; top: 0; z-index: 5; height: var(--bar); display: flex; align-items: center; gap: 8px 28px; padding: 0 clamp(16px, 2vw, 28px); background: var(--paper); border-bottom: 1px solid var(--line); }
+.bar .name { font: 700 1.35rem/1 var(--display); color: var(--ink); text-decoration: none; letter-spacing: -.01em; padding: 11px 0; }
+.bar .says { color: var(--soft); font-size: 16px; }
+.bar nav { margin-left: auto; display: flex; align-items: center; gap: 24px; font-size: 16px; }
+.bar nav a:not(.go) { color: var(--ink); text-decoration: none; padding: 10px 0; }
+.bar nav a:not(.go):hover { text-decoration: underline; }
+.bar .go { font-size: 16px; padding: 10px 16px; border-radius: 8px; }
+
+/* The telling: a drawing that stays put, and the steps that move it. */
+.tour { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(340px, 1fr); }
+.stage { position: sticky; top: var(--bar); height: calc(100vh - var(--bar)); height: calc(100dvh - var(--bar)); overflow: hidden; background: var(--mist); }
+.stage noscript img { height: 100%; object-fit: cover; }
+#map { display: block; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; }
+#map.turning { cursor: grabbing; }
+#plan { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px 20px 76px; background: #eef3ea; opacity: 0; visibility: hidden; transition: opacity .5s, visibility .5s; }
+#plan.on { opacity: 1; visibility: visible; }
+#plan svg { width: 100%; height: 100%; }
+.tools { position: absolute; left: 14px; bottom: 14px; display: flex; gap: 6px; flex-wrap: wrap; }
+.tools[hidden] { display: none; }
+.tools button, .tools select, .card button { font: 600 16px/1 var(--body); min-width: 44px; height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: #fdfefc; color: var(--ink); cursor: pointer; }
+.tools button:hover, .card button:hover { background: #eaf3e6; }
+.tools svg { width: 20px; height: 20px; display: block; margin: auto; }
+.card { position: absolute; right: 14px; top: 14px; width: min(280px, calc(100% - 28px)); background: #fdfefc; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; font-size: 16px; line-height: 1.45; }
+.card[hidden] { display: none; }
+.card h3 { margin-bottom: 4px; }
+.card p + p { margin-top: 6px; }
+.card button { margin-top: 10px; }
+.fail { position: absolute; inset: auto 20px 80px; background: #fdfefc; padding: 12px 16px; border-radius: 8px; }
+
+.steps { padding: 0 clamp(20px, 3.2vw, 52px) 22vh; }
+.step { min-height: 92vh; display: flex; flex-direction: column; justify-content: center; gap: 16px; }
+.step:first-child { min-height: calc(100vh - var(--bar)); }
+.step .aside { font-size: 16px; color: var(--soft); }
+.step strong { font-weight: 700; }
+.step .start { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin: 6px 0; }
+.step .start span { color: var(--soft); font-size: 16px; }
+.bars { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; align-items: center; font-size: 16px; margin: 4px 0 0; }
+.bars dt { white-space: nowrap; }
+.bars dd { margin: 0; display: flex; align-items: center; gap: 8px; }
+.bars i { display: block; height: 22px; border-radius: 0 4px 4px 0; }
+.key { display: flex; flex-direction: column; gap: 6px; list-style: none; margin: 0; padding: 0; font-size: 16px; }
+.key li { display: grid; grid-template-columns: 16px 1fr; gap: 10px; }
+.key i { width: 16px; height: 16px; margin-top: 4px; border-radius: 3px; border: 1px solid rgba(22, 36, 27, .25); }
+
+/* From the drawing into the street itself. */
+.door { position: relative; background: var(--mist); }
+.door img { height: min(86vh, 60vw); object-fit: cover; object-position: 50% 62%; }
+.door > div { position: absolute; left: var(--side); bottom: 0; width: min(480px, calc(100% - 2 * var(--side))); background: var(--paper); padding: 30px 32px 8px; display: grid; gap: 14px; justify-items: start; }
+.door h2 { font-size: clamp(2rem, 1.5rem + 1.8vw, 2.9rem); }
+.door .aside { font-size: 16px; color: var(--soft); }
+
+.asks { background: var(--garden); color: #fbfdf9; margin-top: clamp(40px, 6vw, 84px); }
+.asks > div { max-width: 1240px; margin: auto; padding: clamp(56px, 8vw, 110px) var(--side); display: grid; grid-template-columns: 1fr 1fr; gap: 28px clamp(28px, 6vw, 90px); }
+.asks h2 { grid-column: 1 / -1; font-size: clamp(2rem, 1.5rem + 2vw, 3rem); }
+.asks h3 { font-size: 1.5rem; margin-bottom: 10px; }
+
+.open, .places, .made { max-width: 1240px; margin: auto; padding: clamp(56px, 7vw, 100px) var(--side) 0; }
+.open { display: grid; grid-template-columns: minmax(220px, 1fr) 2.6fr; gap: 24px 48px; align-items: start; }
+.open > div:first-child { display: grid; gap: 14px; }
+details { border-top: 1px solid var(--line); }
+details:last-of-type { border-bottom: 1px solid var(--line); }
+summary { cursor: pointer; list-style: none; display: grid; grid-template-columns: minmax(0, 1fr) 24px; gap: 2px 16px; padding: 16px 0; }
+summary::-webkit-details-marker { display: none; }
+summary b { font: 700 1.2rem/1.3 var(--display); }
+summary span { grid-column: 1; }
+summary::after { content: ""; grid-area: 1 / 2; width: 14px; height: 14px; margin: 7px 0 0 auto; background: linear-gradient(var(--ink), var(--ink)) center / 14px 2px no-repeat, linear-gradient(var(--ink), var(--ink)) center / 2px 14px no-repeat; }
+details[open] summary::after { background-size: 14px 2px, 0 0; }
+summary:hover b { text-decoration: underline; text-underline-offset: 4px; }
+details > :not(summary) { max-width: 68ch; color: var(--soft); margin: 0 40px 12px 0; }
+details > :last-child { margin-bottom: 22px; }
+details ul { padding-left: 1.2em; display: grid; gap: 8px; }
+
+.places h2 { margin-bottom: 10px; }
+.places > div { display: grid; grid-template-columns: 1.95fr 1fr; grid-template-rows: auto auto; gap: 36px clamp(24px, 3vw, 44px); margin-top: 28px; }
+.places a { color: inherit; text-decoration: none; display: grid; gap: 6px; align-content: start; }
+.places a:first-child { grid-row: 1 / 3; }
+.places a:first-child h3 { font-size: 1.7rem; }
+.places img { border-radius: 6px; margin-bottom: 8px; }
+.places a:hover h3 { text-decoration: underline; text-underline-offset: 4px; }
+.places a:hover img { filter: brightness(1.05); }
+
+.made { padding-bottom: clamp(48px, 6vw, 90px); display: grid; grid-template-columns: minmax(220px, 1fr) 2.6fr; gap: 24px 48px; }
+.made > div { display: grid; gap: 16px; }
+.made .more { display: flex; flex-wrap: wrap; gap: 0 28px; list-style: none; padding: 0; margin: 0 0 6px; }
+.made .more a { display: inline-block; padding: 8px 0; }
+.sign { font-size: 16px; color: var(--soft); }
+
+@media (max-width: 1080px) { .bar .says { display: none; } }
+@media (max-width: 860px) {
+  :root { --bar: 56px; }
+  .bar { position: static; }
+  html { scroll-padding-top: 12px; }
+  .bar nav { gap: 16px; }
+  .bar nav a.far { display: none; }
+  .tour { display: block; }
+  .stage { top: 0; height: 50vh; height: 50svh; z-index: 2; border-bottom: 1px solid var(--line); }
+  .steps { padding-bottom: 8vh; }
+  .step, .step:first-child { min-height: 62vh; justify-content: flex-start; padding: 30px 0 60px; }
+  .step:first-child { padding-top: 22px; }
+  .tools { left: 8px; bottom: 8px; }
+  .tools select { max-width: 118px; }
+  .card { position: fixed; inset: auto 8px 8px; width: auto; z-index: 3; }
+  #plan { padding: 6px 6px 58px; }
+  .door img { height: 56vh; height: 56svh; }
+  .door > div { position: static; width: auto; padding: 26px var(--side) 0; }
+  .asks > div, .open, .made, .places > div { grid-template-columns: 1fr; }
+  .places a:first-child { grid-row: auto; }
+  details > :not(summary) { margin-right: 0; }
+}
+@media (min-width: 861px) { .bar nav a.near { display: none; } }
+@media (prefers-reduced-motion: reduce) { #plan { transition: none; } }

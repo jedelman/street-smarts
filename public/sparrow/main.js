@@ -80,8 +80,8 @@ const ROOM = SITE.room || null;
 /** Whether a layer the site ties to one year (`eras.trees`, `eras.detail`) is hidden in the year shown. */
 const eraHides = (layer) => !!(ERAS && ERAS[layer] && ERAS[layer] !== era);
 const STATS = params.has("stats");
-// Hero mode: embedded in the landing page. It runs the tour as attract mode and
-// takes no input until the page hands it over ("Hop in"); see index.html's #hero.
+// Hero mode (?hero): embedded in another page. It runs the tour as attract mode and
+// takes no input until that page hands it over.
 const HERO = params.has("hero");
 let active = !HERO;
 document.body.classList.toggle("hero", HERO);
