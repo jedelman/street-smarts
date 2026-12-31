@@ -70,19 +70,20 @@ EM_JS(void, StreetSmarts_JsOpen, (), {
 	};
 	window.dispatchEvent(new Event("street-smarts-ready"));
 });
-EM_JS(void, StreetSmarts_JsSolid, (), { window.dispatchEvent(new Event("street-smarts-solid")); });
+EM_JS(void, StreetSmarts_JsSolid, (double Held, double Picture), { window.dispatchEvent(new CustomEvent("street-smarts-solid", { detail: { held: Held, picture: Picture } })); });
 
 namespace
 {
-	void OnThePage(void (*Do)(void*))
+	void OnThePage(void (*Do)(void*), void* With = nullptr)
 	{
-		if (emscripten_is_main_runtime_thread()) { Do(nullptr); }
-		else { emscripten_proxy_async(emscripten_proxy_get_system_queue(), emscripten_main_runtime_thread_id(), Do, nullptr); }
+		if (emscripten_is_main_runtime_thread()) { Do(With); }
+		else { emscripten_proxy_async(emscripten_proxy_get_system_queue(), emscripten_main_runtime_thread_id(), Do, With); }
 	}
+	struct FTook { double Held, Picture; };
 }
 void FPlaceGiven::Open() { OnThePage([](void*) { StreetSmarts_JsOpen(); }); }
-void FPlaceGiven::Solid() { OnThePage([](void*) { StreetSmarts_JsSolid(); }); }
+void FPlaceGiven::Solid(double Held, double Picture) { OnThePage([](void* With) { const TUniquePtr<FTook> Took((FTook*)With); StreetSmarts_JsSolid(Took->Held, Took->Picture); }, new FTook{ Held, Picture }); }
 #else
 void FPlaceGiven::Open() {}
-void FPlaceGiven::Solid() {}
+void FPlaceGiven::Solid(double, double) {}
 #endif

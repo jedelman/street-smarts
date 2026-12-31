@@ -50,7 +50,7 @@ private:
 	TMap<FString, TSharedPtr<FStanding>> Standing;
 	TMap<TWeakObjectPtr<const UPrimitiveComponent>, TPair<TSharedPtr<FStanding>, int32>> Whose;
 	int32 Cooking = 0;
-	double Began = 0;
+	double Began = 0, Held = 0, Picture = 0;   // of the last list: when it came, how long the game stopped for it, and how long the picture before it took, both in milliseconds
 	FString List;     // the newest one a page gave us
 	FDateTime Seen;   // when the folder's was written
 

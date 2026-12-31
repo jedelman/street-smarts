@@ -6,6 +6,7 @@
 #include "Daylight.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 
 AVisitor::AVisitor()
@@ -48,6 +49,16 @@ void AVisitor::BeginPlay()
 	Stand();
 }
 
+void AVisitor::Tick(float Seconds)
+{
+	Super::Tick(Seconds);
+	const APlayerController* Hands = GetController<APlayerController>();
+	if (!Hands || !InputEnabled()) { return; }
+	const auto Down = [Hands](const FKey& One, const FKey& Other) { return Hands->IsInputKeyDown(One) || Hands->IsInputKeyDown(Other) ? 1.f : 0.f; };
+	Forward(Down(EKeys::W, EKeys::Up) - Down(EKeys::S, EKeys::Down));
+	Right(Down(EKeys::D, EKeys::Right) - Down(EKeys::A, EKeys::Left));
+}
+
 void AVisitor::SetPace(float Speed) { GetCharacterMovement()->MaxWalkSpeed = Speed; }
 
 void AVisitor::SetupPlayerInputComponent(UInputComponent* Input)
@@ -59,10 +70,9 @@ void AVisitor::SetupPlayerInputComponent(UInputComponent* Input)
 		FInputAxisKeyBinding& Bound = Input->BindAxisKey(Key);
 		Bound.AxisDelegate.GetDelegateForManualSet().BindWeakLambda(this, [this, Sign, Move](float Value) { (this->*Move)(Value * Sign); });
 	};
-	for (const FKey& Key : { EKeys::W, EKeys::Up, EKeys::Gamepad_LeftY }) Hold(Key, 1.f, &AVisitor::Forward);
-	for (const FKey& Key : { EKeys::S, EKeys::Down }) Hold(Key, -1.f, &AVisitor::Forward);
-	for (const FKey& Key : { EKeys::D, EKeys::Right, EKeys::Gamepad_LeftX }) Hold(Key, 1.f, &AVisitor::Right);
-	for (const FKey& Key : { EKeys::A, EKeys::Left }) Hold(Key, -1.f, &AVisitor::Right);
+	// Only for things that slide or turn. Unreal takes a button here and it works, but it's a mistake to it, so the walking keys are read in Tick.
+	Hold(EKeys::Gamepad_LeftY, 1.f, &AVisitor::Forward);
+	Hold(EKeys::Gamepad_LeftX, 1.f, &AVisitor::Right);
 	Hold(EKeys::MouseX, 1.f, &AVisitor::AddControllerYawInput);
 	Hold(EKeys::MouseY, -1.f, &AVisitor::AddControllerPitchInput);
 	Hold(EKeys::Gamepad_RightX, 1.f, &AVisitor::StickYaw);
