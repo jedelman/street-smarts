@@ -415,15 +415,14 @@ city's [vendor page](https://www.norfolk.gov/2259/Food-Truck-Vendor-Program) say
 spots for new pushcarts right now, but that one can sell on private property if the owner agrees. So it matters
 who owns the squares.
 
-**The next step up is missing.** Portland, Oregon, [studied its food carts in 2008](https://www.pdxgreenloop.org/wp-content/uploads/2020/12/usp_food_cartology.pdf).
+**The next step up.** Portland, Oregon, [studied its food carts in 2008](https://www.pdxgreenloop.org/wp-content/uploads/2020/12/usp_food_cartology.pdf).
 Just over half of the owners planned to move into a storefront. The study found one that had done it, with several
 more on the way. Money was the biggest worry. It was also hard to find a storefront of the right size at the
 right time.
 
-This plan has the same gap. A cart is 28 square feet. Our numbers assume 900 for a shopfront, at about $24,300 a year in rent.
-A room 12 feet wide and 20 deep would be 240 square feet, and about $6,500 a year at the same rent per foot, though small
-rooms usually cost more per foot. Only 18 of the plan's 1,601 shopfronts are under 14 feet wide. We haven't
-changed the plan for this yet.
+A cart is 28 square feet. Our numbers assume 900 for a shopfront, at about $24,300 a year in rent. The rooms in between
+are the starter shops, below: a typical one is about 210 square feet, or $5,800 a year at the same rent per foot, though
+small rooms usually cost more per foot.
 
 **Not worked out.** Norfolk has food carts work out of a [shared licensed kitchen](https://www.norfolk.gov/2259/Food-Truck-Vendor-Program),
 and the plan doesn't have one. It needs somewhere to keep carts overnight, and more trash cans: too few was the main harm the
@@ -437,14 +436,27 @@ In the walk, come up to a shopfront and it opens: go in at the door, tap the win
 
 **The plan's.** Where the front and its door are, how wide it is, and how deep the building goes behind it. We measured all
 1,601 fronts. The typical one has a rectangle of about 910 square feet behind it, which is close to the 900 our money numbers
-assume for a shop. That's before anything is taken out for stairs, lifts or bins. On a corner, two fronts can be measuring some
-of the same floor, so the areas don't add up to a total.
+assume for a shop. That's before anything is taken out for stairs, lifts or bins.
 
-**198 fronts stay shut.** Another wall of the building is less than 14 feet behind them, too close for a shop to work.
-Most likely those would be one shop with the front next door. The plan doesn't say so yet.
+**The floor doesn't add up to 1,601 shops of 900 square feet.** Behind a corner, two fronts often look onto the same floor.
+Counted once, there are about 1.2 million square feet behind all the fronts. Our money numbers charge rent on 1.44 million, so
+they count too much shop rent. We haven't corrected them yet.
 
-**Ours.** The rooms: 1,403 of them, up to 30 feet deep, laid out by trade, with the shelves, the counter, the goods, the lamps and
-the people. A real shop would also have a back room, and the door for it is there.
+**Starter shops.** 198 fronts have another wall of the building less than 14 feet behind them. We first wrote that this was too
+close for a shop to work. It's too close for a big one. 116 of them have at least 150 square feet, the size of room a cart
+owner might move up to, so they open as starter shops, one counter deep:
+
+| | Smallest | Typical | Largest |
+|---|---|---|---|
+| Floor behind the front | 150 sq ft | 210 sq ft | 420 sq ft |
+| Rent, at the $27 a square foot our numbers use | $340 a month | $480 a month | $950 a month |
+
+Where two of them share a corner, only one could trade, so that's about 104 shops at once. Nobody has priced rooms
+this small here. The other 82 fronts stay shut. Most likely each would be one shop with the front next door.
+
+**Ours.** The rooms: 1,519 of them, up to 30 feet deep, laid out by trade, with the shelves, the counter, the goods, the lamps and
+the people. A bigger shop would also have a back room, and the door for it is there. 150 square feet as the least a shop can use is
+our guess too.
 
 The rooms aren't in the model file. The walk builds the nearest one as you come up to it (`public/sparrow/roomplan.js`,
 `public/sparrow/rooms.js`), so they add nothing to the download but the code.

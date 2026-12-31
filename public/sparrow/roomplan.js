@@ -5,6 +5,8 @@
 // metres. Pure, no three.js: rooms.js draws it, and tools/sparrow/rooms.test.mjs tests it in Node.
 
 export const CEILING = 3.0, DEEP = 9, SHALLOW = 4, NARROW = 3.4;
+// Shallower than SHALLOW it's a starter shop, one counter deep, as long as there's 150 square feet behind the front.
+export const STARTER = 150 / 10.7639;
 const DOOR_TOP = 2.24;
 
 /** What a shopfront's parts leave open, along the run (0..L): its panes, and its doorway. Null if it has no door. */
@@ -16,12 +18,12 @@ export function openingsOf(parts, at) {
 
 /**
  * The biggest room that fits behind a front `lo`..`hi` along a wall. `clear(along, out, dAlong, dOut, far)`: how far it's
- * clear from a spot behind the wall (`out` below 0 is indoors). -> { lo, hi, deep }, or null if there's no room for one.
+ * clear from a spot behind the wall (`out` below 0 is indoors). -> { lo, hi, deep, starter }, or null if there's no room for one.
  */
 export function fitRoom({ lo, hi, door }, clear) {
   const g = 0.12, inset = 0.25, back = Math.min(...[0.04, 0.27, 0.5, 0.73, 0.96].map((f) => clear(lo + (hi - lo) * f, -inset, 0, -1, DEEP + 1) + inset));
-  const deep = Math.min(DEEP, back - g);
-  if (deep < SHALLOW) return null;
+  const deep = Math.min(DEEP, back - g), starter = deep < SHALLOW;
+  if (starter && (hi - lo) * back < STARTER) return null;
   // Then sideways from the way in, at a few depths: a wall that comes in at an angle narrows it.
   const mid = (door.x0 + door.x1) / 2;
   let a = lo + g, b = hi - g;
@@ -29,7 +31,7 @@ export function fitRoom({ lo, hi, door }, clear) {
     a = Math.max(a, mid - clear(mid, -deep * f, -1, 0, mid - lo + 0.5) + g);
     b = Math.min(b, mid + clear(mid, -deep * f, 1, 0, hi - mid + 0.5) - g);
   }
-  return b - a >= NARROW && door.x0 > a && door.x1 < b ? { lo: a, hi: b, deep } : null;
+  return b - a >= NARROW && door.x0 > a && door.x1 < b ? { lo: a, hi: b, deep, starter } : null;
 }
 
 const pick = (rng, xs) => xs[Math.floor(rng() * xs.length)];
@@ -76,6 +78,12 @@ const ROOMS = {
 const PLAIN = { wall: "#e6dfcf", floor: "boards", far: "pictures", back: "pictures", keep: "boxes", on: "till", middle: "cafe", window: "pots" };
 export const TRADES = Object.keys(ROOMS);
 
+// A starter shop, one counter deep: what's on its back wall, and what there's a corner for by the window or the wall.
+const STARTERS = {
+  books: ["books"], coffee: ["cups", "stools"], bistro: ["bottles", "stools"], bakery: ["loaves", "stools"], greengrocer: ["crates"], florist: ["buckets"], wine: ["bottles"], bikes: ["tools", "bike"],
+  hardware: ["boxes"], records: ["sleeves"], tailor: ["cloth", "form"], hairdresser: ["tubes", "chair"], accountant: ["files", "seat"], architect: ["drawings", "seat"], design: ["drawings", "seat"], school: ["toys", "little"],
+};
+
 /**
  * Lay one out. `wide`, `deep`: the room. `glass`, `door`: the front's openings, in the room's x. `rng`: this shop's own.
  * -> { shapes: [{ s: "box" | "can" | "ball" | "ring", x, y, z, ..., color, solid, glow }], lamps, people: [{ x, y, z, yaw, state }],
@@ -83,6 +91,7 @@ export const TRADES = Object.keys(ROOMS);
  */
 export function layRoom({ trade, wide: W, deep: D, glass = [], door, paint = "#5a4632", rng }) {
   const T = ROOMS[trade] || PLAIN, shapes = [], people = [], lamps = [];
+  let perch = null;
   // Laid out with the way in on the low side and the counter on the high side, then turned round if it's the other way.
   const turned = (door.x0 + door.x1) / 2 > W / 2, X = (x) => (turned ? W - x : x), way = turned ? W - door.x1 : door.x0, wayTo = turned ? W - door.x0 : door.x1;
   const put = (o) => { shapes.push({ ...o, x: X(o.x) }); };
@@ -125,6 +134,8 @@ export function layRoom({ trade, wide: W, deep: D, glass = [], door, paint = "#5
   const bucket = (x, y, z) => { const h = 0.24 + rng() * 0.08, c = pick(rng, PETALS); at.can(x, y, z, 0.11, h, "#8f979c", 0.14, { solid: true }); at.ball(x, y + h + 0.05, z, 0.17, "#4f7a43", 0.7); for (let k = 0; k < 7; k++) at.ball(x + Math.cos(k * 0.9) * 0.11, y + h + 0.16 + (k % 2) * 0.06, z + Math.sin(k * 0.9) * 0.11, 0.055, c); };
   const frame = (side, u, y, su, sy, c) => { const p = against(side); p.box(u, y, 0.02, su, sy, 0.03, iron); p.box(u, y + 0.03, 0.035, su - 0.06, sy - 0.06, 0.012, "#f0e9da"); p.box(u, y + sy * 0.3, 0.043, su * 0.5, sy * 0.38, 0.008, c); };
   const bike = (p, u, y, v, c) => { for (const s of [-0.5, 0.5]) p.ring(u + s, y + 0.33, v, 0.32, 0.022, "#1d1f22"); p.box(u - 0.08, y + 0.72, v, 0.72, 0.035, 0.035, c); p.box(u + 0.02, y + 0.3, v, 0.5, 0.035, 0.035, c); p.box(u - 0.2, y + 0.33, v, 0.035, 0.5, 0.035, c); p.box(u + 0.34, y + 0.33, v, 0.035, 0.56, 0.035, c); p.box(u - 0.2, y + 0.84, v, 0.24, 0.05, 0.12, "#4a2f1e"); p.box(u + 0.34, y + 0.88, v, 0.05, 0.03, 0.46, "#1d1f22"); };
+
+  if (D < SHALLOW) { starterShop(); return finish(); }
 
   // ---- the walls
   const farTo = D - 0.42, farFrom = way < 1.0 ? 1.35 : 0.65, high = T.high || 2.1;
@@ -170,6 +181,12 @@ export function layRoom({ trade, wide: W, deep: D, glass = [], door, paint = "#5
     } else if (kind === "drawings") for (let u = farFrom + 0.5; u < farTo - 0.3; u += 0.95) frame("far", u, 1.15 + rng() * 0.2, 0.75, 0.95, pick(rng, trade === "school" ? BRIGHT : ["#7a8f9a", "#2b4a7a", "#a8643a"]));
     else for (let u = farFrom + 0.6; u < farTo - 0.4; u += 1.5) frame("far", u, 1.3, 0.8, 0.6, pick(rng, CLOTH));
   };
+  /** Tools hung along the back, over a bench. */
+  function tools(u0, u1, bench = 0.6) {
+    const p = against("back");
+    p.box((u0 + u1) / 2, 0.95, 0.02, u1 - u0, 1.3, 0.03, "#c9a872"); for (let u = u0 + 0.15; u < u1 - 0.1; u += 0.2) for (const y of [1.1, 1.62]) { const h = 0.2 + rng() * 0.22; p.box(u, y, 0.05, 0.035, h, 0.025, pick(rng, ["#8a2b1f", "#2b2d31", "#8b6a45"])); p.box(u, y + h, 0.05, 0.05 + rng() * 0.09, 0.06, 0.03, "#8f979c"); }
+    if (bench) { p.box((u0 + u1) / 2, 0.82, bench / 2, u1 - u0, 0.06, bench, wood, { solid: true }); for (const u of [u0 + 0.05, u1 - 0.05]) p.box(u, 0, bench / 2, 0.07, 0.82, bench - 0.1, wood); }
+  }
   function sleeves(side, u0, u1, y0 = 0.95) {
     const p = against(side);
     for (let y = y0; y < 2.3; y += 0.42) { p.box((u0 + u1) / 2, y - 0.03, 0.05, u1 - u0, 0.02, 0.08, wood); for (let u = u0 + 0.22; u < u1 - 0.15; u += 0.4) { const c = pick(rng, [...BRIGHT, ...SPINES]); p.box(u, y, 0.045, 0.32, 0.32, 0.015, c); p.box(u, y + 0.08, 0.056, 0.16, 0.16, 0.008, pick(rng, [...BRIGHT, "#1d1f22"])); } }
@@ -181,7 +198,7 @@ export function layRoom({ trade, wide: W, deep: D, glass = [], door, paint = "#5
     p.box(0.75, 0, 0.03, 0.96, 2.12, 0.05, wood); p.box(0.75, 0, 0.055, 0.82, 2.04, 0.04, paint); p.ball(1.06, 1.02, 0.1, 0.035, "#b8913f");
     if (GOODS[kind]) return shelves("back", u0, u1, kind, high);
     if (kind === "sleeves") sleeves("back", u0, u1);
-    else if (kind === "tools") { p.box((u0 + u1) / 2, 0.95, 0.02, u1 - u0, 1.3, 0.03, "#c9a872"); for (let u = u0 + 0.15; u < u1 - 0.1; u += 0.2) for (const y of [1.1, 1.62]) { const h = 0.2 + rng() * 0.22; p.box(u, y, 0.05, 0.035, h, 0.025, pick(rng, ["#8a2b1f", "#2b2d31", "#8b6a45"])); p.box(u, y + h, 0.05, 0.05 + rng() * 0.09, 0.06, 0.03, "#8f979c"); } p.box((u0 + u1) / 2, 0.82, 0.3, u1 - u0, 0.06, 0.6, wood, { solid: true }); for (const u of [u0 + 0.05, u1 - 0.05]) p.box(u, 0, 0.3, 0.07, 0.82, 0.5, wood); }
+    else if (kind === "tools") tools(u0, u1);
     else if (kind === "mirror") { p.box((u0 + u1) / 2, 0.15, 0.03, Math.min(1.3, u1 - u0), 2.1, 0.05, "#b8913f"); p.box((u0 + u1) / 2, 0.22, 0.06, Math.min(1.3, u1 - u0) - 0.12, 1.96, 0.02, "#c9d6da"); }
     else for (let u = u0 + 0.5; u < u1 - 0.2; u += 1.1) frame("back", u, 1.2, 0.8, kind === "drawings" ? 1.0 : 0.65, pick(rng, trade === "school" ? BRIGHT : CLOTH));
   };
@@ -232,34 +249,79 @@ export function layRoom({ trade, wide: W, deep: D, glass = [], door, paint = "#5
   });
   if (T.floor !== "tiles" && T.floor !== "stone" && room > 0.5) at.box(mx, 0.004, D * 0.55, Math.min(1.9, room + 0.9), 0.012, D * 0.5, pick(rng, ["#7a3b32", "#3d4f5a", "#7a6a45"]), { rug: true });
 
-  // ---- the window: a ledge behind each pane, with what they sell on it
-  for (const q of glass) {
-    const a = turned ? W - q.x1 : q.x0, b = turned ? W - q.x0 : q.x1, w = b - a - 0.06, m = (a + b) / 2;
-    if (w < 0.5 || q.y0 < 0.3 || (m > way - 0.3 && m < wayTo + 0.3)) continue; // a sidelight by the door
-    const top = Math.max(0.3, q.y0 - 0.06);
-    at.box(m, 0, 0.36, w, top, 0.44, wood, { solid: true });
-    const p = { box: (u, y, v, su, sy, sv, c) => at.box(u, y, 0.36, su, sy, Math.min(0.3, sv), c), can: (u, y, v, ...r) => at.can(u, y, 0.36, ...r), ball: (u, y, v, ...r) => at.ball(u, y, 0.36, ...r) };
-    const kind = T.window;
-    if (GOODS[kind]) { for (let u = a + 0.15; u < b - 0.1; u += GOODS[kind].every * (kind === "books" ? 1.1 : 1.35)) if (rng() < 0.85) GOODS[kind].put(p, u, top, 0, 0.34, rng); }
-    else if (T.window === "crates") for (let u = a + 0.32; u < b - 0.2; u += 0.62) tray(u, top, 0.36, 0.56, 0.4, FRUIT, 0.05);
-    else if (T.window === "buckets") for (let u = a + 0.25; u < b - 0.15; u += 0.42) bucket(u, top, 0.36);
-    else if (T.window === "sleeves") for (let u = a + 0.25; u < b - 0.2; u += 0.45) { at.box(u, top, 0.36, 0.32, 0.32, 0.02, pick(rng, BRIGHT)); at.box(u, top + 0.09, 0.34, 0.15, 0.15, 0.02, "#1d1f22"); }
-    else if (T.window === "model") for (let u = a + 0.25; u < b - 0.2; u += 0.3) at.box(u, top, 0.36, 0.2, 0.1 + rng() * 0.3, 0.2, "#f6f2e8");
-    else if (T.window === "rail") { at.can(m, top, 0.36, 0.13, 0.4, pick(rng, CLOTH), 0.19); at.can(m, top + 0.4, 0.36, 0.19, 0.24, pick(rng, CLOTH), 0.13); }
-    else if (T.window === "bike" && w > 1.5) bike({ ring: (u, y, v, r, tt, c) => at.ring(u, y, 0.36, r, tt, c), box: (u, y, v, su, sy, sv, c) => at.box(u, y, 0.36, su, sy, sv, c) }, m, top, 0, "#c23f2a");
-  }
-  // The door, standing open against the wall beside it.
-  at.box(way > 0.62 ? way - 0.03 : wayTo + 0.03, 0.01, 0.12 + (wayTo - way) / 2, 0.05, DOOR_TOP - 0.04, wayTo - way - 0.02, door.color || paint);
-
-  // ---- the lamps
-  const n = Math.max(2, Math.round(D / 2.6)), shade = pick(rng, [iron, "#2f4a3a", "#b8913f", "#8a2b1f"]);
-  for (let k = 0; k < n; k++) {
-    const z = ((k + 0.5) * D) / n, x = W * 0.46;
-    at.box(x, 2.34, z, 0.015, CEILING - 2.34, 0.015, iron); at.can(x, 2.16, z, 0.2, 0.18, shade, 0.05); at.ball(x, 2.16, z, 0.065, "#ffe9bd", 1, { glow: 1.2 });
-    lamps.push([X(x), 2.1, z]);
-  }
   // Where you come in to look round: the back end of the counter, facing the street.
-  const perch = { x: X(cx), y: ch, z: cz1 - 0.3 };
-  perch.yaw = Math.atan2(W / 2 - perch.x, 0 - perch.z);
-  return { shapes, lamps, people: people.slice(0, 3), perch, wall: T.wall, floor: T.floor, dim: T.dim || 1, trade };
+  stand(cx, ch, cz1 - 0.3, W / 2);
+  return finish();
+
+  /** Where you come in to look round, up on the counter, facing `tx`, `tz`. */
+  function stand(x, y, z, tx, tz = 0) { perch = { x: X(x), y, z }; perch.yaw = Math.atan2(X(tx) - perch.x, tz - perch.z); }
+
+  /** One counter deep: it stands across the end away from the door, the shelves run along the back, and the floor between is yours. */
+  function starterShop() {
+    const [kind, extra] = STARTERS[trade] || ["boxes"], thin = D < 2.2, sd = thin ? 0.2 : 0.3, cw = 0.5, cx = W - 0.85 - cw / 2, ch = trade === "school" ? 0.8 : 1.0;
+    const cz0 = 0.62, cz1 = D < 2.4 ? D - 0.04 : D - 0.66, cl = cz1 - cz0, edge = cx - cw / 2, p = against("back"); // deep enough, and there's a way round it; if not, the top lifts
+    const u0 = 0.12, u1 = edge - (D < 2.4 ? 0.3 : 0.6), mid = (u0 + u1) / 2, len = u1 - u0;
+    // Behind the counter.
+    if (T.keep === "sleeves") sleeves("keep", 0.7, D - 0.1, 1.0); else shelves("keep", 0.7, D - 0.05, T.keep, 2.1, 0.22);
+    // Along the back.
+    if (GOODS[kind]) shelves("back", u0, u1, kind, T.high || 2.1, sd);
+    else if (kind === "crates" || kind === "buckets") {
+      const n = Math.max(2, Math.floor(len / 0.62)), deep = thin ? 0.3 : 0.42;
+      p.box(mid, 0, deep / 2, len, 0.62, deep, wood, { solid: true });
+      for (let k = 0; k < n; k++) { const u = u0 + ((k + 0.5) * len) / n; if (kind === "crates") tray(u, 0.62, D - deep / 2, len / n - 0.05, deep - 0.05, FRUIT, 0.05); else bucket(u, 0.62, D - deep / 2); }
+      for (const y of [1.32, 1.74]) { const G = GOODS[kind === "crates" ? "jars" : "pots"]; if (kind === "buckets" && y > 1.5) continue; p.box(mid, y - 0.03, sd / 2, len, 0.03, sd, wood); for (let u = u0 + 0.2; u < u1 - 0.1; u += G.every) if (rng() < 0.9) G.put(p, u, y, sd * 0.55, sd, rng); }
+    } else if (kind === "sleeves") sleeves("back", u0, u1);
+    else if (kind === "tools") tools(u0, u1, 0);
+    else for (let u = u0 + 0.5; u < u1 - 0.3; u += 0.95) frame("back", u, 1.1, 0.75, 0.95, pick(rng, trade === "school" ? BRIGHT : ["#7a8f9a", "#2b4a7a", "#a8643a"]));
+    // The counter, with its keeper behind it.
+    at.box(cx, 0, cz0 + cl / 2, cw - 0.08, ch - 0.05, cl - 0.06, paint); at.box(cx, ch - 0.05, cz0 + cl / 2, cw, 0.05, cl, pale); at.box(cx, 0, cz0 + cl / 2, cw, ch, cl, null, { solid: true });
+    for (let k = 0, n = Math.max(1, Math.round(cl / 0.7)); k < n; k++) at.box(cx - cw / 2 + 0.03, 0.12, cz0 + ((k + 0.5) * cl) / n, 0.02, ch - 0.3, cl / n - 0.14, "#f0e6d0");
+    at.box(cx + 0.08, ch, cz0 + 0.2, 0.26, 0.13, 0.28, iron); at.box(cx + 0.05, ch + 0.13, cz0 + 0.2, 0.04, 0.17, 0.24, "#5b6670");
+    if (T.on === "espresso" && cl > 1.8) { at.box(cx + 0.05, ch, cz0 + 0.68, 0.38, 0.4, 0.5, "#b9bfc3", { solid: true }); at.box(cx + 0.05, ch + 0.4, cz0 + 0.68, 0.42, 0.04, 0.54, iron); }
+    someone(W - 0.52, cz0 + 0.24, cx - 1, cz0 + 0.24, "talk");
+    // A corner for something else, on the side of the door away from the counter, or under the window.
+    const nook = way - 0.12; // how much wall there is before the door
+    if (extra === "stools") for (const q of glass) { const a = turned ? W - q.x1 : q.x0, b = turned ? W - q.x0 : q.x1; if (D < 2.2 || b > edge - 0.1) continue; for (let u = a + 0.35; u < b - 0.2; u += 0.62) { at.can(u, 0, 0.84, 0.15, 0.03, iron); at.can(u, 0.03, 0.84, 0.025, 0.55, iron); at.can(u, 0.58, 0.84, 0.16, 0.05, wood, 0.16, { solid: true }); } }
+    else if (extra === "bike" && len > 1.9) bike(p, mid, 0.02, thin ? 0.24 : 0.3, "#2f7a8a");
+    else if (extra === "form" && nook > 0.6 && D > 2) { at.can(0.4, 0, D * 0.5, 0.19, 0.03, iron); at.can(0.4, 0.03, D * 0.5, 0.02, 0.75, iron); at.can(0.4, 0.78, D * 0.5, 0.13, 0.35, "#e2d3b8", 0.18, { solid: true }); at.can(0.4, 1.13, D * 0.5, 0.18, 0.22, "#e2d3b8", 0.12); }
+    else if (extra === "chair" && nook > 1 && D > 2.4) { at.box(0.6, 0.41, D * 0.5, 0.5, 0.1, 0.5, "#1d1f22", { solid: true }); at.can(0.6, 0.05, D * 0.5, 0.04, 0.36, "#8f979c"); at.can(0.6, 0, D * 0.5, 0.22, 0.05, iron); at.box(0.84, 0.5, D * 0.5, 0.08, 0.5, 0.48, "#1d1f22"); at.box(0.03, 0.95, D * 0.5, 0.03, 1.1, 0.75, "#b8913f"); at.box(0.05, 1.0, D * 0.5, 0.01, 1.0, 0.66, "#c9d6da"); }
+    else if (extra === "seat" && nook > 0.9 && D > 2) seat(0.4, D * 0.52, 1, 0);
+    else if (extra === "little" && nook > 1.3 && D > 2.4) { at.can(0.75, 0.46, D * 0.5, 0.36, 0.04, pick(rng, BRIGHT), 0.36, { solid: true }); at.can(0.75, 0, D * 0.5, 0.05, 0.46, pale); for (const a of [0.6, 2.7, 4.7]) at.can(0.75 + Math.cos(a) * 0.52, 0, D * 0.5 + Math.sin(a) * 0.52, 0.13, 0.27, pick(rng, BRIGHT), 0.13); }
+    if (nook > 0.5 && extra !== "chair") for (let z = 1.45; z < D - sd - 0.35; z += 0.9) frame("far", z, 1.3, 0.55, 0.7, pick(rng, CLOTH));
+    // Somebody looking along the shelves, if there's room to get by.
+    if (D > 2.5) { const x = Math.max(u0 + 0.5, Math.min(way - 0.35, u1 - 1.6)), z = D - sd - 0.42; if (!shapes.some((q) => q.solid && Math.abs(q.x - X(x)) < (q.sx || q.r * 2) / 2 + 0.2 && Math.abs(q.z - z) < (q.sz || q.r * 2) / 2 + 0.2 && q.y < 1)) someone(x, z, x + 0.2, D, "talk"); }
+    // Halfway along the counter, or it's all back wall behind you, and looking down the room past the door.
+    stand(cx, ch, Math.max(cz0 + 0.55, Math.min(cz1 - 0.26, T.on === "espresso" && cl > 1.8 ? 9 : D * 0.6)), (way + wayTo) / 2, D * 0.25);
+  }
+
+  /** The window, the door and the lamps, which every shop has. */
+  function finish() {
+    // ---- the window: a ledge behind each pane, with what they sell on it
+    for (const q of glass) {
+      const a = turned ? W - q.x1 : q.x0, b = turned ? W - q.x0 : q.x1, w = b - a - 0.06, m = (a + b) / 2;
+      if (w < 0.5 || q.y0 < 0.3 || (m > way - 0.3 && m < wayTo + 0.3)) continue; // a sidelight by the door
+      const top = Math.max(0.3, q.y0 - 0.06);
+      at.box(m, 0, 0.36, w, top, 0.44, wood, { solid: true });
+      const p = { box: (u, y, v, su, sy, sv, c) => at.box(u, y, 0.36, su, sy, Math.min(0.3, sv), c), can: (u, y, v, ...r) => at.can(u, y, 0.36, ...r), ball: (u, y, v, ...r) => at.ball(u, y, 0.36, ...r) };
+      const kind = T.window;
+      if (GOODS[kind]) { for (let u = a + 0.15; u < b - 0.1; u += GOODS[kind].every * (kind === "books" ? 1.1 : 1.35)) if (rng() < 0.85) GOODS[kind].put(p, u, top, 0, 0.34, rng); }
+      else if (T.window === "crates") for (let u = a + 0.32; u < b - 0.2; u += 0.62) tray(u, top, 0.36, 0.56, 0.4, FRUIT, 0.05);
+      else if (T.window === "buckets") for (let u = a + 0.25; u < b - 0.15; u += 0.42) bucket(u, top, 0.36);
+      else if (T.window === "sleeves") for (let u = a + 0.25; u < b - 0.2; u += 0.45) { at.box(u, top, 0.36, 0.32, 0.32, 0.02, pick(rng, BRIGHT)); at.box(u, top + 0.09, 0.34, 0.15, 0.15, 0.02, "#1d1f22"); }
+      else if (T.window === "model") for (let u = a + 0.25; u < b - 0.2; u += 0.3) at.box(u, top, 0.36, 0.2, 0.1 + rng() * 0.3, 0.2, "#f6f2e8");
+      else if (T.window === "rail") { at.can(m, top, 0.36, 0.13, 0.4, pick(rng, CLOTH), 0.19); at.can(m, top + 0.4, 0.36, 0.19, 0.24, pick(rng, CLOTH), 0.13); }
+      else if (T.window === "bike" && w > 1.5) bike({ ring: (u, y, v, r, tt, c) => at.ring(u, y, 0.36, r, tt, c), box: (u, y, v, su, sy, sv, c) => at.box(u, y, 0.36, su, sy, sv, c) }, m, top, 0, "#c23f2a");
+    }
+    // The door, standing open against the wall beside it.
+    at.box(way > 0.62 ? way - 0.03 : wayTo + 0.03, 0.01, 0.12 + (wayTo - way) / 2, 0.05, DOOR_TOP - 0.04, wayTo - way - 0.02, door.color || paint);
+
+    // ---- the lamps
+    const small = D < SHALLOW, n = Math.max(2, Math.round((small ? W : D) / 2.6)), shade = pick(rng, [iron, "#2f4a3a", "#b8913f", "#8a2b1f"]);
+    for (let k = 0; k < n; k++) {
+      const z = small ? D * 0.5 : ((k + 0.5) * D) / n, x = small ? ((k + 0.5) * W) / n : W * 0.46; // down the room, whichever way it's long
+      at.box(x, 2.34, z, 0.015, CEILING - 2.34, 0.015, iron); at.can(x, 2.16, z, 0.2, 0.18, shade, 0.05); at.ball(x, 2.16, z, 0.065, "#ffe9bd", 1, { glow: 1.2 });
+      lamps.push([X(x), 2.1, z]);
+    }
+    return { shapes, lamps, people: people.slice(0, 3), perch, wall: T.wall, floor: T.floor, dim: T.dim || 1, trade };
+  }
 }
