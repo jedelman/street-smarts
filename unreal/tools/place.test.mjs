@@ -109,6 +109,13 @@ test("a browser cuts the same place, hands it over once, and then only what chan
   t.diagnostic(`where a picture takes 700 ms: ${few.steps} steps, everything after ${few.solid} ms`);
 });
 
+test("a place without its crowns file still has every tree, and one that only failed to load isn't taken for missing", async () => {
+  const without = (error) => ({ read: (f) => { if (f === "trees.bin") throw error; return readFileSync(path.join(site, f)); }, has: (f) => !f.startsWith("trees_"), give: (f, b) => grown.set(f, b) }), grown = new Map();   // only the trees are cut
+  const so = await cut(without(Object.assign(new Error("404"), { missing: true }))), many = (from) => [...from].filter(([f]) => f.startsWith("trees_")).map(([, bytes]) => Buffer.from(bytes)).reduce((sum, b) => sum + JSON.parse(b.subarray(8, 8 + b.readUInt32LE(4))).who.length, 0);
+  assert.equal(many(grown), many(tiles)); const squares = (l) => l.tiles.map((t) => t.key).filter((k) => k.startsWith("trees_")); assert.deepEqual(squares(so), squares(list));
+  await assert.rejects(cut(without(new Error("the network went away"))), /went away/);
+});
+
 test("nothing a packed game points at is left out behind the packer's back", () => {
   // DefaultPakFileRules.ini is read after Unreal has checked what points at what. An asset taken out there stops the packed game as it opens, and nothing says so before.
   const rules = readFileSync(new URL("../Config/DefaultPakFileRules.ini", import.meta.url), "utf8").match(/^\+Files=.*$/gm); assert.ok(rules?.length);

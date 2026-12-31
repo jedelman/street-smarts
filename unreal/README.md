@@ -68,6 +68,10 @@ graphics card. Not tried: a graphics card, a phone, a slow connection.
 
 One run before, three after. Holding W walks. No one has tried the other keys or the mouse in a browser.
 
+**With the trees, 2026-12-31.** The same browser on the same kind of machine, but it was slower that day, so #80 ran again beside it, two runs each in a 960 by 540 window. Somewhere to stand: 11 and 13 s (10.6 and 11.5 without the trees).
+Ready for a click: 14 and 17 (13 and 15). All of it solid: 28 and 33 (19 and 28). Once it's all there, a picture takes 4.1 and 4.3 s (1.8 and 3.1), and the long one after the last step 12 and 7 (5 and 6). So in software the trees cost a
+lot to draw. On our own desktop build, also in software, the leaves are only about a tenth of a picture, so we don't know what a graphics card will say. The leaves have their colors, and they sway.
+
 The place is another 19 MB as `serve.mjs` sends it, or about 5.4 zipped, as a real site would. The program is 26.7 of the 40.4, and that was squeezed lightly, to save time. Squeezed fully it's 15.7, so the game would be
 about 29 MB. That's a sum, not a measurement.
 

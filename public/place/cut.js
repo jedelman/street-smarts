@@ -19,7 +19,12 @@ const AHEAD = 8;     // files asked for before they're needed, so a page isn't w
  *  there's enough to stand in, with the list so far. last is the list from the time before, if there was one. code marks the drawing code, so a change to it draws everything again.
  *  rest() is called between tiles, for a page with frames to draw. */
 export async function cut({ read, has, give, last = null, code = "", near = () => {}, rest = () => {} }) {
-  const [planned, model, crowns] = await Promise.all([read("buildings.json"), read("model.glb"), Promise.resolve(read("site.json")).then((site) => { const { crowns } = JSON.parse(new TextDecoder().decode(site)); return crowns ? read(crowns) : null; })]);
+  // Without its crowns file a site still has trees, grown by their habits, as in the web walk. But only if the file isn't there: if it just didn't come this time, every tree would change its shape.
+  const shapes = async () => {
+    const { crowns } = JSON.parse(new TextDecoder().decode(await read("site.json"))); if (!crowns) return null;
+    try { return await read(crowns); } catch (e) { if (!e.missing && e.code !== "ENOENT") throw e; console.warn(`[place] ${e.message}. Growing the trees by their habits`); return null; }
+  };
+  const [planned, model, crowns] = await Promise.all([read("buildings.json"), read("model.glb"), shapes()]);
   const plan = JSON.parse(new TextDecoder().decode(planned)), land = heading(model), about = land.gltf.nodes[0].extras.streetSmarts;
   const source = about.fields.indexOf("source"), name = (i) => about.strings[about.elements[i]?.[source]] ?? "", tiles = [];
   const views = land.gltf.nodes.filter((n) => n.extras?.waypoint && n.extras.look).map((n) => ({ title: n.extras.title, at: n.translation, look: n.extras.look }));

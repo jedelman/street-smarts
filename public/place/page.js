@@ -11,7 +11,7 @@ import { cut } from "./cut.js";
 const asked = new URLSearchParams(location.search), site = new URL(`../sites/${asked.get("site") ?? "ghent-streets"}/`, import.meta.url);
 const seen = (window.streetSmarts = []), waiting = new Map(), standing = new Map(), keyOf = (file) => file.split(".")[0];   // tiles cut and not handed over yet, and what the game was last told to stand up: key -> file
 const ready = new Promise((go) => { if (window.streetSmartsGive) go(); else window.addEventListener("street-smarts-ready", go, { once: true }); });
-const fetched = async (url, how) => { const r = await fetch(url, how); if (!r.ok) throw new Error(`${r.status} for ${url.pathname}`); return r; };
+const fetched = async (url, how) => { const r = await fetch(url, how); if (!r.ok) throw Object.assign(new Error(`${r.status} for ${url.pathname}`), { missing: r.status === 404 }); return r; };
 // The plan and the model keep their names when they change, so ask whether they have. A tile's name changes with it, so what's kept is always right.
 const ALWAYS = ["buildings.json", "model.glb"], read = async (name) => new Uint8Array(await (await fetched(new URL(name, site), { cache: name.startsWith("tiles/") ? "default" : "no-cache" })).arrayBuffer());
 // The game draws from this thread, so stop for it between tiles, but not for longer than it takes. A page nobody is looking at gets no frames.
@@ -32,12 +32,12 @@ async function bring() {
     near: (so) => { if (first) { enough = { many: waiting.size, so }; wake(); } },
   }).then((l) => { list = l; step.tiles = l.tiles.length; step.cutting = took(); }, (e) => { wrong = e; }).then(() => wake());
   const until = async (so) => { while (!wrong && !so()) await new Promise((go) => { wake = go; }); if (wrong) throw wrong; };
-  const give = (name, what) => { if (!window.streetSmartsGive(name, what)) throw new Error(`the game wouldn't take ${name}`); };
+  const give = (name, what) => { const at = performance.now(); if (!window.streetSmartsGive(name, what)) throw new Error(`the game wouldn't take ${name}`); step.handing += performance.now() - at; };   // only the handing: tiles are still being cut in between
 
   try {
     await until(() => list || enough); await ready;
     for (let done = false; !done;) {
-      const now = performance.now(), nearby = step.steps === 0 && enough ? enough.many : 0; let many = 0, bytes = 0;
+      const nearby = step.steps === 0 && enough ? enough.many : 0; let many = 0, bytes = 0;
       for (const [file, what] of waiting) {
         if (many && many >= nearby && bytes + what.length > room) break;
         if (!list || list.tiles.some((t) => t.file === file)) { give(file, what); standing.set(keyOf(file), file); many++; bytes += what.length; }
@@ -47,14 +47,14 @@ async function bring() {
       const solid = new Promise((go) => window.addEventListener("street-smarts-solid", go, { once: true })).then((e) => pace(bytes, e.detail ?? {}));
       // The list goes last, when the game has everything it names. What it doesn't name is taken away, so until all of it has come it names what's standing.
       give("place.json", new TextEncoder().encode(JSON.stringify(done ? list : { ...(list ?? enough.so), tiles: [...standing].map(([key, file]) => ({ key, file })) })));
-      step.steps++; step.bytes += bytes; step.handing += Math.round(performance.now() - now);
+      step.steps++; step.bytes += bytes;
       if (step.near == null && first) solid.then(() => { step.near = took(); console.log(`[place] somewhere to stand after ${step.near} ms`); });
       if (done) solid.then(() => { step.solid = took(); console.log(`[place] all of it solid after ${step.solid} ms`); });
       else { await solid; await until(() => list || [...waiting.values()].reduce((sum, what) => sum + what.length, 0) >= LEAST); }
     }
   } finally { await cutting; }
   standing.clear(); for (const t of list.tiles) standing.set(t.key, t.file);   // the game forgets what's left the list
-  last = list; seen.push(step);
+  last = list; step.handing = Math.round(step.handing); seen.push(step);
   console.log(`[place] ${step.cut} of ${step.tiles} tiles cut in ${step.cutting} ms, ${(step.bytes / 1e6).toFixed(1)} MB handed over in ${step.steps} steps`);
 }
 
