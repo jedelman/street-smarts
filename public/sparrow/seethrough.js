@@ -16,6 +16,12 @@ export const see = {
   uSeeOn: { value: 0 },
   uSeeNear: { value: new THREE.Vector2(0.35, 0.9) }, // metres from the lens: anything nearer than the first is gone, past the second all there
   uSeeLow: { value: -1e3 }, // metres above the sparrow's head: what's lower than this never thins (a room's thresholds and steps; off by default)
+  // The open shop's front (rooms.js): what's within these rectangles of its wall isn't there. The first is its doorway.
+  uCutOn: { value: 0 }, // 0 to 1: how far it has opened
+  uCutN: { value: 0 },
+  uCutFrom: { value: new THREE.Matrix4() }, // from view space to the front's own: x along it, y up from the floor, z in
+  uCutRects: { value: Array.from({ length: 10 }, () => new THREE.Vector4()) }, // middle x, middle y, half width, half height
+  uCutRoom: { value: new THREE.Vector3() }, // the room behind it: how wide, how high, how deep; nothing else of the model stands in it
   uSeeR: { value: Math.tan(THREE.MathUtils.degToRad(17)) }, // the clear circle's angular radius
 };
 
@@ -48,8 +54,31 @@ if (uSeeOn > 0.5) {
 }
 `;
 
-/** Make a material see-through (idempotent; chains any onBeforeCompile it already has). */
-export function seeThrough(material) {
+// The wall, the painted pane and the shut door, gone where the shop is open; its piers, sills and sign stand out from the wall, and stay.
+const CUT_VARS = `
+uniform float uCutOn;
+uniform int uCutN;
+uniform mat4 uCutFrom;
+uniform vec4 uCutRects[10];
+uniform vec3 uCutRoom;
+`;
+const CUT = `
+if (uCutOn > 0.0) {
+  vec3 cutP = (uCutFrom * vec4(vSeeView, 1.0)).xyz;
+  if (cutP.z > 0.12 && cutP.y > -1.0 && all(lessThan(cutP, uCutRoom.xyz)) && cutP.x > 0.0 && seeNoise(gl_FragCoord.xy) < uCutOn) discard;
+  if (cutP.z > -0.14 && cutP.z < 0.3 && cutP.y > -0.4 && cutP.y < 3.0) for (int i = 0; i < 10; i++) {
+    if (i >= uCutN) break;
+    vec2 cutD = abs(cutP.xy - uCutRects[i].xy) - uCutRects[i].zw;
+    if (cutD.x < 0.0 && cutD.y < (i == 0 ? 0.04 : 0.0) && (i == 0 || cutP.z > -0.048) && seeNoise(gl_FragCoord.xy) < uCutOn) discard;
+  }
+}
+`;
+
+/**
+ * Make a material see-through (idempotent; chains any onBeforeCompile it already has). `cut`: an open shop's front opens in it,
+ * and its room clears it away. `thin`: it thins out where it's between you and the camera (the ground never does).
+ */
+export function seeThrough(material, { cut = true, thin = true } = {}) {
   if (!material || material.userData.see) return material;
   material.userData.see = true;
   const prev = material.onBeforeCompile;
@@ -61,11 +90,11 @@ export function seeThrough(material) {
       .replace("#include <common>", `#include <common>${VERT}`)
       .replace("#include <project_vertex>", "#include <project_vertex>\nvSeeView = mvPosition.xyz;");
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", `#include <common>${FRAG}`)
-      .replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>${TEST}`);
+      .replace("#include <common>", `#include <common>${FRAG}${cut ? CUT_VARS : ""}`)
+      .replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>${cut ? CUT : ""}${thin ? TEST : ""}`);
   };
   // Programs are cached by this key: keep the material's own (its onBeforeCompile's source) and mark ours.
-  material.customProgramCacheKey = () => `${key}|see1`;
+  material.customProgramCacheKey = () => `${key}|see${cut ? 2 : 1}${thin ? "" : "g"}`;
   material.needsUpdate = true;
   return material;
 }
