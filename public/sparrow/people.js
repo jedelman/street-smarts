@@ -82,8 +82,9 @@ const SIZES = [[1, 0.34], [2, 0.4], [3, 0.17], [4, 0.09]];
  * of the walkers have wheels: about 2 in 100 use a wheelchair, near the 1.7% of US adults who use a wheelchair or scooter
  * (2017 National Household Travel Survey). How many pull a shopping trolley or push a stroller is ours.
  * shops (optional): the shops on wheels (shopcarts.js): each has someone to keep it, and people walk up to those that are open.
+ * indoors (optional): rooms.js's places for the people in whichever shop is open ({ x, y, z, yaw, state }); far off when none is.
  */
-export function buildPeople(scene, { benches, spots, groups, count, rng, clearLine, groundAt, route = null, keepTo = null, rolling = null, shops = [] }) {
+export function buildPeople(scene, { benches, spots, groups, count, rng, clearLine, groundAt, route = null, keepTo = null, rolling = null, shops = [], indoors = [] }) {
   // Seats: two per bench, a little back from the seat's middle.
   const seats = [];
   for (const b of benches) {
@@ -170,6 +171,7 @@ export function buildPeople(scene, { benches, spots, groups, count, rng, clearLi
     people.push(p);
     for (const q of s.stands.slice(0, Math.floor(rng() * 3))) { const c = alone.pop(); if (c) { c.pos.set(q.x, q.y, q.z); c.yaw = q.yaw; stop(c, q); } }
   }
+  for (const s of indoors) { const p = makePerson(); p.keeps = s; people.push(p); }
   const n = people.length;
   // Wheels: they keep to smooth ground all the way.
   const kits = { chair: [], trolley: [], stroller: [] };
@@ -336,7 +338,7 @@ export function buildPeople(scene, { benches, spots, groups, count, rng, clearLi
     people,
     /** Others standing in person i's group (talkers by the same marker), nearest first. */
     groupOf(i) {
-      const p = people[i], shop = (q) => (q.keeps && q.keeps.state === "talk" ? q.keeps.shop : q.at && q.at.shop) || null;
+      const p = people[i], shop = (q) => (q.keeps && (q.keeps.state === "talk" || q.keeps.state === "sit") ? q.keeps.shop : q.at && q.at.shop) || null;
       if (shop(p)) return people.map((q, j) => j).filter((j) => j !== i && shop(people[j]) === shop(p)); // across the counter
       if (p.group < 0 || p.state !== "talk") return [];
       return people.map((q, j) => j).filter((j) => j !== i && people[j].group === p.group && people[j].state === "talk")
@@ -379,8 +381,9 @@ export function buildPeople(scene, { benches, spots, groups, count, rng, clearLi
           if (first ? d2 > 120 * 120 : p.recycleT <= 0 && ((d2 > 170 * 170 && p.state !== "walk") || d2 > 260 * 260)) bringBack(p, camPos, bird, first);
           if (p.recycleT <= 0) p.recycleT = 1 + rng();
         }
+        if (p.keeps && p.keeps.indoors) p.pos.set(p.keeps.x, p.keeps.y, p.keeps.z); // in or out in one go: a room opens round them
         const far = p.pos.distanceToSquared(camPos) > 160 * 160;
-        if (far && !first) continue; // out past the fog: leave them be
+        if (far && !first && !(p.keeps && p.keeps.indoors)) continue; // out past the fog: leave them be
         p.timer -= dt;
         const speaking = p.speaking > 0;
         if (speaking) {
@@ -400,7 +403,7 @@ export function buildPeople(scene, { benches, spots, groups, count, rng, clearLi
           const k = p.keeps;
           p.pos.set(k.x, k.y, k.z);
           if (!speaking) p.yaw = k.yaw;
-          p.state = k.state === "talk" ? "talk" : k.state === "wait" ? "stand" : "walk";
+          p.state = k.state === "talk" || k.state === "sit" ? k.state : k.state === "wait" ? "stand" : "walk";
           if (p.state === "walk") p.phase += dt * 5.2;
         } else if (p.leader >= 0) {
           // A companion: beside the leader while they walk, turned to the others when they stop.
@@ -488,7 +491,7 @@ export function buildPeople(scene, { benches, spots, groups, count, rng, clearLi
         }
         p.look += (lookT - p.look) * Math.min(1, dt * 4);
         // Sit still beside someone on a bench and they may drop you a crumb.
-        if (p.state === "sit" && dB < 1.4 && bird.speed < 0.1 && !bird.air) {
+        if (p.state === "sit" && !p.keeps && dB < 1.4 && bird.speed < 0.1 && !bird.air) {
           p.near += dt;
           if (p.near > 2.5 && t - p.crumbAt > 90) { p.crumbAt = t; crumb = true; }
         } else p.near = 0;

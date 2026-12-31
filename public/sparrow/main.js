@@ -37,13 +37,14 @@ import { sound } from "./sound.js";
 import { smoothDamp, smoothDampAngle, angleTo, shotWeight, bankFor, fovFor, swingToward, distanceToShow } from "./camerawork.js";
 import { createGovernor, median, scaleRange } from "./governor.js";
 import { pull, onePerSaying, readingTime } from "./closeby.js";
-import { touchable, promptOf, answerOf, arrivalOf, patternsOf, labelOf, byPattern, PATTERNS } from "./answers.js";
+import { touchable, promptOf, answerOf, arrivalOf, roomLine, patternsOf, labelOf, byPattern, PATTERNS } from "./answers.js";
 import { pickOpinion, lineFor, questionLine, tidy } from "./chorus.js";
 import { makeVoices } from "./murmur.js";
 import { computeFlows, lineFor as flowLineFor, summaryLine as flowSummary } from "./flows.js";
 import { buildFlowLines } from "./flowlines.js";
 import { crossTo, dressWorld } from "./bakedlight.js";
 import { openAir } from "./openair.js";
+import { buildRooms } from "./rooms.js";
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -63,7 +64,8 @@ const GLB_URL = params.get("glb") || fromSite(SITE.model);
 // The plan's measurements, for panels like Money: published beside the model, or in the iteration's archive folder.
 const NUMBERS_URL = GLB_URL === fromSite(SITE.model) ? fromSite(SITE.numbers)
   : /^\/archive\/.+\/(clean_baseline|model)\.glb$/.test(GLB_URL) ? GLB_URL.replace(/[^/]+\.glb$/, "numbers.json") : null;
-const VIEWS_URL = SITE.views === false ? null : GLB_URL.replace(/\.glb$/, "_interior_views.json");
+// One cluster comes with rooms of its own and where to see them from; a site with `rooms` has one behind each shopfront (rooms.js).
+const VIEWS_URL = SITE.views === false || (SITE.rooms && !/_interior\.glb$/.test(GLB_URL)) ? null : GLB_URL.replace(/\.glb$/, "_interior_views.json");
 // The chorus on the whole site (one cluster is a piece of the same site): what passers-by say.
 const CHORUS_URL = params.get("chorus") || fromSite(SITE.chorus);
 // The build's showcase shots (the gallery): beside an archived model, or the site's own.
@@ -156,6 +158,7 @@ let shopTouchables = [];
 let tram = null, tramStep = null, riding = null; // riding: { roofY, delta } of the tram or cart whose roof you're on
 let carts = null, rolls = null; // the small carts, and the smooth ground for anything on wheels (wheels.js)
 let shopsOut = null; // the shops on wheels, out on the squares (shopcarts.js)
+let rooms = null; // the shops you can go into (rooms.js)
 let sculptures = null; // bronze birds and cats on the markers (sculptures.js)
 let wetland = null; // P64's ponds and marsh, dressed: cattails, lily pads, cypress knees, herons (wetland.js)
 let panels = null, plan = null; // the flyout panels, the site map's image
@@ -314,6 +317,7 @@ let present = [];
     if (solid(m.material) && (site.light || [...groups].some((g) => STANDING.has(g)) || (kinds.size && [...kinds].every((k) => /^platform_(canopy|post)$/.test(k))))) seeThrough(m.material);
   }
   for (const m of [...(trees ? trees.meshes : []), ...(frontages ? frontages.meshes : []), ...(lamps ? lamps.meshes : []), ...(street ? street.meshes : []), ...(beds ? beds.meshes : [])]) if (solid(m.material)) seeThrough(m.material);
+  if (SITE.rooms) for (const m of site.meshes) if (solid(m.material)) seeThrough(m.material, { thin: false }); // the ground, too, gives way to a shop's floor
   applyEra(false);
   // P34's light rail: a tram on the line (the line is data; the timetable is ours).
   if (site.transit.length) tram = buildTram(scene, site.transit[0]);
@@ -323,6 +327,7 @@ let present = [];
   benchSet = buildBenches(scene, benches);
   walkMask = await maskReady;
   shopsOut = rolls ? openShops() : null;
+  if (SITE.rooms && frontages && !views.length) rooms = openRooms();
   people = populate();
   if (CHORUS_URL) fetch(CHORUS_URL).then((r) => (r.ok ? r.json() : null)).then((c) => { if (c && c.version === 1) chorus = c; }).catch(() => {});
   indexTouchables();
@@ -338,7 +343,7 @@ let present = [];
   director.crane();
   setupUI();
   $("loading").classList.add("hidden");
-  if (params.has("debug")) window.__walk = { get shopsOut() { return shopsOut; }, bird, camera, site, benches, people, trees, frontages, get buildings() { return buildings; }, get lamps() { return lamps; }, get street() { return street; }, get beds() { return beds; }, get flock() { return flock; }, get walkMask() { return walkMask; }, surface, warp: warpTo, get sculptures() { return sculptures; }, get wetland() { return wetland; }, get carts() { return carts; }, get rolls() { return rolls; }, get tram() { return tram; }, get riding() { return riding; }, placeBird, get chorus() { return chorus; }, get talk() { return talk; }, eavesdrop, touch, tapAt, toggleFlows, get flows() { return flowLines && { model: flowModel, lines: flowLines }; }, get era() { return era; }, toggleEra,
+  if (params.has("debug")) window.__walk = { get shopsOut() { return shopsOut; }, get rooms() { return rooms; }, bird, camera, site, benches, people, trees, frontages, get buildings() { return buildings; }, get lamps() { return lamps; }, get street() { return street; }, get beds() { return beds; }, get flock() { return flock; }, get walkMask() { return walkMask; }, surface, warp: warpTo, get sculptures() { return sculptures; }, get wetland() { return wetland; }, get carts() { return carts; }, get rolls() { return rolls; }, get tram() { return tram; }, get riding() { return riding; }, placeBird, get chorus() { return chorus; }, get talk() { return talk; }, eavesdrop, touch, tapAt, toggleFlows, get flows() { return flowLines && { model: flowModel, lines: flowLines }; }, get era() { return era; }, toggleEra,
     state() { return { air: bird.air, onGround: bird.onGround, y: +bird.pos.y.toFixed(2), route: goal && goal.route, up: intent.up, down: intent.down, move: +intent.move.length().toFixed(2), holdDownFor: +holdDownFor.toFixed(2) }; },
     goTo(p) { goal = { point: new THREE.Vector3(p.x, p.y, p.z), el: null, stopDist: 0.6, land: true, arrived: () => { window.__arrived = (window.__arrived || 0) + 1; } }; }, director, get goal() { return goal; }, get t() { return t; }, get focus() { return focus; }, get tour() { return tour; }, get focus() { return focus; }, governor };
   renderer.setAnimationLoop(frame);
@@ -473,6 +478,7 @@ const WAY = { kind: "way", group: "ways", source: "ways", patterns: [51] }; // t
 function firstHit(far, withTrees = true) {
   let best = site.raycastFirst(_ray, far);
   if (best) best.el = site.elementOfHit(best);
+  if (rooms && rooms.room) best = throughDoor(best, far);
   const b = benchSet ? benchSet.bvh.raycastFirst(_ray, THREE.DoubleSide, 0, far) : null;
   if (b && (!best || b.distance < best.distance)) { b.prop = true; b.el = null; best = b; }
   const sc = sculptures ? sculptures.bvh.raycastFirst(_ray, THREE.DoubleSide, 0, far) : null;
@@ -482,6 +488,21 @@ function firstHit(far, withTrees = true) {
   const tr = trees && withTrees && !eraHides("trees") ? trees.raycastFirst(_ray, best ? Math.min(far, best.distance) : far) : null;
   if (tr && (!best || tr.distance < best.distance)) best = tr;
   return best;
+}
+/** The open shop: `best`, the model's nearest hit, is the wall that isn't there now, or the room behind it is nearer. */
+const _past = new THREE.Ray();
+function throughDoor(best, far) {
+  for (let k = 0; k < 8 && best && rooms.hole(best.point); k++) {
+    const on = best.distance + 0.02;
+    _past.origin.copy(_ray.origin).addScaledVector(_ray.direction, on);
+    _past.direction.copy(_ray.direction);
+    best = far > on ? site.raycastFirst(_past, far - on) : null;
+    if (best) { best.distance += on; best.el = site.elementOfHit(best); }
+  }
+  const h = rooms.bvh.raycastFirst(_ray, THREE.DoubleSide, 0, best ? Math.min(far, best.distance) : far);
+  if (!h) return best;
+  h.el = null; h.indoors = true;
+  return h;
 }
 function castDown(x, y, z, far = 400, withTrees = true) {
   _ray.origin.set(x, y, z);
@@ -562,6 +583,8 @@ function collide(dt) {
   if (street && street.bvh) bvhs.push(street.bvh);
   const crowns = trees && !eraHides("trees") ? trees : null;
   if (crowns && crowns.bvh) bvhs.push(crowns.bvh);
+  const open = rooms ? rooms.bvh : null;
+  if (open) bvhs.push(open);
   for (let pass = 0; pass < 2; pass++) { if (crowns && crowns.pushOut) crowns.pushOut(seg, R); for (const bvh of bvhs) {
     cbox.makeEmpty();
     cbox.expandByPoint(seg.start).expandByPoint(seg.end);
@@ -570,7 +593,7 @@ function collide(dt) {
       intersectsBounds: (box) => box.intersectsBox(cbox),
       intersectsTriangle: (tri) => {
         const d = tri.closestPointToSegment(seg, triPt, capPt);
-        if (d < R) {
+        if (d < R && !(open && bvh !== open && rooms.hole(triPt))) {
           push.subVectors(capPt, triPt);
           if (push.lengthSq() < 1e-12) push.copy(UP); else push.normalize();
           seg.start.addScaledVector(push, R - d);
@@ -671,6 +694,9 @@ function roomAir() {
 }
 /** Whether `p` is in the room's air: the room itself and its doorsteps (site.json's `room.box`). Past it, it's a street like any other. */
 const inRoom = (p) => p.x > ROOM.box[0][0] && p.x < ROOM.box[1][0] && p.y < ROOM.box[1][1] && p.z > ROOM.box[0][2] && p.z < ROOM.box[1][2];
+/** The room there is to find a way through: the site's own, or the shop that's open. `has` says whether somewhere is in it. */
+const OWN = ROOM && { has: inRoom, doorstep: new THREE.Vector3(...ROOM.doorstep), way: (a, b) => air.way(a, b) };
+const indoors = () => (ROOM ? air && OWN : rooms && rooms.room ? { has: rooms.inside, doorstep: rooms.room.doorstep, way: rooms.air.way } : null);
 /** Whether there's a roof over you, in a room. */
 function castDownRoof() {
   _ray.origin.set(bird.pos.x, bird.pos.y + 0.25, bird.pos.z);
@@ -686,7 +712,7 @@ function steerThrough(g) {
   if (!g.ways) {
     const d = Math.hypot(here[0] - g.point.x, here[2] - g.point.z) || 1, off = g.stopDist > 0.5 ? 0.45 : 0;
     const to = [g.point.x + ((here[0] - g.point.x) / d) * off, g.point.y + (g.stopDist > 0.5 ? 0.1 : 0.45), g.point.z + ((here[2] - g.point.z) / d) * off];
-    g.ways = air.way(here, to) || [to];
+    g.ways = indoors().way(here, to) || [to];
     g.wayT = t; g.wayBest = Infinity;
   }
   const last = g.ways.length === 1, aim = g.ways[0];
@@ -758,11 +784,12 @@ function steerToGoal() {
   const g = goal;
   if (g.follow != null && people) g.point.copy(people.people[g.follow].pos); // a person walks on
   if (g.bird != null) g.point.copy(flock.list[g.bird].pos);
-  if (air && !g.past) {
-    const here = inRoom(bird.pos), there = inRoom(g.point);
-    if (here && there) { steerThrough(g); return; }
-    if (here || there) { // in at the door, or out of it: first to the doorstep, then on
-      goal = { point: new THREE.Vector3(...ROOM.doorstep), stopDist: 0.8, land: false, arrived: () => { g.past = here; g.route = null; goal = g; } };
+  const place = g.past ? null : indoors();
+  if (place) {
+    const here = place.has(bird.pos), there = place.has(g.point);
+    if (g.step ? here || g.out : there && (here || g.atDoor)) { steerThrough(g); return; }
+    if (!g.step && here !== there) { // in at the door, or out of it: first to the doorstep, then on
+      goal = { point: place.doorstep.clone(), stopDist: ROOM ? 0.8 : 0.5, land: false, step: true, out: here, arrived: () => { g.past = here; g.atDoor = there; g.route = null; goal = g; } };
       return;
     }
   }
@@ -943,6 +970,7 @@ function probeGround() {
   shadow.material.opacity = clamp(1 - h / 6, 0, 1);
   shadow.scale.setScalar(gait.girth * (1 + h * 0.15));
   if (ROOM) roofed += ((inRoom(bird.pos) && castDownRoof() ? 1 : 0) - roofed) * 0.06;
+  else if (rooms) roofed += ((rooms.inside(bird.pos) ? 1 : 0) - roofed) * 0.06;
   shadow.visible = director.eyes < 0.5 && !(bird.afloat && gait.floats);
   // Stepping onto something new: say so, once it has settled.
   if (!bird.onGround || bird.air) return;
@@ -1100,11 +1128,12 @@ function lookBeside() {
 function reachScan() {
   if (ROOM) lookBeside();
   const cx = Math.floor(bird.pos.x / CELL), cz = Math.floor(bird.pos.z / CELL);
+  const shut = rooms && rooms.inside(bird.pos) ? rooms.room.shop : null; // in a shop: nothing out on the street is in reach
   const seen = new Set(), found = [];
   _fwd.set(Math.sin(bird.heading), 0, Math.cos(bird.heading));
   for (let x = cx - 1; x <= cx + 1; x++) for (let z = cz - 1; z <= cz + 1; z++) {
     for (const el of grid.get(`${x},${z}`) || []) {
-      if (seen.has(el) || (era && el.era && el.era !== era)) continue;
+      if (seen.has(el) || shut || (era && el.era && el.era !== era)) continue;
       seen.add(el);
       const b = el.box, [reach, vReach] = reachOf(el);
       const dx = Math.max(b.min.x - bird.pos.x, 0, bird.pos.x - b.max.x);
@@ -1126,7 +1155,7 @@ function reachScan() {
     }
   }
   // Shops on wheels.
-  for (const s of shopsOut ? shopsOut.shops : []) {
+  for (const s of shopsOut && !shut ? shopsOut.shops : []) {
     const dh = Math.max(0, Math.hypot(s.x - bird.pos.x, s.z - bird.pos.z) - 0.85), dy = bird.pos.y - rolls.y;
     if (dh > 1.4 || dy > 3.2) continue;
     const el = cartEl(s);
@@ -1138,7 +1167,7 @@ function reachScan() {
     for (let i = 0; i < people.people.length; i++) {
       const p = people.people[i];
       const dh = Math.hypot(p.pos.x - bird.pos.x, p.pos.z - bird.pos.z), dy = bird.pos.y - p.pos.y;
-      if (dh > PERSON_REACH || dy < -0.6 || dy > 2.6) continue;
+      if (dh > PERSON_REACH || dy < -0.6 || dy > 2.6 || (rooms && (p.keeps && p.keeps.indoors ? p.keeps.shop : null) !== shut)) continue;
       const el = personEl(i);
       _tmp.subVectors(el.center, bird.pos).setY(0);
       const facing = _tmp.lengthSq() > 0.01 ? _tmp.normalize().dot(_fwd) : 1;
@@ -1146,7 +1175,7 @@ function reachScan() {
       found.push({ el, score: dh * 0.6 - 1.2 - facing * 0.5 + (p.keeps ? 0.9 : 0) }); // a shop before its keeper
     }
   }
-  if (flock && !eraHides("trees")) {
+  if (flock && !shut && !eraHides("trees")) {
     flock.list.forEach((b, i) => {
       if (!b.near || b.state !== "rest" || b.down > 0) return;
       const dh = Math.hypot(b.pos.x - bird.pos.x, b.pos.z - bird.pos.z), dy = Math.abs(b.pos.y - bird.pos.y);
@@ -1352,11 +1381,21 @@ function placeBubble() {
 // ---------------------------------------------------------------- tap to go
 const raycaster = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
+/** A tap on an open shop's window wants what's behind it. */
+function beyondGlass(hit) {
+  if (!hit || !rooms || !rooms.opening(hit.point)) return hit;
+  _past.origin.copy(hit.point).addScaledVector(_ray.direction, 0.25);
+  _past.direction.copy(_ray.direction);
+  const h = rooms.bvh.raycastFirst(_past, THREE.DoubleSide, 0, 20);
+  if (!h) return hit;
+  h.distance += hit.distance + 0.25; h.el = null; h.indoors = true;
+  return h;
+}
 function tapAt(x, y) {
   ndc.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
   raycaster.setFromCamera(ndc, camera);
   _ray.copy(raycaster.ray);
-  const hit = firstHit(2500);
+  const hit = beyondGlass(firstHit(2500));
   // A person under the tap (people aren't in the model's collider): go to them and eavesdrop.
   // A tap squarely on something to touch (a sculpture, a shop) wants that, unless it's right on someone.
   const OPEN = /^(plaza|common|pocket|park|undecided|local|pedestrian|arterial|street|meadow|track_bed|rail|marsh|pond|stream|boardwalk|channel|ramp|bridge|walkway|way|shared_lane)(_grass)?$/;
@@ -1399,7 +1438,7 @@ function tapAt(x, y) {
   const me = _tmp.z < 1 ? Math.hypot(((_tmp.x + 1) / 2) * innerWidth - x, ((1 - _tmp.y) / 2) * innerHeight - y) : Infinity;
   if (me < 30 && director.eyes < 0.5) { lastInputT = t; singOut(); return; }
   let point, el = null;
-  if (hit) { point = hit.point.clone(); el = hit.el; }
+  if (hit) { point = hit.point.clone(); el = hit.el; if (hit.indoors) point.copy(rooms.settleAt(point)); }
   else {
     // The bare ground plane.
     const dy = raycaster.ray.direction.y;
@@ -1495,7 +1534,8 @@ function pingAt(p) {
  *   { element: "id" }   the element whose source record is that id (a real parcel, say);
  *   { waypoint: "id" }  a waypoint the model carries: where to stand and what to look at. It may add a `note`, said
  *                       after the waypoint's own title, and an `era` to cross to on arrival.
- * `max` caps the stops; `views` adds that many of the model's interior views at the end.
+ * `max` caps the stops; `views` adds that many looks indoors at the end: the model's own interior views, or the
+ * nearest shops (rooms.js).
  */
 function startTour(def = TOURS[0]) {
   if (!def) return;
@@ -1526,6 +1566,7 @@ function startTour(def = TOURS[0]) {
     }
   }
   if (views.length && def.views) stops.push(...views.slice(0, def.views).map((v, i) => ({ view: i })));
+  if (rooms && def.views) stops.push(...Array.from({ length: def.views }, () => ({ shop: true })));
   if (!stops.length) return;
   tour = { def, stops, i: -1, waitUntil: 0 };
   $("tour").setAttribute("aria-pressed", "true");
@@ -1538,6 +1579,7 @@ function nextStop() {
   if (tour.i >= tour.stops.length) { endTour("That’s the tour. Fly on."); return; }
   const s = tour.stops[tour.i];
   if (s.view != null) { peekInside(s.view); tour.waitUntil = t + 5; goal = null; return; }
+  if (s.shop) { goInside(); tour.waitUntil = t + 7; goal = null; return; }
   if (s.waypoint) {
     // Stand where the waypoint says, face what it looks at, and touch its element if it has one.
     const w = s.waypoint;
@@ -1674,6 +1716,59 @@ function peekInside(i) {
   }, 350);
 }
 
+/** The rooms behind the shopfronts, with what the walk knows of the ground and the walls. */
+function openRooms() {
+  const from = new THREE.Vector3(), way = new THREE.Vector3();
+  return buildRooms(scene, {
+    shops: frontages.shops, walls: site.detail.walls, reduced: REDUCED,
+    clearance: (x, z, dx, dz, far) => {
+      let clear = far;
+      for (const y of [0.9, 2.6]) { const hit = site.raycastFirst(new THREE.Ray(from.set(x, world.floorY + y, z), way.set(dx, 0, dz)), clear); if (hit) clear = hit.distance; }
+      return clear;
+    },
+    groundAt: (x, z) => { const hit = castDownModel(x, world.floorY + 2.4, z, 8); return hit ? hit.point.y : world.floorY; },
+  });
+}
+const peeked = new Set();
+/** Go into the nearest shop you haven't looked in yet: up on its counter, facing the street. */
+function goInside() {
+  let [shop] = rooms.nearest(bird.pos, 1, peeked);
+  if (!shop) { peeked.clear(); [shop] = rooms.nearest(bird.pos, 1); }
+  if (!shop) return;
+  peeked.add(shop);
+  goal = null;
+  const fade = $("fade");
+  fade.classList.add("on");
+  setTimeout(() => {
+    const room = rooms.openNow(shop);
+    bird.pos.copy(room.perch); bird.pos.y += 0.01;
+    bird.vel.set(0, 0, 0);
+    bird.air = false;
+    bird.heading = room.perchYaw;
+    lastInputT = t;
+    roofed = 1;
+    director.cutBehind();
+    fade.classList.remove("on");
+  }, 350);
+}
+let shopIn = null;
+/** Coming into a shop, or going out of it: say which, once. */
+function shopTick(dt) {
+  const near = goal && (rooms.inside(goal.point) || goal.step);
+  rooms.update(dt, bird, rooms.atHome(bird.pos) || near);
+  const now = rooms.inside(bird.pos) ? rooms.room.shop : null;
+  if (now === shopIn) return;
+  shopIn = now;
+  see.uSeeNear.value.set(...(now ? [0.12, 0.32] : SEE_NEAR));
+  see.uSeeLow.value = now ? -0.05 : SEE_LOW;
+  if (!now) return;
+  peeked.add(now);
+  logLine(roomLine(rooms.room), "arrive");
+  if (!saidRooms) { saidRooms = true; logLine("The front, the door and the size of the room are the plan's. What's in it is ours.", "note"); }
+}
+let saidRooms = false;
+const SEE_NEAR = see.uSeeNear.value.toArray(), SEE_LOW = see.uSeeLow.value;
+
 // ---------------------------------------------------------------- the camera director
 const director = (() => {
   let yaw = 0, yawT = 0, yawV = 0, pitch = 0.3, pitchT = 0.3, pitchV = 0;
@@ -1702,6 +1797,13 @@ const director = (() => {
       yaw = yawT = bird.heading + Math.PI;
       look.copy(bird.pos).y += 0.1;
       lookV.set(0, 0, 0);
+    },
+    /** A cut to right behind you: whatever shot was playing is over. */
+    cutBehind() {
+      shot = null; hold = null; viewHeld = false;
+      this.snapBehind();
+      pitch = pitchT = 0.16; pitchV = 0;
+      dist = 1.15 * 0.65; distV = 0; zoom = 1;
     },
     /** Come round behind you, at a swing's pace, though you're standing still: in a room, what a stop looks at may be behind you. */
     /** Swing round to look over the bird at `to`, from where it is going to stand. */
@@ -1835,6 +1937,7 @@ const director = (() => {
       const under = castDown(cam.x, cam.y + 0.3, cam.z, 2.3, false);
       const floorY = under ? under.point.y : world.floorY;
       cam.y = Math.max(cam.y, floorY + 0.1, world.groundY + 0.04);
+      if (rooms && !shot && rooms.inside(head)) rooms.contain(cam);
       [fov, fovV] = smoothDamp(fov, fovT, fovV, 0.6, dt);
       [roll, rollV] = smoothDamp(roll, rollT, rollV, 0.45, dt);
       camera.position.copy(cam);
@@ -1859,6 +1962,7 @@ const director = (() => {
       }
       sparrow.root.visible = eyes < 0.6;
       updateSee(camera, head, eyes < 0.5);
+      if (rooms) rooms.look(camera);
     },
   };
 })();
@@ -2146,6 +2250,7 @@ function populate() {
     keepTo: walkMask ? (x, z) => walkMask.walkable(x, z) : null,
     rolling: rolls,
     shops: shopsOut ? shopsOut.shops : [],
+    indoors: rooms ? rooms.slots : [],
   });
 }
 
@@ -2237,6 +2342,7 @@ function frame() {
   }
   gatherIntent();
   physics(dt);
+  if (rooms) shopTick(dt);
   probeGround();
   reachScan();
   tourTick();
@@ -2456,7 +2562,11 @@ function setupUI() {
     const r = e.currentTarget.getBoundingClientRect();
     flyTo(plan.toWorld((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height));
   });
-  if (views.length) {
+  if (rooms) {
+    $("inside").hidden = false;
+    $("inside").querySelector("small").textContent = "The nearest shop, from its counter";
+    $("inside").addEventListener("click", () => { if (tour) endTour("You take it from here."); goInside(); });
+  } else if (views.length) {
     $("inside").hidden = false;
     $("inside").addEventListener("click", () => peekInside((viewIndex + 1) % views.length));
   }

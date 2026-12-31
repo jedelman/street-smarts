@@ -178,6 +178,12 @@ const and = (list) => (list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${
 const lower = (s) => (/^(Virginia|American|Christmas) /.test(s) ? s : s.toLowerCase()); // a plant's name inside a sentence
 const article = (w) => (/^[aeiou]/i.test(w) ? "an" : "a");
 
+/** Coming into a shop: whose it is, what it sells, and the size of its room (rooms.js). */
+export function roomLine({ shop, wide, deep }) {
+  const noun = SHOP_NOUNS[shop.kit] || "shop", ft = (m) => Math.round(m * 3.28084);
+  return `Inside ${shop.name ? `${shop.name}, ` : ""}${article(noun)} ${noun}. ${ft(wide)} feet wide, ${ft(deep)} deep.`;
+}
+
 /** What it is, as a noun phrase without an article: "courtyard", "four-story building". */
 export function nounOf(el) {
   const k = el.kind || "";
