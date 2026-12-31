@@ -7,6 +7,7 @@
 // The game sets window.streetSmartsGive(name, bytes) when it can take tiles, and fires "street-smarts-ready". When everything it was given holds a person up, it fires
 // "street-smarts-solid", and says how long the game stopped to stand it up, and how long a picture takes. (unreal/Source/StreetSmarts/PlaceGiven.cpp.) How long each step took is in window.streetSmarts, newest last, and in the console.
 import { cut } from "./cut.js";
+import { learn } from "./words.js";
 
 const asked = new URLSearchParams(location.search), site = new URL(`../sites/${asked.get("site") ?? "ghent-streets"}/`, import.meta.url);
 const seen = (window.streetSmarts = []), waiting = new Map(), standing = new Map(), keyOf = (file) => file.split(".")[0];   // tiles cut and not handed over yet, and what the game was last told to stand up: key -> file
@@ -27,7 +28,7 @@ let last = null;
 async function bring() {
   const began = performance.now(), step = { tiles: 0, cut: 0, bytes: 0, steps: 0, cutting: 0, near: null, handing: 0, solid: null, at: began }, first = !standing.size, took = () => Math.round(performance.now() - began);
   let list = null, wrong = null, enough = null, wake = () => {};         // enough: how many tiles are waiting when there's enough to stand in
-  const cutting = cut({ read, rest, last, has: (file) => standing.get(keyOf(file)) === file || waiting.has(file),
+  const cutting = cut({ read, rest, last, tell: learn, has: (file) => standing.get(keyOf(file)) === file || waiting.has(file),
     give: (file, bytes) => { waiting.set(file, bytes); step.cut++; wake(); },
     near: (so) => { if (first) { enough = { many: waiting.size, so }; wake(); } },
   }).then((l) => { list = l; step.tiles = l.tiles.length; step.cutting = took(); }, (e) => { wrong = e; }).then(() => wake());

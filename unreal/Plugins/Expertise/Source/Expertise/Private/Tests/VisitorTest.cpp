@@ -105,6 +105,26 @@ bool FVisitorKeys::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVisitorDayKeys, "Expertise.Visitor.TurnsTheDayWithTheKeysTheyreGiven", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FVisitorDayKeys::RunTest(const FString&)
+{
+	for (const bool bOwn : { false, true })
+	{
+		FStage Stage; Stage.Block({ 0, 0, -10 }, { 2000, 2000, 20 });
+		ADaylight* Day = Stage.World->SpawnActorDeferred<ADaylight>(ADaylight::StaticClass(), FTransform::Identity);
+		Day->Hour = 12.f; Day->FinishSpawning(FTransform::Identity);
+		AVisitor* V = Stage.Someone({ 0, 0, 0 }, 160.f);
+		if (bOwn) { V->EarlierKey = EKeys::Comma; V->LaterKey = EKeys::Period; }   // the keys are bound when somebody takes the body over
+		APlayerController* Hands = Stage.World->SpawnActor<APlayerController>();
+		Hands->SetPlayer(NewObject<ULocalPlayer>(GEngine)); Hands->Possess(V);
+		Stage.Run(.2f);
+		const auto After = [&](const FKey& Key) { for (const EInputEvent How : { IE_Pressed, IE_Released }) { Hands->InputKey(FInputKeyEventArgs(nullptr, FInputDeviceId::CreateFromInternalId(0), Key, How, 0)); Stage.Run(.1f); } Stage.Run(3.f); return Day->Hour; };
+		TestNearlyEqual(TEXT("E"), After(EKeys::E), bOwn ? 12.f : 12.25f, .01f); TestNearlyEqual(TEXT("Q"), After(EKeys::Q), 12.f, .01f);
+		TestNearlyEqual(TEXT("full stop"), After(EKeys::Period), bOwn ? 12.25f : 12.f, .01f); TestNearlyEqual(TEXT("comma"), After(EKeys::Comma), 12.f, .01f);
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVisitorDay, "Expertise.Daylight.GlidesOverMidnight", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
 bool FVisitorDay::RunTest(const FString&)
 {

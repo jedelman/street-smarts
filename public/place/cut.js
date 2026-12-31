@@ -17,8 +17,8 @@ const AHEAD = 8;     // files asked for before they're needed, so a page isn't w
  *  The land comes first, and then the buildings and the trees, outward from where the walk starts.
  *  read(name) gives one of the site's files, as bytes. has(file) says a tile is already there, and give(file, bytes) gets each one that isn't. near(list) is called once, when
  *  there's enough to stand in, with the list so far. last is the list from the time before, if there was one. code marks the drawing code, so a change to it draws everything again.
- *  rest() is called between tiles, for a page with frames to draw. */
-export async function cut({ read, has, give, last = null, code = "", near = () => {}, rest = () => {} }) {
+ *  rest() is called between tiles, for a page with frames to draw. tell(about) gets what the model says of everything in it, by name: its words, for a page that shows them. */
+export async function cut({ read, has, give, last = null, code = "", near = () => {}, rest = () => {}, tell = () => {} }) {
   // Without its crowns file a site still has trees, grown by their habits, as in the web walk. But only if the file isn't there: if it just didn't come this time, every tree would change its shape.
   const shapes = async () => {
     const { crowns } = JSON.parse(new TextDecoder().decode(await read("site.json"))); if (!crowns) return null;
@@ -27,6 +27,7 @@ export async function cut({ read, has, give, last = null, code = "", near = () =
   const [planned, model, crowns] = await Promise.all([read("buildings.json"), read("model.glb"), shapes()]);
   const plan = JSON.parse(new TextDecoder().decode(planned)), land = heading(model), about = land.gltf.nodes[0].extras.streetSmarts;
   const source = about.fields.indexOf("source"), name = (i) => about.strings[about.elements[i]?.[source]] ?? "", tiles = [];
+  tell(about);
   const views = land.gltf.nodes.filter((n) => n.extras?.waypoint && n.extras.look).map((n) => ({ title: n.extras.title, at: n.translation, look: n.extras.look }));
   const start = views[0]?.at ?? [0, 0, 0], landMark = await mark(code, model, crowns ?? ""), away = (corner, size) => Math.hypot(...[start[0], start[2]].map((s, i) => Math.max(corner[i] - s, 0, s - corner[i] - size))), list = () => ({ version: 1, tiles: [...tiles], views, land: landMark });
 

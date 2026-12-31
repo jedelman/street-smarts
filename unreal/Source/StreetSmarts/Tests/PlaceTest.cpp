@@ -4,9 +4,14 @@
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Dom/JsonObject.h"
 #include "Engine/Engine.h"
+#include "Engine/LocalPlayer.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/WorldSettings.h"
 #include "HAL/FileManager.h"
+#include "InputCoreTypes.h"
+#include "InputKeyEventArgs.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -16,6 +21,7 @@
 #include "StaticMeshResources.h"
 #include "../PlaceGiven.h"
 #include "../StreetPlace.h"
+#include "../StreetVisitor.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -147,6 +153,32 @@ bool FPlaceGivenOverlap::RunTest(const FString&)
 	HandList(TEXT("{\"key\":\"0_0\",\"file\":\"a5.place\"}"));
 	AddExpectedError(TEXT("the page never gave it"), EAutomationExpectedErrorFlags::Contains, 1);
 	TestTrue(TEXT("a list that names what never came"), Place.News()); TestEqual(TEXT("changes nothing"), Stage.Refresh(), 0); TestEqual(TEXT("and the roof stays"), Height(), 900., .1);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStreetVisitorAsks, "StreetSmarts.Visitor.KnowsWhatTheyreLookingAt", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FStreetVisitorAsks::RunTest(const FString&)
+{
+	const FString A(TEXT("house:a")), B(TEXT("house:b")), Nothing;
+	FStage Stage{ FString() }; Stage.World->GetWorldSettings()->NotifyBeginPlay(); Stage.World->GetWorldSettings()->NotifyMatchStarted();
+	Hand(TEXT("asks-a.place"), Roof(TEXT("0_0"), A, 300)); Hand(TEXT("asks-b.place"), Roof(TEXT("1_0"), B, 300));
+	HandList(TEXT("{\"key\":\"0_0\",\"file\":\"asks-a.place\"},{\"key\":\"1_0\",\"file\":\"asks-b.place\"}")); Stage.Place->News(); TestEqual(TEXT("two roofs"), Stage.Refresh(), 2);
+
+	AStreetVisitor* V = Stage.World->SpawnActor<AStreetVisitor>(FVector(6000, 6000, 395), FRotator::ZeroRotator); V->Place = Stage.Place;
+	APlayerController* Hands = Stage.World->SpawnActor<APlayerController>(); Hands->SetPlayer(NewObject<ULocalPlayer>(GEngine)); Hands->Possess(V);
+	const auto Run = [&](float For) { for (float T = 0; T < For; T += 1 / 60.f) { Stage.World->Tick(LEVELTICK_All, 1 / 60.f); ++GFrameCounter; } };
+	const auto Face = [&](float Down) { Hands->SetControlRotation(FRotator(-Down, 0, 0)); Run(.25f); };
+	const auto Press = [&](const FKey& Key) { for (const EInputEvent How : { IE_Pressed, IE_Released }) { Hands->InputKey(FInputKeyEventArgs(nullptr, FInputDeviceId::CreateFromInternalId(0), Key, How, 0)); Run(.05f); } };
+	Run(.5f);
+
+	Face(80); TestEqual(TEXT("down at the roof"), V->LookingAt(), A); TestEqual(TEXT("which is what they're standing on"), V->StandingOn(), A);
+	const float Low = FMath::RadiansToDegrees(FMath::Atan2(V->GetPawnViewLocation().Z - 300., 12000.));
+	Face(Low); TestEqual(TEXT("120 m is too far to ask about"), V->LookingAt(), Nothing); Press(EKeys::E); TestEqual(TEXT("so there's nothing to touch"), V->Touched(), Nothing);
+	V->Reach = 13000; Run(.25f); TestEqual(TEXT("unless they can"), V->LookingAt(), B); TestEqual(TEXT("looking isn't touching"), V->Touched(), Nothing);
+	Press(EKeys::E); TestEqual(TEXT("E touches it"), V->Touched(), B); TestEqual(TEXT("from where they are"), V->StandingOn(), A);
+	Face(80); TestEqual(TEXT("looking away isn't leaving"), V->Touched(), B); Press(EKeys::Gamepad_FaceButton_Bottom); TestEqual(TEXT("a pad's bottom button touches too"), V->Touched(), A);
+	Hands->SetControlRotation(FRotator(80, 0, 0)); Press(EKeys::Q); TestEqual(TEXT("no other key does"), V->Touched(), A);
+	V->SetActorLocation(FVector(18000, 6000, 395)); Run(.25f); TestEqual(TEXT("they've left"), V->Touched(), Nothing); TestEqual(TEXT("for the other roof"), V->StandingOn(), B);
 	return true;
 }
 

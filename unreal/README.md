@@ -15,11 +15,13 @@ The same code cuts the tiles either way. On a desktop, `tools/place.mjs` writes 
 |---|---|
 | `../public/place/cut.js` | a site into tiles, only what changed. `pack.js` is the tile format, `land.js` the ground and water, `trees.js` the trees |
 | `../public/place/page.js` | the browser's half: cuts, hands over what's near the start first, and with `?watch` looks for a new plan every second |
+| `../public/place/words.js` | what there is to read about whatever you look at, and the card and prompt it comes in |
 | `tools/place.mjs OUT [SITE]` | the desktop's half: writes a place to a folder, all of it at once |
 | `tools/truth.mjs OUT.json [SITE]` | an answer key: 900 touches, on walls, roofs and crowns, worked out without Unreal, for the test |
 | `Source/StreetSmarts/PlacePack` | reads a tile, on any thread, and refuses a broken one |
 | `Source/StreetSmarts/PlaceGiven` | where a page leaves tiles for the game, and the few lines of JavaScript it's called by |
 | `Source/StreetSmarts/StreetPlace` | stands tiles up, and knows whose wall, or whose tree, you touched |
+| `Source/StreetSmarts/StreetVisitor` | someone to walk as, who knows what they're looking at and standing on, and can touch it |
 | `Source/StreetSmarts/StreetGameMode` | sun, ground, someone to walk as. Its header lists the switches (`-Place`, `-Watch`, `-At`, `-Pictures`) |
 | `Content/Python/make.py` | makes the three materials and the empty level. The assets themselves aren't kept here |
 | `test.sh` | compiles, makes the assets, runs every test, then packs the game and opens it |
@@ -39,7 +41,8 @@ change in here, or to `public/sparrow/buildings.js`, that's the way (Tests, in t
 
     $UE_ROOT/Engine/Binaries/Linux/UnrealEditor $WORK/StreetSmarts/StreetSmarts.uproject -game -Place=$WORK/place -Watch
 
-With `-Watch`, run `tools/place.mjs $WORK/place` again after a change to the plan and the game picks it up. WASD and the mouse to walk, Shift to hurry, Q and E to turn the day.
+With `-Watch`, run `tools/place.mjs $WORK/place` again after a change to the plan and the game picks it up. WASD and the mouse to walk, Shift to hurry, E to
+touch, and the wheel, or the comma and the full stop, to turn the day. The words need a page, so here a touch is only a line in the log (`-LogCmds="LogVisitor Verbose"`).
 
 ## In a browser
 
@@ -91,9 +94,22 @@ Trunks are solid, and drawn from within 500 m. Limbs are only drawn, and only fr
 The web walk draws whole clumps beyond 36 m. Here it's sprays at every distance, so the crowns look fuller. They cast real shadows, light comes through the leaves, and they move in the web walk's breeze. Twigs are left out: there are
 201,465 of them, and they'd weigh more than the rest of the trees.
 
+## The words
+
+Look at a house and a prompt offers to read it. E opens a card, E again reads on or puts it away, and it goes by itself once you've walked 25 m off. Step onto a street and it says its name. Everything within 40 m can be asked, which reaches the
+houses across a wide street: houses, trees, streets, water, bridges and bus stops, 9,214 names in Ghent, and a test asks about every one.
+
+The game has none of these words. It says what's in front of whoever is walking, by the plan's name for it, only when that changes (`PlaceGiven::Met`). The page looks the name up in the model it has already read and writes the answer with the web
+walk's own `../public/sparrow/answers.js`. So there's one place to change a word, and with `?watch` a card you're reading changes with the plan.
+
+E used to turn the day here. In the web walks it touches, so now it does here too.
+
+If the game's canvas has the whole screen, the words are still drawn over it, but a browser lets nobody click them there. With keys that's no matter. A phone would need the whole page full screen, and not just the game.
+
 ## Not here yet
 
-Street markings, lamps, hedges and benches. Birds and people. Anything to read when you touch a house.
+Street markings, lamps, hedges and benches. Birds and people. The assessor's photos and Street View links the web walk shows for a house, and its log of patterns met. The words haven't been tried with the real game in a browser yet: the test's
+page stands in for it, and the game's own end has only been tried on a desktop.
 
 ## Measured, 2026-12-30, on a 4-core cloud machine with no graphics card
 

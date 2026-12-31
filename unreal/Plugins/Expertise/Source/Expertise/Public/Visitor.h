@@ -1,12 +1,13 @@
 #pragma once
 
 #include "GameFramework/Character.h"
+#include "InputCoreTypes.h"
 #include "Visitor.generated.h"
 
 class UCameraComponent;
 
 /** Someone standing in a place. Their height, their pace. Mouse or right stick to look, WASD, arrows or left stick to walk, Shift to hurry, C to crouch,
- *  and the wheel or Q and E to turn the day, if the level has a Daylight. No input assets to set up. */
+ *  and the wheel or Q and E (or whichever keys you choose) to turn the day, if the level has a Daylight. No input assets to set up. */
 UCLASS()
 class EXPERTISE_API AVisitor : public ACharacter
 {
@@ -28,6 +29,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Visitor") float FieldOfView = 80.f;
 	/** Hours of daylight for one click of the wheel. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Visitor") float HoursAClick = .25f;
+	/** The keys that do the same. Choose others in a constructor if E, say, should open things. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Visitor") FKey EarlierKey = EKeys::Q;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Visitor") FKey LaterKey = EKeys::E;
 
 	/** Apply the settings above. */
 	UFUNCTION(BlueprintCallable, Category = "Visitor") void Stand();

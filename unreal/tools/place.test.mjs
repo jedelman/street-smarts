@@ -8,9 +8,25 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { KINDS, PUBLIC, cut } from "./three.mjs";
 import { serve } from "../web/serve.mjs";
+import { answerOf, readElements } from "../../public/sparrow/answers.js";
 
 const site = path.join(PUBLIC, "sites/ghent-streets"), hash = (b) => createHash("sha256").update(b).digest("hex");
 const tiles = new Map(), list = await cut({ read: (f) => readFileSync(path.join(site, f)), has: (f) => tiles.has(f), give: (f, b) => tiles.set(f, b) });
+
+// Stands in for the game: slow to wake, as the real one is, and it copies what it's given, as the real one does.
+const STAND_IN = `<!doctype html><html><head><title>stand-in</title></head><body style="margin:0"><canvas id="canvas" tabindex="0" style="width:100vw;height:100vh;display:block"></canvas><script>
+  window.got = []; window.picture = 16; let came = 0;                       // ms a picture takes, and the bytes since the last list. Tiles stand up at 400 kB a ms, near what the game does on a desktop
+  setTimeout(() => {
+    window.streetSmartsGive = (name, bytes) => {
+      got.push([name, bytes.slice()]); if (name !== "place.json") { came += bytes.length; return true; }
+      const detail = { held: came / 4e5, picture }; came = 0; setTimeout(() => dispatchEvent(new CustomEvent("street-smarts-solid", { detail })), picture); return true;
+    };
+    dispatchEvent(new Event("street-smarts-ready"));
+  }, 1500);
+  window.long = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) window.long = Math.max(window.long, e.duration); }).observe({ entryTypes: ["longtask"] });
+</script></body></html>`;
+/** Every name in the place, and which tile it came from. */
+const names = new Map([...tiles].flatMap(([file, bytes]) => { const b = Buffer.from(bytes); return JSON.parse(b.subarray(8, 8 + b.readUInt32LE(4))).who.map((who) => [who, file]); }));
 
 test("the game can read every tile", () => {
   assert.ok(list.tiles.length > 100); assert.equal(new Set(list.tiles.map((t) => t.key)).size, list.tiles.length, "two tiles in one square");
@@ -50,18 +66,7 @@ test("the game can read every tile", () => {
 test("a browser cuts the same place, hands it over once, and then only what changed", async (t) => {
   const box = mkdtempSync(path.join(tmpdir(), "place-")), copy = path.join(box, "site"), stage = path.join(box, "game"); mkdirSync(stage);
   cpSync(site, copy, { recursive: true });
-  // Stands in for the game: slow to wake, as the real one is, and it copies what it's given, as the real one does.
-  writeFileSync(path.join(stage, "index.html"), `<!doctype html><html><head><title>stand-in</title></head><body><script>
-    window.got = []; window.picture = 16; let came = 0;                       // ms a picture takes, and the bytes since the last list. Tiles stand up at 400 kB a ms, near what the game does on a desktop
-    setTimeout(() => {
-      window.streetSmartsGive = (name, bytes) => {
-        got.push([name, bytes.slice()]); if (name !== "place.json") { came += bytes.length; return true; }
-        const detail = { held: came / 4e5, picture }; came = 0; setTimeout(() => dispatchEvent(new CustomEvent("street-smarts-solid", { detail })), picture); return true;
-      };
-      dispatchEvent(new Event("street-smarts-ready"));
-    }, 1500);
-    window.long = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) window.long = Math.max(window.long, e.duration); }).observe({ entryTypes: ["longtask"] });
-  </script></body></html>`);
+  writeFileSync(path.join(stage, "index.html"), STAND_IN);
   const host = await serve({ "/game/": stage, "/sites/ghent-streets/": copy }), { chromium } = createRequire(import.meta.url)("playwright"), browser = await chromium.launch();
   t.after(async () => { await browser.close(); host.close(); rmSync(box, { recursive: true }); });
   const page = await browser.newPage(), said = []; page.on("console", (m) => said.push(m.text())); page.on("pageerror", (e) => said.push(`uncaught: ${e.message}`));
@@ -107,6 +112,55 @@ test("a browser cuts the same place, hands it over once, and then only what chan
   await slow.goto(`${host.url}/game/`); await slow.waitForFunction(() => window.streetSmarts?.[0]?.solid != null, null, { timeout: 60000 });
   const few = await slow.evaluate(() => streetSmarts[0]); assert.ok(few.steps <= 8, `${few.steps} steps where a picture takes 700 ms`); assert.equal(few.cut, tiles.size);
   t.diagnostic(`where a picture takes 700 ms: ${few.steps} steps, everything after ${few.solid} ms`);
+});
+
+test("there's something to read about everything you can touch, and E does what it says it will", async (t) => {
+  const box = mkdtempSync(path.join(tmpdir(), "words-")); writeFileSync(path.join(box, "index.html"), STAND_IN);
+  const host = await serve({ "/game/": box }), { chromium } = createRequire(import.meta.url)("playwright"), browser = await chromium.launch();
+  t.after(async () => { await browser.close(); host.close(); rmSync(box, { recursive: true }); });
+  const page = await browser.newPage({ viewport: { width: 1100, height: 620 } }), said = []; page.on("console", (m) => said.push(m.text())); page.on("pageerror", (e) => said.push(`uncaught: ${e.message}`));
+  await page.goto(`${host.url}/game/`); await page.waitForFunction(() => window.streetSmarts?.[0]?.solid != null, null, { timeout: 60000 }).catch((e) => { throw new Error(`${e.message}\n${said.join("\n")}`); });
+  const met = (what, who = "") => page.evaluate(([what, who]) => { dispatchEvent(new CustomEvent("street-smarts-met", { detail: { what, who } })); }, [what, who]);
+  const seen = () => page.evaluate(() => { const all = document.querySelector("#street-words"), $ = (c) => { const it = all.querySelector(c); return !it || it.closest("[hidden]") ? null : it.innerText.trim(); }; return { prompt: $(".prompt")?.replace(/^E\s*/, "") ?? null, card: $(".card"), title: $(".card h2"), dot: all.querySelector(".dot").classList.contains("on"), arrival: all.querySelector(".arrival.old") ? null : $(".arrival") }; });
+
+  // Every name the game could ever say, against the model's own table.
+  const model = readFileSync(path.join(site, "model.glb")), about = JSON.parse(model.subarray(20, 20 + model.readUInt32LE(12))).nodes[0].extras.streetSmarts, all = new Map(readElements(about).reverse().map((el) => [el.source, el]));
+  const read = await page.evaluate(async (names) => { const { wordsFor } = await import("/place/words.js"); return names.map((n) => [n, wordsFor(n)]); }, [...names.keys()].filter(Boolean)); assert.ok(read.length > 9000);
+  for (const [name, words] of read) {
+    const el = all.get(name); assert.ok(words, `nothing to say about ${name}`); assert.equal(words.prompt === null, el.group === "sidewalks", name); assert.ok(words.title.length <= 90, words.title); assert.doesNotMatch(words.prompt ?? "", /undefined|null|[Pp]erch|the a /);
+    const letters = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, ""), told = letters(answerOf(el).join("")), ours = letters([words.title, ...words.lines].join("")); assert.ok(ours.endsWith(told), `${name} lost some of its words`);
+  }
+  const some = (which) => read.filter(([n, w]) => which(all.get(n), w)).sort((a, b) => a[1].lines.join().length - b[1].lines.join().length), lots = some((el) => el.group === "lots" && el.facts.prompt);
+  const [short, brief] = lots[0], [long, much] = lots.at(-1), [tree] = some((el) => el.kind === "oak")[0], [street, road] = some((el) => el.kind === "street_residential")[0], [walk] = some((el) => el.group === "sidewalks")[0];
+
+  assert.equal(await page.evaluate(() => document.querySelector("#street-words")), null, "there's something over the game before anybody is in it");
+  await met("look", short); assert.deepEqual(await seen(), { prompt: brief.prompt, card: null, title: null, dot: true, arrival: null });
+  await met("touch", short); let now = await seen(); assert.equal(now.title, brief.title); assert.equal(now.prompt, "Close"); for (const l of brief.lines) assert.ok(now.card.includes(l));
+  await met("look", tree); assert.equal((await seen()).prompt, "Look at this tree"); await met("touch", tree); assert.notEqual((await seen()).title, brief.title);
+  await met("look", walk); assert.deepEqual(await seen().then(({ prompt, dot }) => [prompt, dot]), ["Close", false]); await met("touch", walk); assert.equal((await seen()).card, null, "it said Close");
+  await met("look", ""); assert.equal((await seen()).prompt, null); await met("touch", ""); await met("look", "no such house"); await met("touch", "no such house"); assert.deepEqual(await seen(), { prompt: null, card: null, title: null, dot: false, arrival: null });
+
+  // More to read than there's room for: E reads on, and puts it away only when the last line has been on the screen.
+  await page.setViewportSize({ width: 800, height: 420 }); await met("look", long); await met("touch", long); assert.equal((await seen()).title, much.title); let turns = 0;
+  const last = () => page.evaluate(() => { const card = document.querySelector("#street-words .card"), end = card.lastElementChild.getBoundingClientRect(), edge = card.getBoundingClientRect(); return end.bottom <= edge.bottom + 1 && edge.top >= 0 && edge.bottom <= innerHeight; });
+  while ((await seen()).prompt === "Read on") { assert.equal(await last(), false); await met("touch", long); assert.ok(++turns < 30); } assert.ok(turns > 0); assert.ok(await last(), "it can be put away before it's been read");
+  await met("touch", long); assert.equal((await seen()).card, null); await met("touch", long); assert.equal((await seen()).prompt, "Read on", "it opens again at the top"); await met("leave"); assert.equal((await seen()).card, null, "it stays up when you've walked away");
+
+  // A street says its name once you've stepped onto it, and not again for every piece of it.
+  const arrival = () => seen().then((s) => s.arrival); await met("stand", street); assert.equal(await arrival(), null); await page.waitForTimeout(500); assert.equal(await arrival(), road.arrival);
+  await met("stand", walk); await met("stand", street); await page.waitForTimeout(6000); assert.equal(await arrival(), null, "it's still up, or it said it again");
+
+  // The game has the keys, and sometimes the whole screen.
+  await page.setViewportSize({ width: 1100, height: 620 }); await met("look", short); await page.focus("#canvas"); await page.click("#street-words .prompt"); assert.equal((await seen()).title, brief.title); assert.equal(await page.evaluate(() => document.activeElement.id), "canvas");
+  // Full screen, a browser lets nobody click anything but the game, so ask what's drawn there and not what's clicked.
+  const drawn = async () => { const at = await page.evaluate(() => { const r = document.querySelector("#street-words .prompt").getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; }), look = () => page.screenshot({ clip: at }), hide = (how) => page.evaluate((how) => { document.querySelector("#street-words .prompt").style.visibility = how; }, how); const one = await look(); await hide("hidden"); const other = await look(); await hide(""); return !one.equals(other); };
+  assert.ok(await drawn()); await page.evaluate(() => { const c = document.querySelector("#canvas"); c.onclick = () => c.requestFullscreen(); }); await page.click("#canvas", { position: { x: 5, y: 5 } }); await page.waitForFunction(() => document.fullscreenElement); await page.waitForTimeout(200); assert.ok(await drawn(), "the words are behind the game"); await page.evaluate(() => document.exitFullscreen());
+
+  // A changed plan changes what's in front of whoever is reading it.
+  await page.evaluate(async ([about, name]) => { const { learn } = await import("/place/words.js"); about.facts[name].answer[0] = "A house with a new story."; learn(about); }, [about, short]); assert.equal((await seen()).title, "A house with a new story.");
+  assert.deepEqual(said.filter((l) => /uncaught|error/i.test(l)), []);
+  if (process.env.SHOTS) { await page.setViewportSize({ width: 1280, height: 720 }); await met("leave"); await met("look", lots[Math.floor(lots.length * 0.8)][0]); await page.screenshot({ path: `${process.env.SHOTS}/words-1.png` }); await met("touch", lots[Math.floor(lots.length * 0.8)][0]); await page.screenshot({ path: `${process.env.SHOTS}/words-2.png` }); }
+  t.diagnostic(`${read.length} names, all with something to say. The longest is ${much.lines.length + 1} lines, and takes ${turns + 1} presses of E in a small window`);
 });
 
 test("a place without its crowns file still has every tree, and one that only failed to load isn't taken for missing", async () => {

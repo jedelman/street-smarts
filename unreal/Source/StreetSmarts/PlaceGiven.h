@@ -26,6 +26,8 @@ public:
 	static void Open();
 	/** Tell the page that all it gave us is solid, how long the last of it held up the game, and how long a picture takes here. Both in milliseconds. The page decides from them how much to bring next. */
 	static void Solid(double Held, double Picture);
+	/** Tell the page what whoever is walking has met. What is "look", "stand", "touch", or "leave" when they've walked away from what they touched. Who is the plan's name for it, or nothing. The page has the words (public/place/words.js). */
+	static void Met(const TCHAR* What, const FString& Who);
 
 private:
 	FCriticalSection Lock;             // held only to move things in and out, never while anything is copied
