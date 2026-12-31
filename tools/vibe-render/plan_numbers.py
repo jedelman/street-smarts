@@ -8,7 +8,7 @@ floor area by use (P9 Scattered Work's live / work / play),
 shop fronts, their frontage and the floor behind them, trees, open space, the light rail's station.
 No assumptions live here. The landing page's rough economics (homes per
 square foot, spending per household, sales per square foot) are stated and
-sourced where they're used, in public/index.html, so that every number this
+sourced where they're used, in public/read.html, so that every number this
 script writes is measured and every number it doesn't is labeled.
 
     python plan_numbers.py target/vibe-render/clean_baseline.json \\

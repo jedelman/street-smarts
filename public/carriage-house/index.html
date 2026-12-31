@@ -3,12 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <title>street-smarts — A carriage house, as a bird</title>
 <meta name="description" content="A carriage house in Ghent, Norfolk, with its big doors open to an August sunset. Fly in as a house sparrow, and press R for sixteen minutes later.">
 <script>
 // A script that never arrives stops the walk without a word, and so do new and old files that meet in the middle of an
 // update. So: load the page again once, by itself, and if that doesn't help, say so. main.js sets `walkStarted` once
-// every script and the site's own list are here, or once it has said itself what's wrong. (The same lines on all three walks: tools/sparrow/boot.test.mjs.)
+// every script and the site's own list are here, or once it has said itself what's wrong. (The same lines on every walk: tools/sparrow/boot.test.mjs.)
 (function () {
   var KEY = "street-smarts-retry", done = false;
   function started() { var l = document.getElementById("loading"); return !!window.walkStarted || !!(l && l.classList.contains("hidden")); }
@@ -67,7 +68,8 @@
   </section>
   <section>
     <h2>Other places</h2>
-    <a href="/"><b>Eastside Commons</b><small>The old mall site, by its patterns</small></a>
+    <a href="/"><b>The front page</b><small>Every place, and the plan for Military Circle</small></a>
+    <a href="/eastside-commons/"><b>Eastside Commons</b><small>The old mall site, by its patterns</small></a>
     <a href="/ghent/"><b>Ghent</b><small>The neighborhood, with its ground floors open</small></a>
     <a href="/downtown/"><b>Downtown</b><small>As the Unsprawled model would fill it by 2100</small></a>
   </section>
