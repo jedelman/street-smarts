@@ -127,7 +127,7 @@ export function buildRooms(scene, { shops, walls, clearance, groundAt, reduced =
   const inv = new THREE.Matrix4(), local = new THREE.Vector3(), q3 = new THREE.Vector3(), ball = new THREE.Sphere(new THREE.Vector3(), 0.15), ray = new THREE.Ray();
   let room = null, next = null, scanT = 0;
 
-  /** A shop's room: where it is and how big, worked out the first time it's asked for; null where the building's too shallow. */
+  /** A shop's room: where it is and how big, worked out the first time it's asked for; null where there isn't the floor for one. */
   function fitOf(shop) {
     if (fits.has(shop)) return fits.get(shop);
     const o = shop.wall * 9, A = [walls[o], walls[o + 1]], u = [walls[o + 2], walls[o + 3]], n = [walls[o + 4], walls[o + 5]], f = shop.front;
@@ -141,7 +141,7 @@ export function buildRooms(scene, { shops, walls, clearance, groundAt, reduced =
       const y = Math.max(groundAt(...mid) + 0.02, foot);
       const turn = (r) => { const a = toX(r.x0), b = toX(r.x1); return { ...r, x0: Math.max(0.02, Math.min(a, b)), x1: Math.min(wide - 0.02, Math.max(a, b)), y0: Math.max(0, (r.y0 || 0) - y), y1: r.y1 - y }; };
       const frame = new THREE.Matrix4().makeBasis(new THREE.Vector3(u[0] * dir, 0, u[1] * dir), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-n[0], 0, -n[1])).setPosition(start[0], y, start[1]);
-      got = { shop, wide, deep, y, frame, back: frame.clone().invert(), front: { glass: f.glass.map(shift).map(turn).filter((r) => r.x1 - r.x0 > 0.15), door: turn(door) }, doorstep: new THREE.Vector3(step[0], groundAt(...step), step[1]) };
+      got = { shop, wide, deep, starter: fit.starter, y, frame, back: frame.clone().invert(), front: { glass: f.glass.map(shift).map(turn).filter((r) => r.x1 - r.x0 > 0.15), door: turn(door) }, doorstep: new THREE.Vector3(step[0], groundAt(...step), step[1]) };
     }
     fits.set(shop, got);
     return got;

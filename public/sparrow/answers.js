@@ -179,9 +179,9 @@ const lower = (s) => (/^(Virginia|American|Christmas) /.test(s) ? s : s.toLowerC
 const article = (w) => (/^[aeiou]/i.test(w) ? "an" : "a");
 
 /** Coming into a shop: whose it is, what it sells, and the size of its room (rooms.js). */
-export function roomLine({ shop, wide, deep }) {
+export function roomLine({ shop, wide, deep, starter }) {
   const noun = SHOP_NOUNS[shop.kit] || "shop", ft = (m) => Math.round(m * 3.28084);
-  return `Inside ${shop.name ? `${shop.name}, ` : ""}${article(noun)} ${noun}. ${ft(wide)} feet wide, ${ft(deep)} deep.`;
+  return `Inside ${shop.name ? `${shop.name}, ` : ""}${article(noun)} ${noun}. ${starter ? `A starter shop, one counter deep: ${ft(wide)} feet by ${ft(deep)}` : `${ft(wide)} feet wide, ${ft(deep)} deep`}.`;
 }
 
 /** What it is, as a noun phrase without an article: "courtyard", "four-story building". */

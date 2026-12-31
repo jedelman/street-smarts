@@ -5,7 +5,7 @@ Reads the pipeline's own output (the neighborhood JSON) and the packed GLB
 it was rendered into (for the shop fronts render.py found), and writes a
 small JSON of plain measurements: buildings, floor area, upper-floor area,
 floor area by use (P9 Scattered Work's live / work / play),
-shop fronts and their frontage, trees, open space, the light rail's station.
+shop fronts, their frontage and the floor behind them, trees, open space, the light rail's station.
 No assumptions live here. The landing page's rough economics (homes per
 square foot, spending per household, sales per square foot) are stated and
 sourced where they're used, in public/index.html, so that every number this
@@ -13,6 +13,7 @@ script writes is measured and every number it doesn't is labeled.
 
     python plan_numbers.py target/vibe-render/clean_baseline.json \\
         target/vibe-render/clean_baseline.glb > target/vibe-render/clean_baseline_numbers.json
+    python plan_numbers.py --check   # the shop floor, on buildings measured by hand
 """
 
 import json
@@ -20,7 +21,13 @@ import math
 import statistics
 import sys
 
+import numpy as np
+from shapely.geometry import Polygon
+from shapely.ops import unary_union
+
 from pack_glb import read_glb
+
+LEAST_SHOP_M2 = 150 / 10.7639  # behind a front: less than this and nobody could trade there (sparrow/roomplan.js, STARTER)
 
 
 def ring_area_m2(ring):
@@ -45,9 +52,72 @@ def line_length_m(points):
     )
 
 
+def site_parcels(n):  # as render.py has it; importing that would bring the whole renderer
+    return [p for p in n["parcels"] if (p.get("spec") or "").startswith(("BLOCK_", "P95_"))]
+
+
+def floor_behind(fronts, rings):
+    """The floor shops could rent, in square metres: behind each front, as wide as it is, straight back to the nearest wall.
+    Floor that two fronts share, as they do on a corner, counts once.
+    `fronts`: (start, along, inward, width, building), and `rings`: each building's walls, as closed loops of points."""
+    rooms = []
+    for start, u, back, wide, b in fronts:
+        start, u, back = np.asarray(start, float), np.asarray(u, float), np.asarray(back, float)
+        a = np.concatenate([np.asarray(r, float) for r in rings[b]])
+        e = np.concatenate([np.roll(np.asarray(r, float), -1, axis=0) for r in rings[b]]) - a
+        cross = back[0] * e[:, 1] - back[1] * e[:, 0]
+        deep = math.inf
+        for f in (0.04, 0.27, 0.5, 0.73, 0.96):
+            q = a - (start + u * wide * f + back * 0.25)  # from just inside the front
+            with np.errstate(divide="ignore", invalid="ignore"):
+                t = (q[:, 0] * e[:, 1] - q[:, 1] * e[:, 0]) / cross
+                s = (q[:, 0] * back[1] - q[:, 1] * back[0]) / cross
+            hit = t[(np.abs(cross) > 1e-9) & (t > 0) & (s >= 0) & (s <= 1)]
+            if len(hit):
+                deep = min(deep, float(hit.min()) + 0.25)
+        if math.isfinite(deep) and deep * wide >= LEAST_SHOP_M2:
+            p, q = start, start + u * wide
+            rooms.append(Polygon([p, q, q + back * deep, p + back * deep]))
+    return unary_union(rooms).area
+
+
+def shop_floor_m2(n, gltf, blob):
+    extras = (gltf.get("nodes") or [{}])[0].get("extras", {}).get("streetSmarts") or {}
+    detail = extras.get("detail") or {}
+    table, rows = detail.get("walls") or {}, (detail.get("shops") or {}).get("rows") or []
+    if not table or not rows:
+        return 0.0
+    view, wide = gltf["bufferViews"][table["bufferView"]], len(table["fields"])
+    walls = np.frombuffer(blob, np.float32, table["count"] * wide, view.get("byteOffset", 0)).reshape(-1, wide).astype(float)
+    # The model is in metres from the middle of the site's parcels, east and south (render.py, project).
+    parcels = [p for q in site_parcels(n) for p in q["polygon"]["outer"]]
+    lng0, lat0 = sum(p["lng"] for p in parcels) / len(parcels), sum(p["lat"] for p in parcels) / len(parcels)
+    kx, ky = 111_320.0 * math.cos(math.radians(lat0)), 110_540.0
+    rings = {b["id"]: [[((p["lng"] - lng0) * kx, (lat0 - p["lat"]) * ky) for p in r] for r in [b["polygon"]["outer"], *(b["polygon"].get("holes") or [])]]
+             for b in n["buildings"]}
+    fronts = []
+    for w, lo, hi, *_ in rows:
+        ax, az, dx, dz, nx, nz, _long, _flags, name = walls[int(w)]
+        fronts.append(((ax + dx * lo, az + dz * lo), (dx, dz), (-nx, -nz), hi - lo, extras["strings"][int(name)]))
+    return floor_behind(fronts, rings)
+
+
+def check():
+    """A shop 10 m wide and 6 deep, and the front round its corner, 6 by 10, are one floor of 60. A lean-to 1 m deep is nobody's shop."""
+    rings = {"shed": [[(0, 0), (10, 0), (10, 6), (0, 6)]], "lean-to": [[(0, 0), (10, 0), (10, 1), (0, 1)]],
+             "court": [[(0, 0), (20, 0), (20, 20), (0, 20)], [(5, 5), (15, 5), (15, 15), (5, 15)]]}
+    south = lambda x, wide, b: ((x, 0), (1, 0), (0, 1), wide, b)
+    east = ((10, 0), (0, 1), (-1, 0), 6, "shed")
+    for fronts, want in (([south(0, 10, "shed")], 60), ([south(0, 10, "shed"), east], 60), ([south(0, 4, "shed"), south(6, 4, "shed")], 48),
+                         ([south(0, 10, "lean-to")], 0), ([south(6, 8, "court")], 40), ([], 0)):
+        got = floor_behind(fronts, rings)
+        assert abs(got - want) < 1e-6, f"{fronts}: {got}, not {want}"
+    print("The floor behind the fronts adds up, on buildings measured by hand.")
+
+
 def main(nbhd_path, glb_path):
     n = json.load(open(nbhd_path))
-    gltf, _ = read_glb(glb_path)
+    gltf, blob = read_glb(glb_path)
     table = (gltf.get("nodes") or [{}])[0].get("extras", {}).get("streetSmarts") or {}
     shops = ((table.get("detail") or {}).get("shops") or {}).get("rows") or []
 
@@ -87,6 +157,7 @@ def main(nbhd_path, glb_path):
         "uses_assigned": any(b.get("floor_uses") for b in n["buildings"]),
         "shop_fronts": len(shops),
         "p87_shop_fronts": sum(1 for row in shops if len(row) > 7 and row[7]),  # rows before P87 had no flag
+        "shop_floor_m2": round(shop_floor_m2(n, gltf, blob)),
         "frontage_m": round(sum(widths)),
         "shop_front_median_m": round(statistics.median(widths), 2) if widths else 0,
         "trees": len(n.get("trees") or []),
@@ -104,4 +175,4 @@ def main(nbhd_path, glb_path):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:3])
+    check() if sys.argv[1:] == ["--check"] else main(*sys.argv[1:3])
