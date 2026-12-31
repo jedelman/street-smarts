@@ -26,6 +26,9 @@ import { see, seeThrough, solid, update as updateSee } from "./seethrough.js";
 import { loadWalkMask } from "./walkmask.js";
 import { loadSignFaces } from "./signs.js";
 import { buildTram } from "./tram.js";
+import { buildCarts } from "./wheels.js";
+import { doorWays, wayAt, offPath, network, onto, roll, along, pitches, facing, outline, fromCart, byCart, crosses, PATH_M, TEN_FEET } from "./streetplan.js";
+import { buildShops } from "./shopcarts.js";
 import { buildSculptures, hidePosts } from "./sculptures.js";
 import { buildWetland } from "./wetland.js";
 import { setupPanels, renderIterations, renderTours, setupHudMenu, setupPeek } from "./panels.js";
@@ -150,7 +153,9 @@ const keys = Object.create(null);
 let site, world, sparrow, glints, pigeons, shadow, benches = [], benchSet = null, people = null, trees = null, frontages = null;
 let walkMask = null; // where people walk, if the site has a mask (walkmask.js)
 let shopTouchables = [];
-let tram = null, tramStep = null, riding = false;
+let tram = null, tramStep = null, riding = null; // riding: { roofY, delta } of the tram or cart whose roof you're on
+let carts = null, rolls = null; // the small carts, and the smooth ground for anything on wheels (wheels.js)
+let shopsOut = null; // the shops on wheels, out on the squares (shopcarts.js)
 let sculptures = null; // bronze birds and cats on the markers (sculptures.js)
 let wetland = null; // P64's ponds and marsh, dressed: cattails, lily pads, cypress knees, herons (wetland.js)
 let panels = null, plan = null; // the flyout panels, the site map's image
@@ -278,12 +283,27 @@ let present = [];
       return hit ? { point: hit.point, el: site.elementOfHit(hit) } : null;
     });
     lamps = buildLamps(scene, [...site.detail.lights, ...lanterns, ...squareLights()], { coarse: COARSE });
-    street = furnish(scene, site.streets, site.detail, openStreet, { coarse: COARSE });
-    street.lanterns = lanterns.length;
-    // The green streets' beds, on the soft ground between the lane's edge and what stands beside it.
-    beds = plantBeds(scene, site.streets, site.detail, (x, z) => {
+    // What's underfoot at a spot, or null under a building.
+    const underfoot = (x, z) => {
       const hit = castDownModel(x, world.floorY + 2.4, z, 8), el = hit && site.elementOfHit(hit);
       return el && el.group !== "buildings" ? { y: hit.point.y, kind: el.kind } : null;
+    };
+    // Whether nothing stands on a way: looks along it a hand apart, at the height of a lap.
+    const clearWay = (w) => {
+      const dx = w.x1 - w.x0, dz = w.z1 - w.z0, len = Math.hypot(dx, dz), side = w.width / 2 - 0.04;
+      if (trees && trees.list.some((q) => { const qx = q.x - w.x0, qz = q.z - w.z0, a = (qx * dx + qz * dz) / len; return a > 0 && a < len && Math.abs(qx * dz - qz * dx) / len < side + 0.2; })) return false;
+      return Array.from({ length: 9 }, (_, k) => side * (k / 4 - 1)).every((o) => { _ray.origin.set(w.x1 - (dz / len) * o, w.y + 0.7, w.z1 + (dx / len) * o); _ray.direction.set(-dx / len, 0, -dz / len); return !site.raycastFirst(_ray, len - 0.3); });
+    };
+    const plan = doorWays(site.streets, site.detail, underfoot, { clear: clearWay }), onWay = wayAt(plan.ways), offMiddle = offPath(site.streets);
+    street = furnish(scene, site.streets, site.detail, openStreet, { coarse: COARSE, ways: plan.ways });
+    street.lanterns = lanterns.length;
+    street.plan = plan;
+    rolls = smoothGround(site.streets, plan.ways, offMiddle);
+    // The green streets' beds, on the soft ground between the lane's edge and what stands beside it.
+    // Nothing grows on the way to a door.
+    beds = plantBeds(scene, site.streets, site.detail, (x, z) => {
+      const under = underfoot(x, z);
+      return under && onWay(x, z, 0.35) ? { y: under.y, kind: "way" } : under;
     }, trees ? trees.list : [], { coarse: COARSE });
   }
   // What stands up (buildings, roofs, canopies, trees, every front's parts and the lamps) thins out by its normals
@@ -297,14 +317,16 @@ let present = [];
   applyEra(false);
   // P34's light rail: a tram on the line (the line is data; the timetable is ours).
   if (site.transit.length) tram = buildTram(scene, site.transit[0]);
+  if (rolls) carts = buildCarts(scene, rolls.green, { count: COARSE ? 3 : 5, doors: street.plan.ways.map((w) => ({ x: w.x1, z: w.z1 })), y: rolls.y });
   pigeons = buildPigeons(scene, pigeonSpots());
   benches = placeBenches();
   benchSet = buildBenches(scene, benches);
   walkMask = await maskReady;
+  shopsOut = rolls ? openShops() : null;
   people = populate();
   if (CHORUS_URL) fetch(CHORUS_URL).then((r) => (r.ok ? r.json() : null)).then((c) => { if (c && c.version === 1) chorus = c; }).catch(() => {});
   indexTouchables();
-  present = [...new Set([...site.elements, ...shopTouchables].flatMap((e) => patternsOf(e)))].sort(byPattern);
+  present = [...new Set([...site.elements, ...shopTouchables, ...(shopsOut ? shopsOut.shops.map(cartEl) : [])].flatMap((e) => patternsOf(e)))].sort(byPattern);
   try { for (const n of JSON.parse(localStorage.getItem(metKey()) || "[]")) if (present.includes(n)) met.add(n); } catch { /* fresh */ }
   updateMet();
   spawn();
@@ -316,7 +338,7 @@ let present = [];
   director.crane();
   setupUI();
   $("loading").classList.add("hidden");
-  if (params.has("debug")) window.__walk = { bird, camera, site, benches, people, trees, frontages, get buildings() { return buildings; }, get lamps() { return lamps; }, get street() { return street; }, get beds() { return beds; }, get flock() { return flock; }, get walkMask() { return walkMask; }, surface, warp: warpTo, get sculptures() { return sculptures; }, get wetland() { return wetland; }, get tram() { return tram; }, get riding() { return riding; }, placeBird, get chorus() { return chorus; }, get talk() { return talk; }, eavesdrop, touch, tapAt, toggleFlows, get flows() { return flowLines && { model: flowModel, lines: flowLines }; }, get era() { return era; }, toggleEra,
+  if (params.has("debug")) window.__walk = { get shopsOut() { return shopsOut; }, bird, camera, site, benches, people, trees, frontages, get buildings() { return buildings; }, get lamps() { return lamps; }, get street() { return street; }, get beds() { return beds; }, get flock() { return flock; }, get walkMask() { return walkMask; }, surface, warp: warpTo, get sculptures() { return sculptures; }, get wetland() { return wetland; }, get carts() { return carts; }, get rolls() { return rolls; }, get tram() { return tram; }, get riding() { return riding; }, placeBird, get chorus() { return chorus; }, get talk() { return talk; }, eavesdrop, touch, tapAt, toggleFlows, get flows() { return flowLines && { model: flowModel, lines: flowLines }; }, get era() { return era; }, toggleEra,
     state() { return { air: bird.air, onGround: bird.onGround, y: +bird.pos.y.toFixed(2), route: goal && goal.route, up: intent.up, down: intent.down, move: +intent.move.length().toFixed(2), holdDownFor: +holdDownFor.toFixed(2) }; },
     goTo(p) { goal = { point: new THREE.Vector3(p.x, p.y, p.z), el: null, stopDist: 0.6, land: true, arrived: () => { window.__arrived = (window.__arrived || 0) + 1; } }; }, director, get goal() { return goal; }, get t() { return t; }, get focus() { return focus; }, get tour() { return tour; }, get focus() { return focus; }, governor };
   renderer.setAnimationLoop(frame);
@@ -443,6 +465,7 @@ function reseat(tile) {
   const hit = castDownModel(p.x, b.max.y + 2, p.z, b.max.y + 4);
   if (hit && hit.point.y > p.y) p.y = hit.point.y + 0.01;
 }
+const WAY = { kind: "way", group: "ways", source: "ways", patterns: [51] }; // the smooth way to a door, underfoot
 /**
  * The nearest hit of the model, the benches and the trees, with `el`, the
  * element it landed on (null for a bench, which carries `prop`).
@@ -454,6 +477,8 @@ function firstHit(far, withTrees = true) {
   if (b && (!best || b.distance < best.distance)) { b.prop = true; b.el = null; best = b; }
   const sc = sculptures ? sculptures.bvh.raycastFirst(_ray, THREE.DoubleSide, 0, far) : null;
   if (sc && (!best || sc.distance < best.distance)) { sc.el = sculptures.elementOfHit(sc); best = sc; }
+  const sl = street && street.bvh ? street.bvh.raycastFirst(_ray, THREE.DoubleSide, 0, best ? Math.min(far, best.distance) : far) : null;
+  if (sl && (!best || sl.distance < best.distance)) { sl.el = WAY; best = sl; }
   const tr = trees && withTrees && !eraHides("trees") ? trees.raycastFirst(_ray, best ? Math.min(far, best.distance) : far) : null;
   if (tr && (!best || tr.distance < best.distance)) best = tr;
   return best;
@@ -534,6 +559,7 @@ function collide(dt) {
   for (const s of site.solids) if (bird.pos.x > s.box.min.x - 1 && bird.pos.x < s.box.max.x + 1 && bird.pos.z > s.box.min.z - 1 && bird.pos.z < s.box.max.z + 1) bvhs.push(s.bvh);
   if (benchSet) bvhs.push(benchSet.bvh);
   if (sculptures) bvhs.push(sculptures.bvh);
+  if (street && street.bvh) bvhs.push(street.bvh);
   const crowns = trees && !eraHides("trees") ? trees : null;
   if (crowns && crowns.bvh) bvhs.push(crowns.bvh);
   for (let pass = 0; pass < 2; pass++) { if (crowns && crowns.pushOut) crowns.pushOut(seg, R); for (const bvh of bvhs) {
@@ -833,15 +859,20 @@ function physics(dt) {
     } else if (intent.up && !bird.onGround && bird.vel.y < 0.5) takeOff();
   }
   before.copy(bird.pos);
-  if (riding && tramStep) bird.pos.add(tramStep.delta); // carried along on the tram's roof
+  if (riding) bird.pos.add(riding.delta); // carried along on a roof
   const travel = bird.vel.length() * dt;
   const steps = Math.min(12, Math.max(2, Math.ceil(travel / (R * 0.7))));
   let grounded = false;
   for (let i = 0; i < steps; i++) grounded = collide(dt / steps) || grounded;
-  // The tram's roof is somewhere to stand.
-  riding = !!tram && bird.vel.y <= 0.3 && tram.onRoof(bird.pos);
+  // The tram's roof is somewhere to stand, and a cart's.
+  riding = null;
+  if (bird.vel.y <= 0.3) {
+    if (tram && tramStep && tram.onRoof(bird.pos)) riding = { roofY: tram.roofY, delta: tramStep.delta, what: "the tram" };
+    if (!riding && carts) for (const c of carts.carts) if (c.onRoof(bird.pos)) { riding = { roofY: c.roofY, delta: c.delta, what: "a cart" }; break; }
+    if (!riding && shopsOut) for (const c of shopsOut.shops) if (c.onRoof(bird.pos)) { riding = { roofY: c.roofY, delta: c.delta, what: `a ${c.trade.noun}`, line: c.open ? `Up on a ${c.trade.noun}'s awning.` : null }; break; }
+  }
   if (riding) {
-    bird.pos.y = tram.roofY;
+    bird.pos.y = riding.roofY;
     if (bird.vel.y < 0) bird.vel.y = 0;
     grounded = true;
   }
@@ -891,13 +922,13 @@ let underKey = null, underSince = 0, lastArrival = "", lastArrivalT = -10;
 let saidRiding = false;
 function probeGround() {
   if (riding) {
-    // On the tram: the shadow on its roof, and a word the first time.
-    bird.groundAt = tram.roofY;
+    // On the tram or a cart: the shadow on its roof, and a word the first time.
+    bird.groundAt = riding.roofY;
     bird.under = null;
-    shadow.position.set(bird.pos.x, tram.roofY + 0.006, bird.pos.z);
+    shadow.position.set(bird.pos.x, riding.roofY + 0.006, bird.pos.z);
     shadow.material.opacity = 1;
     shadow.scale.setScalar(gait.girth);
-    if (!saidRiding && !bird.air) { saidRiding = true; logLine("Riding the tram.", "arrive"); }
+    if (!saidRiding && !bird.air) { saidRiding = true; logLine(riding.line || `Riding ${riding.what}.`, "arrive"); }
     return;
   }
   saidRiding = false;
@@ -1094,6 +1125,14 @@ function reachScan() {
       found.push({ el, score: dh + dy * 0.3 + big - facing * 0.3 });
     }
   }
+  // Shops on wheels.
+  for (const s of shopsOut ? shopsOut.shops : []) {
+    const dh = Math.max(0, Math.hypot(s.x - bird.pos.x, s.z - bird.pos.z) - 0.85), dy = bird.pos.y - rolls.y;
+    if (dh > 1.4 || dy > 3.2) continue;
+    const el = cartEl(s);
+    _tmp.subVectors(el.center, bird.pos).setY(0);
+    found.push({ el, score: dh - 0.9 - (_tmp.lengthSq() > 0.01 ? _tmp.normalize().dot(_fwd) : 1) * 0.4 });
+  }
   // People: eavesdrop on them.
   if (people) {
     for (let i = 0; i < people.people.length; i++) {
@@ -1104,7 +1143,7 @@ function reachScan() {
       _tmp.subVectors(el.center, bird.pos).setY(0);
       const facing = _tmp.lengthSq() > 0.01 ? _tmp.normalize().dot(_fwd) : 1;
       // Someone right beside you is the likeliest thing you meant.
-      found.push({ el, score: dh * 0.6 - 1.2 - facing * 0.5 });
+      found.push({ el, score: dh * 0.6 - 1.2 - facing * 0.5 + (p.keeps ? 0.9 : 0) }); // a shop before its keeper
     }
   }
   if (flock && !eraHides("trees")) {
@@ -1320,8 +1359,9 @@ function tapAt(x, y) {
   const hit = firstHit(2500);
   // A person under the tap (people aren't in the model's collider): go to them and eavesdrop.
   // A tap squarely on something to touch (a sculpture, a shop) wants that, unless it's right on someone.
-  const OPEN = /^(plaza|common|pocket|park|undecided|local|pedestrian|arterial|street|meadow|track_bed|rail|marsh|pond|stream|boardwalk|channel|ramp|bridge|walkway|shared_lane)(_grass)?$/;
-  const onThing = !!(hit && hit.el && !OPEN.test(hit.el.kind || ""));
+  const OPEN = /^(plaza|common|pocket|park|undecided|local|pedestrian|arterial|street|meadow|track_bed|rail|marsh|pond|stream|boardwalk|channel|ramp|bridge|walkway|way|shared_lane)(_grass)?$/;
+  const cart = shopsOut ? shopsOut.pick(raycaster.ray, hit ? hit.distance : 2500) : null;
+  const onThing = !!cart || !!(hit && hit.el && !OPEN.test(hit.el.kind || ""));
   const who = pickPerson(x, y, hit ? hit.distance : Infinity, onThing ? 14 : null);
   if (who >= 0) {
     if (tour) endTour("You take it from here.");
@@ -1329,6 +1369,16 @@ function tapAt(x, y) {
     const el = personEl(who);
     if (focus === el) { touch(el); return; }
     goal = { point: people.people[who].pos.clone(), el, follow: who, stopDist: 1.4, land: true, autoTouch: true, arrived: () => touch(personEl(who)) };
+    pingAt(goal.point);
+    return;
+  }
+  // A shop on wheels: up to its counter.
+  if (cart) {
+    if (tour) endTour("You take it from here.");
+    lastInputT = t;
+    const el = cartEl(cart.shop), at = byCart(cart.shop, 1.5, 0);
+    if (focus === el) { touch(el); return; }
+    goal = { point: new THREE.Vector3(at.x, rolls.y, at.z), el, stopDist: 0.5, land: true, autoTouch: true, arrived: () => touch(cartEl(cart.shop)) };
     pingAt(goal.point);
     return;
   }
@@ -1368,7 +1418,7 @@ function tapAt(x, y) {
   if (tour) endTour("You take it from here.");
   lastInputT = t;
   // Open ground (a square, a street) is somewhere to go; anything else is something to go and touch.
-  const isOpen = !el || /^(plaza|common|pocket|park|undecided|local|pedestrian|arterial|street|meadow|track_bed|rail|channel|ramp|bridge|walkway|shared_lane)(_grass)?$/.test(el.kind);
+  const isOpen = !el || /^(plaza|common|pocket|park|undecided|local|pedestrian|arterial|street|meadow|track_bed|rail|channel|ramp|bridge|walkway|way|shared_lane)(_grass)?$/.test(el.kind);
   if (el && el.tree) {
     // A tree: fly up and perch on top of its crown, then say what it is.
     const tr = el.tree;
@@ -1813,6 +1863,36 @@ const director = (() => {
   };
 })();
 
+// ---------------------------------------------------------------- anything on wheels
+/**
+ * The smooth ground, as people.js's `rolling` wants it: places along the streets and at the doors, and the way between
+ * any two along the middle of the streets. `green`: the green streets alone, for the carts.
+ */
+function smoothGround(rows, ways, offMiddle) {
+  const walked = network(rows, (r) => r[2] !== "asphalt"), green = network(rows, (r) => r[2] === "grass_pavers");
+  if (!green.edges.length) return null;
+  const at = along(green.edges[0].p, green.edges[0].len / 2), hit = castDownModel(at.x, world.floorY + 2.4, at.z, 8), y = hit ? hit.point.y : world.floorY;
+  const spots = [];
+  for (const e of walked.edges) for (let d = 6; d < e.len; d += 12) { const q = along(e.p, d); spots.push({ x: q.x, y, z: q.z }); }
+  // At a door, and how to get from it to the street: along its own way.
+  const doors = new Map(), key = (q) => `${q.x.toFixed(2)},${q.z.toFixed(2)}`;
+  for (const w of ways) {
+    if (w.doors !== 1 || w.blocked || w.round || offMiddle(w.x1, w.z1) > PATH_M) continue;
+    const len = Math.hypot(w.x1 - w.x0, w.z1 - w.z0), f = Math.min(0.75, len / 3) / len, q = { x: w.x0 + (w.x1 - w.x0) * f, y, z: w.z0 + (w.z1 - w.z0) * f };
+    doors.set(key(q), { x: w.x1, z: w.z1 });
+    spots.push(q);
+  }
+  const way = (a, b) => {
+    const from = doors.get(key(a)), to = doors.get(key(b));
+    if (!from && onto(walked, a.x, a.z).off > 3) return null;
+    const mid = roll(walked, from || a, to || b, { right: 0.42 });
+    return mid && [...(from ? [{ x: a.x, z: a.z }] : []), ...mid, ...(to ? [{ x: b.x, z: b.z }] : [])];
+  };
+  /** Somewhere else to roll to, off the streets on a square's stone: at `q`, by way of `via`. */
+  const add = (q, via) => { doors.set(key(q), via); };
+  return { y, green, walked, spots, way, add };
+}
+
 // ---------------------------------------------------------------- posts and lights on the ground
 /** The height of open street or square at a spot, or null: a building's there, a park, or a tree's trunk. */
 function openStreet(x, z, kinds = /^(pedestrian|local|street|plaza)(_grass)?$/) {
@@ -1832,6 +1912,62 @@ function squareLights() {
     }
   }
   return out;
+}
+
+// ---------------------------------------------------------------- the shops on wheels
+/**
+ * Where a shop on wheels can stand (ours): on a square's stone, ten feet from any door, wall or other cart, and off the
+ * twenty feet down the middle of each street that a fire engine needs; clear of trees, benches, lamps and sculptures; with
+ * stone, and nothing in the way, from there to the street. A few to a square, and more of them than there are carts, so there's always
+ * somewhere to go next.
+ */
+function openShops() {
+  const doors = frontages ? frontages.shops.map((s) => s.door) : [], O = site.detail.openings, W = site.detail.walls;
+  for (let i = 0; i < site.detail.nOpenings; i++) { // every other door at the ground
+    const o = i * 6, w = O[o] * 9, a = O[o + 2] / 100;
+    if (O[o + 1] & 3 && !(O[o + 1] >> 2) && O[o + 3] <= 15) doors.push({ x: W[w] + W[w + 2] * a, z: W[w + 1] + W[w + 3] * a });
+  }
+  const offLane = offPath(site.streets, 4, () => true), stone = (x, z) => { const hit = castDownModel(x, world.floorY + 2.4, z, 8), el = hit && site.elementOfHit(hit); return !!el && /^(plaza|pedestrian)$/.test(el.kind); };
+  const marks = sculptures ? [...sculptures.byElement.keys()].map((e) => e.center) : [], posts = squareLights().map(([x, z]) => ({ x, z })), out = [];
+  for (const sq of site.elements.filter((e) => e.kind === "plaza" && e.center && /^chain_square_/.test(e.source || ""))) {
+    const b = sq.box, spots = [], near = (list, m) => list.filter((q) => q.x > b.min.x - m && q.x < b.max.x + m && q.z > b.min.z - m && q.z < b.max.z + m);
+    let k = 0;
+    for (let x = b.min.x + 0.6; x < b.max.x; x += 1.2) for (let z = b.min.z + 0.6; z < b.max.z; z += 1.2) spots.push({ x, z, yaw: facing(x, z, sq.center.x, sq.center.z), square: sq.source, sort: (k++ * 0.6180339) % 1 });
+    const things = [...near(trees ? trees.list : [], 3).map((q) => ({ x: q.x, z: q.z, r: 0.9 })), ...near(benches, 3).map((q) => ({ x: q.x, z: q.z, r: 1.7 })), ...near(marks, 3).map((q) => ({ x: q.x, z: q.z, r: 2 })), ...near(posts, 3).map((q) => ({ x: q.x, z: q.z, r: 0.8 }))];
+    out.push(...pitches(spots.sort((p, q) => p.sort - q.sort), {
+      doors: near(doors, 6), offLane, most: COARSE ? 2 : 4,
+      clear: (c) => {
+        if (things.some((q) => fromCart(c, q.x, q.z) < q.r) || !stone(c.x, c.z) || !outline(c, 0.9).every((q) => stone(q.x, q.z))) return false;
+        // Ten feet from a wall, all round; and the way to the street.
+        for (let i = 0; i < 12; i++) { const a = (i * Math.PI) / 6; if (castRay(_tmp.set(c.x, rolls.y + 1.1, c.z), _tmp2.set(Math.sin(a), 0, Math.cos(a)), TEN_FEET + 0.6)) return false; }
+        const s = onto(rolls.walked, c.x, c.z), via = along(rolls.walked.edges[s.edge].p, s.d), len = Math.hypot(via.x - c.x, via.z - c.z);
+        if (len > 25 || things.some((q) => crosses({ x: q.x, z: q.z, yaw: 0 }, c, via, 0.2))) return false;
+        for (let d = 1; d < len; d += 1) if (!stone(c.x + ((via.x - c.x) * d) / len, c.z + ((via.z - c.z) * d) / len)) return false;
+        c.via = via;
+        return !castRay(_tmp.set(c.x, rolls.y + 0.8, c.z), _tmp2.set((via.x - c.x) / len, 0, (via.z - c.z) / len), len);
+      },
+    }));
+  }
+  for (const c of out) rolls.add(c, c.via);
+  let seed = 93;
+  const rng = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const shops = buildShops(scene, out, {
+    count: COARSE ? 6 : 10, y: rolls.y, way: (a, b) => rolls.way(a, b), rng,
+    busy: (c) => !!people && people.people.some((p) => p.state !== "walk" && fromCart(c, p.pos.x, p.pos.z) < 0.8),
+    settled: (c) => { for (const q of c.stands) rolls.add(q, c.pitch.via); if (people) people.rethink((a, b) => crosses(c, a, b)); },
+  });
+  return shops;
+}
+const cartEls = new Map();
+/** A shop on wheels as a touchable, one stable object each. */
+function cartEl(s) {
+  let el = cartEls.get(s);
+  if (!el) cartEls.set(s, el = { group: "carts", kind: "cart", shop: s, name: s.trade.noun, food: s.trade.food, center: new THREE.Vector3(), box: new THREE.Box3() });
+  el.open = s.open;
+  el.center.set(s.x, rolls.y + 1, s.z);
+  el.box.min.set(s.x - 0.85, rolls.y, s.z - 0.85);
+  el.box.max.set(s.x + 0.85, s.roofY, s.z + 0.85);
+  return el;
 }
 
 // ---------------------------------------------------------------- benches and people
@@ -1996,17 +2132,20 @@ function populate() {
         const el = hit && site.elementOfHit(hit);
         if (el && (el.kind === "pond" || el.kind === "stream")) return false;
       }
+      if (shopsOut && shopsOut.shops.some((s) => crosses(s, a, b))) return false;
       _ray.origin.set(a.x, y, a.z);
       _ray.direction.set(dx / len, 0, dz / len);
       return !firstHit(len);
     },
     groundAt: (x, z, nearY) => {
-      const hit = castDownModel(x, nearY + 2.5, z, 6);
-      return hit ? hit.point.y : world.floorY;
+      const hit = castDownModel(x, nearY + 2.5, z, 6), way = street && street.bvh ? street.bvh.raycastFirst(_ray, THREE.DoubleSide, 0, 6) : null;
+      return Math.max(hit ? hit.point.y : world.floorY, way ? way.point.y : -Infinity);
     },
     // Along the sidewalks, crossing at corners, where the site has a walking mask.
     route: walkMask ? (a, b) => walkMask.path(a, b) : null,
     keepTo: walkMask ? (x, z) => walkMask.walkable(x, z) : null,
+    rolling: rolls,
+    shops: shopsOut ? shopsOut.shops : [],
   });
 }
 
@@ -2072,6 +2211,7 @@ function pigeonSpots() {
 
 // ---------------------------------------------------------------- the frame
 let last = performance.now(), frameMs = [], lastGovern = performance.now(), statsAt = 0, startedAt = performance.now();
+const aheadOf = [];
 function frame() {
   const now = performance.now();
   const raw = now - last;
@@ -2085,6 +2225,15 @@ function frame() {
     const near = camera.position.distanceTo(tram.mesh.position);
     if ((tramStep.arrived || tramStep.departing) && near < 160) sound.bell(Math.max(0.2, 1 - near / 160));
     if (tramStep.speed > 0.02 && near < 50 && Math.random() < dt * 4) sound.rumble(Math.min(1, tramStep.speed / 0.25));
+  }
+  if (carts || shopsOut) { // they give way to whoever is on the path, and to you
+    aheadOf.length = 0;
+    if (people) for (const p of people.people) aheadOf.push(p.pos);
+    if (!bird.air && !riding) aheadOf.push(bird.pos);
+    if (carts) for (const c of carts.carts) aheadOf.push(c.mesh.position);
+    if (shopsOut) for (const c of shopsOut.shops) aheadOf.push(c.mesh.position);
+    if (carts) carts.update(dt, aheadOf);
+    if (shopsOut) shopsOut.update(dt, aheadOf);
   }
   gatherIntent();
   physics(dt);
