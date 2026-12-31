@@ -15,6 +15,15 @@ test("a home's rent is the city's average for a home its size, not more", () => 
   close(w.noi.work, 2000 * SF * A.usable * A.officeRent * (1 - A.officeVac) * (1 - A.officeOpex));
 });
 
+test("shops pay rent on the floor behind their fronts, not on a guess at it", () => {
+  const w = whole({ ...plan, shop_floor_m2: 700 });
+  close(w.noi.shops, 700 * SF * A.shopNet * (1 - A.shopVac));
+  close(w.shopSf * plan.shop_fronts, 700 * SF);
+  close(w.noi.homes, whole(plan).noi.homes);
+  assert.ok(w.freeNeed > whole({ ...plan, shop_floor_m2: 800 }).freeNeed, "less shop to rent, more to raise");
+  close(whole(plan).noi.shops, 10 * A.shopSf * A.shopNet * (1 - A.shopVac)); // a plan archived before it was measured
+});
+
 test("the ground: by hand, low under high, and nothing without measurements", () => {
   assert.equal(siteWorks(plan), null);
   const s = siteWorks({ ...plan, site });

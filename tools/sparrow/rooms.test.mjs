@@ -2,15 +2,18 @@
 // trade's layout leaves you a way in, somewhere to stand, and nobody standing in the furniture.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fitRoom, layRoom, openingsOf, CEILING, DEEP, TRADES } from "../../public/sparrow/roomplan.js";
+import { fitRoom, layRoom, openingsOf, CEILING, DEEP, SHALLOW, STARTER, TRADES } from "../../public/sparrow/roomplan.js";
 import { BUSINESSES, growFront } from "../../public/sparrow/shopfronts.js";
 
 const rngOf = (seed) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-const WIDTHS = [3.6, 4.6, 6.1, 8.8, 9.6], DEPTHS = [4, 5.5, 7.4, 9];
+const WIDTHS = [3.6, 4.6, 6.1, 8.8, 9.6], DEPTHS = [1.55, 2.1, 2.45, 2.9, 3.4, 3.95, 4, 5.5, 7.4, 9]; // under four metres: a starter shop, one counter deep
+
+const holds = (L, deep) => deep >= SHALLOW || L * (deep + 0.12) >= STARTER; // the shallow ones are only opened when there's 150 square feet
 
 /** Every business, wide and narrow, shallow and deep, with its door to one side, in the middle and to the other. */
 function* rooms() {
   for (const biz of BUSINESSES) for (const L of WIDTHS) for (const deep of DEPTHS) for (const f of [0.25, 0.5, 0.75]) {
+    if (!holds(L, deep)) continue;
     const seed = 7 + Math.round(L * 100 + deep * 10 + f * 4), at = Math.min(L - 1.05, Math.max(1.05, L * f));
     const front = openingsOf(growFront({ biz, L, at, doorWidth: 1, rng: rngOf(seed) }).parts, at), g = 0.12, wide = L - 2 * g;
     const turn = (r) => ({ ...r, x0: Math.max(0.02, r.x0 - g), x1: Math.min(wide - 0.02, r.x1 - g) });
@@ -56,11 +59,14 @@ test("you can go in at the door, and along to the counter's far end", () => {
 });
 
 test("where you come in to look round is clear, on the counter, and faces the street", () => {
-  for (const { name, plan } of rooms()) {
+  for (const { name, door, deep, plan } of rooms()) {
     const { x, y, z, yaw } = plan.perch, all = solids(plan);
     assert.ok(all.some((b) => x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && Math.abs(b.y1 - y) < 0.01), `${name}: something under your feet`);
     assert.ok(!all.some((b) => inside(b, x, y + 0.12, z, 0.1)), `${name}: nothing where you stand`);
-    assert.ok(Math.cos(yaw) < -0.5, `${name}: facing the front`);
+    if (deep >= SHALLOW) { assert.ok(Math.cos(yaw) < -0.5, `${name}: facing the front`); continue; }
+    // One counter deep, you look down the room to the door.
+    const to = Math.atan2((door.x0 + door.x1) / 2 - x, -z);
+    assert.ok(Math.cos(yaw) < 0 && Math.cos(yaw - to) > 0.87, `${name}: the door ahead of you`);
   }
 });
 
@@ -88,6 +94,9 @@ test("a room is as big as the building lets it be, and no bigger", () => {
   assert.ok(Math.abs(deep.lo - 2.12) < 1e-9 && Math.abs(deep.hi - 7.88) < 1e-9);
   assert.ok(fitRoom(front, walls(0, 20, 6)).deep < 6);
   assert.ok(fitRoom(front, walls(3, 20, 25)).lo > 3, "a wall that comes in narrows it");
-  assert.equal(fitRoom(front, walls(0, 20, 3)), null, "too shallow for a room");
+  assert.equal(deep.starter, false);
+  const small = fitRoom(front, walls(0, 20, 3)); // six metres by three: 194 square feet
+  assert.ok(small.starter && Math.abs(small.deep - 2.88) < 1e-9, "shallow, but a starter shop");
+  assert.equal(fitRoom(front, walls(0, 20, 2.2)), null, "142 square feet: too small for one");
   assert.equal(fitRoom(front, walls(4.4, 6.5, 25)), null, "too narrow for one");
 });
