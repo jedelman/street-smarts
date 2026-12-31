@@ -18,6 +18,7 @@
 // from anywhere, a sill or a café chair only up close).
 import * as THREE from "three";
 import { ALL_BUSINESSES, chooseBusiness, growFront, growKeep } from "./shopfronts.js";
+import { openingsOf } from "./roomplan.js";
 import { nameFor, faceFor, lettered, cssFont, packSigns } from "./signs.js";
 import { COLORS, YARD_FREQ, growYard, pick } from "./yards.js";
 
@@ -694,7 +695,8 @@ export function buildFrontages(scene, detail, { coarse = false, uses = null, mea
     }
     const kit = biz;
     const front = new THREE.Vector3().copy(w.A).addScaledVector(w.u, X(at)).addScaledVector(w.n, 1.6);
-    shops.push({ kit: kit.id, name: sign.text, door: front, wall: wi, p87: p87 === 1, building: row[10] || detail.strings[w.building] || null, typology: sh.typology });
+    shops.push({ kit: kit.id, name: sign.text, door: front, wall: wi, p87: p87 === 1, building: row[10] || detail.strings[w.building] || null, typology: sh.typology,
+      front: sh.keep || measured ? null : ((o) => o && { ...o, lo, L, key: id, paint: grown.paint })(openingsOf(grown.parts, at)) }); // what a room behind it needs (rooms.js)
   }
   // Letter every sign, then hang each one.
   if (signs.size) {

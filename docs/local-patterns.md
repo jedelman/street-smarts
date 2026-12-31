@@ -431,6 +431,24 @@ Portland study found. Someone also has to decide who gets which spot.
 
 **Ours.** The trades, the look, how many there are, how long they stay and where they stop.
 
+## Inside the shops
+
+In the walk, come up to a shopfront and it opens: go in at the door, tap the window, or use the menu's "Go inside".
+
+**The plan's.** Where the front and its door are, how wide it is, and how deep the building goes behind it. We measured all
+1,601 fronts. The typical one has a rectangle of about 910 square feet behind it, which is close to the 900 our money numbers
+assume for a shop. That's before anything is taken out for stairs, lifts or bins. On a corner, two fronts can be measuring some
+of the same floor, so the areas don't add up to a total.
+
+**198 fronts stay shut.** Another wall of the building is less than 14 feet behind them, too close for a shop to work.
+Most likely those would be one shop with the front next door. The plan doesn't say so yet.
+
+**Ours.** The rooms: 1,403 of them, up to 30 feet deep, laid out by trade, with the shelves, the counter, the goods, the lamps and
+the people. A real shop would also have a back room, and the door for it is there.
+
+The rooms aren't in the model file. The walk builds the nearest one as you come up to it (`public/sparrow/roomplan.js`,
+`public/sparrow/rooms.js`), so they add nothing to the download but the code.
+
 ## Framed in wood
 
 The buildings are framed in wood (Jason, December 2026), the same way a standard

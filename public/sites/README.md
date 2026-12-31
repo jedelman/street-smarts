@@ -89,6 +89,11 @@ The carriage house's `model.glb` and its two skies are committed, not built on d
 - `room` (optional): for a site you go into, `{ box, doorstep, opening }`. Inside `box` (two corners, metres) the walk finds its
   way through the open air, round furniture and in at the doors (`public/sparrow/openair.js`), and the camera comes in
   close under a roof; `doorstep` is where it goes first on the way in or out; `opening` is where the first look is from.
+- `rooms` (optional): `true` puts a room behind every shopfront with space for one. The front, its door and how deep the
+  building goes are the model's; the furnishings are ours, laid out by trade (`public/sparrow/roomplan.js`). The nearest
+  room is built as you walk up and dropped as you leave (`public/sparrow/rooms.js`), and the wall is cut away at its panes
+  and doorway (`seethrough.js`). The menu's "Go inside" and a tour's `views` then go to the nearest shops. Only for a plan:
+  Ghent's shops belong to real people, and we don't make up what's in them.
 
 **The page** holds the site's words: its intro, its panels' prose, its help. It names its bundle with
 `<meta name="street-smarts-site" content="/sites/<id>/site.json">`, links `/sparrow/walk.css`, and loads
