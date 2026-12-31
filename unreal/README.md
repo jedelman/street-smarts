@@ -13,7 +13,7 @@ The same code cuts the tiles either way. On a desktop, `tools/place.mjs` writes 
 
 | | |
 |---|---|
-| `../public/place/cut.js` | a site into tiles, only what changed. `pack.js` is the tile format, `land.js` the ground and water, `trees.js` the trees |
+| `../public/place/cut.js` | a site into tiles, only what changed. `pack.js` is the tile format, `land.js` the ground and water, `trees.js` the trees, `people.js` and `birds.js` whoever is about |
 | `../public/place/page.js` | the browser's half: cuts, hands over what's near the start first, and with `?watch` looks for a new plan every second |
 | `../public/place/words.js` | what there is to read about whatever you look at, and the card and prompt it comes in |
 | `tools/place.mjs OUT [SITE]` | the desktop's half: writes a place to a folder, all of it at once |
@@ -21,9 +21,10 @@ The same code cuts the tiles either way. On a desktop, `tools/place.mjs` writes 
 | `Source/StreetSmarts/PlacePack` | reads a tile, on any thread, and refuses a broken one |
 | `Source/StreetSmarts/PlaceGiven` | where a page leaves tiles for the game, and the few lines of JavaScript it's called by |
 | `Source/StreetSmarts/StreetPlace` | stands tiles up, and knows whose wall, or whose tree, you touched |
+| `Source/StreetSmarts/StreetLife`, `StreetBirds` | where every person and bird is at this moment, and draws the ones near you |
 | `Source/StreetSmarts/StreetVisitor` | someone to walk as, who knows what they're looking at and standing on, and can touch it |
 | `Source/StreetSmarts/StreetGameMode` | sun, ground, someone to walk as. Its header lists the switches (`-Place`, `-Watch`, `-At`, `-Pictures`) |
-| `Content/Python/make.py` | makes the three materials and the empty level. The assets themselves aren't kept here |
+| `Content/Python/make.py` | makes the four materials and the empty level. The assets themselves aren't kept here |
 | `test.sh` | compiles, makes the assets, runs every test, then packs the game and opens it |
 | `web/build.sh OUT`, `web/serve.mjs OUT/Wasm` | builds the game for a browser, and tries it on this computer |
 
@@ -110,16 +111,42 @@ because that browser has no real mouse. The list of keys along the top is `KeyHi
 
 If the game's canvas has the whole screen, the words are still drawn over it, but a browser lets nobody click them there. With keys that's no matter. A phone would need the whole page full screen, and not just the game.
 
+## The people
+
+About 4,900 of them on Ghent's sidewalks, 60 or so within a block of where you start. **They aren't data.** Who they are, how many and where they go is ours, as in the web walk, and they're made from its shapes and its palettes
+(`../public/sparrow/person.js`). Most walk up and down a stretch of sidewalk, alone, side by side or in single file where it's narrow. A few stand and talk outside a cafe, taking turns.
+
+Nobody is simulated. The page writes down each party's stretch, pace and rests, and the game works out from the clock where that puts them now. So everybody is somewhere all the time, nobody has to be brought in or taken away where you can't
+see it, and only the ones within 160 m cost anything. All of them are copies of one shape. Eight numbers go with each copy (four colors, how far through a step, how much of a step, which way the head is turned, how much they say with their hands)
+and `MA_Alive` bends the legs and arms from those, on the graphics card.
+
+They keep to the paving, out of the trees and out of the road, except to cross it. Somebody who's resting looks at you when you come up. You can walk through them.
+
+Not here: benches and people sitting on them, wheelchairs and strollers, all of which the web walk has. About one pair of feet in 200 is more than 10 cm off the ground, where a house's own steps or porch reach over the sidewalk.
+
+## The birds
+
+868 birds of 17 kinds in Ghent, about as many round you as in the web walk, by its own rules for where each kind belongs (`../public/sparrow/birds.js`). Which kinds live here is from its list; how many and where is ours. They're life size, because
+here you're a person. The web walk's are 1.3 times that, because there you're a bird.
+
+At rest they go by the clock, like the people: they look about, hop and scratch, run and stop, hitch up a trunk, dive. Come too close and the whole flock goes: within 2.5 m if you stand still, 4 if you walk, 7 if you run. Each flock knows up to
+four places. It picks one well away from you, goes round the houses if there's a clear way and over the roofs if there isn't, and stays there. A flock with nowhere else to go isn't put here at all.
+
+Not here: their songs, being one of them, and the red-winged blackbirds, because nobody draws cattails here.
+
 ## Not here yet
 
-Street markings, lamps, hedges and benches. Birds and people. The assessor's photos and Street View links the web walk shows for a house, and its log of patterns met.
+Street markings, lamps, hedges and benches. The assessor's photos and Street View links the web walk shows for a house, and its log of patterns met.
+
 ## Measured, 2026-12-30, on a 4-core cloud machine with no graphics card
 
 - All of Ghent (1,882 buildings, the ground, 7,193 trees; 566 tiles) stands in 0.5 to 0.7 s and is solid by 1.4 s. (With the trees, 2026-12-31.)
 - 900 touches on 771 buildings and trees: all within 0.01 cm of the answer key, all given to the right one.
 - One building painted, from saving the plan to solid in the running game: 26 s. The plan's own build is 24.7 of them (65 to 89 before `tools/ghent/remember.py`, and the web walk waits for it too), cutting the tile 1.0, Unreal 0.2.
 
-- In Chromium, without Unreal: enough to stand in is cut and ready to hand over within 1.5 s, and all of Ghent within 3.5 (176 MB, in about 45 steps; before the trees, 2.3 s and 151 MB). One changed square: 0.1 s.
+- In Chromium, without Unreal: enough to stand in is cut and ready to hand over within 1.5 to 1.7 s, and all of Ghent within 5.4 to 6.6 (180 MB, in about 60 steps, 993 tiles; before the people and birds 3.5 s, and before the trees 2.3).
+  One changed square: 0.1 s. (2026-12-31.)
+- Where every person and bird near you is: 0.10 ms a picture to work out, 0.27 at most, with up to 498 of them drawn. How long the drawing takes isn't measured. (2026-12-31.)
 
 Not measured: a change that moves a building's outline (the plan's walking step runs again then).
 
@@ -131,6 +158,8 @@ Not measured: a change that moves a building's outline (the plan's walking step 
 - In the editor, `InitResources` thinks a mesh made by hand has lost its settings. It guesses which material each part wears (by the part's place in the list) and how far off each level of detail takes over. Our leaves came out in
   the walls' material, which became Unreal's gray stand-in, and always at their coarsest. `StreetPlace` puts both back. A packed game doesn't do it.
 - A mesh made while the game runs can only be made solid if its owner has a world, so the meshes belong to the actor.
+- `UInstancedStaticMeshComponent` knows which copies have moved. Tell it to mark its render state as well and the whole crowd is made again, every picture.
+- `tools/place.mjs` used to have a list of the files that draw a place, kept by hand, and it had fallen behind: a change to a bird didn't draw anything again. Now it's whatever `cut.js` asks for, however deep.
 - Unreal's triangles stop you from one side only. `bDoubleSidedGeometry` makes them stop you from both.
 - Registering a component makes it solid on the spot, on the game thread. Give it the `NoCollision` profile first (by name: the switch alone is forgotten), cook on other threads, then turn it on.
 - A made-up test world has `bEnableTraceCollision` on, which hides that saving.

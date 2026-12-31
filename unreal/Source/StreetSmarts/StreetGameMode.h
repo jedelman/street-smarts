@@ -4,6 +4,7 @@
 #include "StreetGameMode.generated.h"
 
 class ADaylight;
+class AStreetLife;
 class AStreetPlace;
 
 /** The walk: stands the place up, waits until the ground will hold someone, then lets them in. With -Watch it keeps looking for a new plan and rebuilds what changed around them.
@@ -24,10 +25,12 @@ public:
 
 private:
 	UPROPERTY() TObjectPtr<AStreetPlace> Place;
+	UPROPERTY() TObjectPtr<AStreetLife> Life;
 	UPROPERTY() TObjectPtr<ADaylight> Day;
 	UPROPERTY() TObjectPtr<UMaterialInterface> Solid;
 	UPROPERTY() TObjectPtr<UMaterialInterface> Holes;
 	UPROPERTY() TObjectPtr<UMaterialInterface> Leaves;
+	UPROPERTY() TObjectPtr<UMaterialInterface> Alive;
 	FTransform Start;
 	bool bWatch = false;
 	bool bLetIn = false;

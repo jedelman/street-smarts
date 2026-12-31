@@ -17,6 +17,7 @@
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "PlaceGiven.h"
+#include "StreetLife.h"
 #include "StreetPlace.h"
 #include "StreetVisitor.h"
 #include "UObject/ConstructorHelpers.h"
@@ -27,8 +28,8 @@ DEFINE_LOG_CATEGORY_STATIC(LogWalk, Log, All);
 AStreetGameMode::AStreetGameMode()
 {
 	PrimaryActorTick.bCanEverTick = true; DefaultPawnClass = AStreetVisitor::StaticClass();
-	static ConstructorHelpers::FObjectFinderOptional<UMaterialInterface> Street(TEXT("/Game/MA_Street")), Rails(TEXT("/Game/MA_Rails")), Leaf(TEXT("/Game/MA_Leaf"));
-	Solid = Street.Get(); Holes = Rails.Get(); Leaves = Leaf.Get();
+	static ConstructorHelpers::FObjectFinderOptional<UMaterialInterface> Street(TEXT("/Game/MA_Street")), Rails(TEXT("/Game/MA_Rails")), Leaf(TEXT("/Game/MA_Leaf")), Moves(TEXT("/Game/MA_Alive"));
+	Solid = Street.Get(); Holes = Rails.Get(); Leaves = Leaf.Get(); Alive = Moves.Get();
 }
 
 void AStreetGameMode::StartPlay()
@@ -39,7 +40,8 @@ void AStreetGameMode::StartPlay()
 	bWatch = FParse::Param(FCommandLine::Get(), TEXT("Watch"));
 
 	Place = GetWorld()->SpawnActor<AStreetPlace>();
-	Place->Folder = Folder; Place->Solid = Solid; Place->Holes = Holes; Place->Leaves = Leaves;
+	Place->Folder = Folder; Place->Solid = Solid; Place->Holes = Holes; Place->Leaves = Leaves; Place->Alive = Alive;
+	Life = GetWorld()->SpawnActor<AStreetLife>(); Life->Place = Place;
 	if (Folder.IsEmpty()) { bWatch = true; FPlaceGiven::Open(); }
 	else if (Place->News()) { Place->Refresh(); }
 	else { UE_LOG(LogWalk, Error, TEXT("There's no place in %s. tools/place.mjs makes one"), *Folder); }

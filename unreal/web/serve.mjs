@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const PUBLIC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../public");
 const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript", mjs: "text/javascript", css: "text/css", json: "application/json", webmanifest: "application/manifest+json", wasm: "application/wasm", png: "image/png", jpg: "image/jpeg", svg: "image/svg+xml" };
-export const LINES = `<script type="importmap">{"imports":{"three":"/lib/three-0.185.1/three.module.min.js"}}</script>\n<script type="module" src="/place/page.js"></script>\n`;
+export const LINES = `<script type="importmap">{"imports":{"three":"/lib/three-0.185.1/three.module.min.js","three/addons/":"/lib/three-0.185.1/addons/"}}</script>\n<script type="module" src="/place/page.js"></script>\n`;
 
 /** folders: { "/game/": FOLDER, ... }. The longest that fits wins, and the site's own files are under everything. */
 export function serve(folders, port = 0) {

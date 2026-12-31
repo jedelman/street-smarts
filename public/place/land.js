@@ -40,6 +40,67 @@ export const reader = ({ gltf, numbers }) => (i) => {
   return new T(numbers.buffer.slice(at, at + a.count * WIDTH[a.type] * T.BYTES_PER_ELEMENT));
 };
 
+/** Every triangle of the model that faces up: each([x, y, z, x, y, z, x, y, z], whose it is, whether it's grass or planting). */
+function facingUp({ gltf, ...land }, each) {
+  const read = reader({ gltf, ...land }), T = new Array(9);
+  for (const node of gltf.nodes) {
+    if (node.mesh == null || node.extensions?.EXT_mesh_gpu_instancing) continue;
+    const mesh = gltf.meshes[node.mesh], part = mesh.primitives[0], material = gltf.materials[part.material], [r, g, b] = material.pbrMetallicRoughness.baseColorFactor, green = r <= g * 1.12 && b < g * 0.6;   // model.js's isGrass
+    if (/^line_/.test(material.name)) continue;
+    const pos = read(part.attributes.POSITION), nor = read(part.attributes.NORMAL), idx = part.indices == null ? null : read(part.indices), ranges = mesh.extras?.ranges ?? [-1, 0, (idx?.length ?? pos.length / 3) / 3];
+    for (let q = 0; q < ranges.length; q += 3) for (let t = ranges[q + 1] * 3; t < (ranges[q + 1] + ranges[q + 2]) * 3; t += 3) {
+      if (nor[(idx ? idx[t] : t) * 3 + 1] < 0.3) continue;
+      for (let k = 0; k < 9; k++) T[k] = pos[(idx ? idx[t + ((k / 3) | 0)] : t + ((k / 3) | 0)) * 3 + (k % 3)];
+      each(T, ranges[q], green);
+    }
+  }
+}
+/** What lies on the ground, and from where to where: [{ kind, center, box }], as the web walk's birds ask for it (public/sparrow/birds.js). */
+export function grounds(land) {
+  const { fields, strings, elements } = land.gltf.nodes[0].extras.streetSmarts, word = fields.indexOf("kind"), all = new Map();
+  facingUp(land, (t, who) => {
+    if (t[1] > 1) return;
+    let e = all.get(who); if (!e) all.set(who, e = { kind: strings[elements[who]?.[word]] ?? "", center: true, box: { min: { x: Infinity, z: Infinity }, max: { x: -Infinity, z: -Infinity }, isEmpty: () => false } });
+    for (let i = 0; i < 9; i += 3) { e.box.min.x = Math.min(e.box.min.x, t[i]); e.box.max.x = Math.max(e.box.max.x, t[i]); e.box.min.z = Math.min(e.box.min.z, t[i + 2]); e.box.max.z = Math.max(e.box.max.z, t[i + 2]); }
+  });
+  return [...all.values()];
+}
+/** What's on top at a spot, by a lookup made once: { y, kind (the plan's word for it), green }, or null where there's only the plain land. Roofs count, so whoever asks can tell it's under one. */
+export function above(land) {
+  const { fields, strings, elements } = land.gltf.nodes[0].extras.streetSmarts, word = fields.indexOf("kind");
+  const CELL = 6, cells = new Map(), P = [], of = [];           // nine numbers a triangle, and whose it is
+  facingUp(land, (t, who, green) => {
+    const n = of.length, [ax, , az, bx, , bz, cx, , cz] = t; P.push(...t); of.push(who * 2 + (green ? 1 : 0));
+    for (let x = Math.floor(Math.min(ax, bx, cx) / CELL); x <= Math.floor(Math.max(ax, bx, cx) / CELL); x++) for (let z = Math.floor(Math.min(az, bz, cz) / CELL); z <= Math.floor(Math.max(az, bz, cz) / CELL); z++) {
+      const at = x * 65536 + z, here = cells.get(at); if (here) here.push(n); else cells.set(at, [n]);
+    }
+  });
+  return (x, z) => {
+    let top = -Infinity, best = -1;
+    for (const n of cells.get(Math.floor(x / CELL) * 65536 + Math.floor(z / CELL)) ?? []) {
+      const o = n * 9, ax = P[o], az = P[o + 2], ux = P[o + 3] - ax, uz = P[o + 5] - az, vx = P[o + 6] - ax, vz = P[o + 8] - az, d = ux * vz - uz * vx; if (!d) continue;
+      const u = ((x - ax) * vz - (z - az) * vx) / d, v = (ux * (z - az) - uz * (x - ax)) / d; if (u < -1e-6 || v < -1e-6 || u + v > 1 + 1e-6) continue;
+      const y = P[o + 1] * (1 - u - v) + P[o + 4] * u + P[o + 7] * v; if (y > top) { top = y; best = n; }
+    }
+    return best < 0 ? null : { y: top, kind: strings[elements[of[best] >> 1]?.[word]] ?? "", green: (of[best] & 1) === 1 };
+  };
+}
+/** A walking mask's bits, without the ones that lie on grass, planting or bare land. about: { cell, x0, y0, w, h }, its rows south to north. */
+export function paved(bits, land, { cell, x0, y0, w, h }) {
+  const top = new Uint8Array(w * h), out = Uint8Array.from(bits);   // how high the ground is there, in cm and a bit, doubled, and one more if it's green
+  facingUp(land, ([ax, ay, az, bx, by, bz, cx, cy, cz], who, green) => {
+    const y = (ay + by + cy) / 3; if (y > 0.6 || y < 0) return;
+    const code = (1 + Math.round(y * 100)) * 2 + (green ? 1 : 0), X = [ax, bx, cx].map((x) => (x - x0) / cell - 0.5), Z = [az, bz, cz].map((z) => (-z - y0) / cell - 0.5);
+    for (let r = Math.max(0, Math.ceil(Math.min(...Z))); r <= Math.min(h - 1, Math.floor(Math.max(...Z))); r++) {
+      let lo = Infinity, hi = -Infinity;                    // where the triangle starts and ends along this row
+      for (let i = 0; i < 3; i++) { const j = (i + 1) % 3; if (Z[i] === Z[j] || r < Math.min(Z[i], Z[j]) || r > Math.max(Z[i], Z[j])) continue; const at = X[i] + ((X[j] - X[i]) * (r - Z[i])) / (Z[j] - Z[i]); lo = Math.min(lo, at); hi = Math.max(hi, at); }
+      for (let c = Math.max(0, Math.ceil(lo)); c <= Math.min(w - 1, Math.floor(hi)); c++) if (code > top[r * w + c]) top[r * w + c] = code;
+    }
+  });
+  for (let i = 0; i < top.length; i++) if (!top[i] || top[i] & 1) out[i >> 3] &= ~(128 >> (i & 7));
+  return out;
+}
+
 export function* packLand(land, name) {
   const { gltf } = land, read = reader(land), squares = new Map();                                  // "x_z" -> { who -> [ [kind, color, nine numbers, normal] ] }
   for (const node of gltf.nodes) {
