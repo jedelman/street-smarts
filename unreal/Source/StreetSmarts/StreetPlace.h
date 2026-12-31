@@ -31,6 +31,8 @@ public:
 	int32 Refresh();
 	/** The plan's name for what a trace touched, such as "building:407". The trace has to ask for face indices. */
 	FString WhoseIs(const FHitResult& Hit) const;
+	/** Whose is the first thing between two points, or nothing if there's nothing there. Leaves count for ECC_Visibility and not for ECC_Pawn. */
+	FString WhoseIsFirst(const FVector& From, const FVector& To, ECollisionChannel For, const AActor* Asking = nullptr) const;
 	int32 TileCount() const { return Standing.Num(); }
 	/** False while some new walls can still be walked through. */
 	bool IsSolid() const { return Cooking == 0; }

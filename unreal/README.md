@@ -15,11 +15,13 @@ The same code cuts the tiles either way. On a desktop, `tools/place.mjs` writes 
 |---|---|
 | `../public/place/cut.js` | a site into tiles, only what changed. `pack.js` is the tile format, `land.js` the ground and water, `trees.js` the trees |
 | `../public/place/page.js` | the browser's half: cuts, hands over what's near the start first, and with `?watch` looks for a new plan every second |
+| `../public/place/words.js` | what there is to read about whatever you look at, and the card and prompt it comes in |
 | `tools/place.mjs OUT [SITE]` | the desktop's half: writes a place to a folder, all of it at once |
 | `tools/truth.mjs OUT.json [SITE]` | an answer key: 900 touches, on walls, roofs and crowns, worked out without Unreal, for the test |
 | `Source/StreetSmarts/PlacePack` | reads a tile, on any thread, and refuses a broken one |
 | `Source/StreetSmarts/PlaceGiven` | where a page leaves tiles for the game, and the few lines of JavaScript it's called by |
 | `Source/StreetSmarts/StreetPlace` | stands tiles up, and knows whose wall, or whose tree, you touched |
+| `Source/StreetSmarts/StreetVisitor` | someone to walk as, who knows what they're looking at and standing on, and can touch it |
 | `Source/StreetSmarts/StreetGameMode` | sun, ground, someone to walk as. Its header lists the switches (`-Place`, `-Watch`, `-At`, `-Pictures`) |
 | `Content/Python/make.py` | makes the three materials and the empty level. The assets themselves aren't kept here |
 | `test.sh` | compiles, makes the assets, runs every test, then packs the game and opens it |
@@ -39,7 +41,8 @@ change in here, or to `public/sparrow/buildings.js`, that's the way (Tests, in t
 
     $UE_ROOT/Engine/Binaries/Linux/UnrealEditor $WORK/StreetSmarts/StreetSmarts.uproject -game -Place=$WORK/place -Watch
 
-With `-Watch`, run `tools/place.mjs $WORK/place` again after a change to the plan and the game picks it up. WASD and the mouse to walk, Shift to hurry, Q and E to turn the day.
+With `-Watch`, run `tools/place.mjs $WORK/place` again after a change to the plan and the game picks it up. WASD and the mouse to walk, Shift to hurry, E to
+touch, and the wheel, or the comma and the full stop, to turn the day. The words need a page, so here a touch is only a line in the log (`-LogCmds="LogVisitor Verbose"`).
 
 ## In a browser
 
@@ -66,7 +69,7 @@ graphics card. Not tried: a graphics card, a phone, a slow connection.
 | a changed plan, from saved to standing | 3.8 s | 2.1 to 4.1 s |
 | the game's download | 61.9 MB | 40.4 MB |
 
-One run before, three after. Holding W walks. No one has tried the other keys or the mouse in a browser.
+One run before, three after. Holding W walks. The other keys and the mouse were tried a day later (see The words).
 
 **With the trees, 2026-12-31.** The same browser on the same kind of machine, but it was slower that day, so #80 ran again beside it, two runs each in a 960 by 540 window. Somewhere to stand: 11 and 13 s (10.6 and 11.5 without the trees).
 Ready for a click: 14 and 17 (13 and 15). All of it solid: 28 and 33 (19 and 28). Once it's all there, a picture takes 4.1 and 4.3 s (1.8 and 3.1), and the long one after the last step 12 and 7 (5 and 6). So in software the trees cost a
@@ -91,10 +94,25 @@ Trunks are solid, and drawn from within 500 m. Limbs are only drawn, and only fr
 The web walk draws whole clumps beyond 36 m. Here it's sprays at every distance, so the crowns look fuller. They cast real shadows, light comes through the leaves, and they move in the web walk's breeze. Twigs are left out: there are
 201,465 of them, and they'd weigh more than the rest of the trees.
 
+## The words
+
+Look at a house and a prompt offers to read it. E opens a card, E again reads on or puts it away, and it goes by itself once you've walked 25 m off. Step onto a street and it says its name. Everything within 40 m can be asked, which reaches the
+houses across a wide street: houses, trees, streets, water, bridges and bus stops, 9,214 names in Ghent, and a test asks about every one.
+
+The game has none of these words. It says what's in front of whoever is walking, by the plan's name for it, only when that changes (`PlaceGiven::Met`). The page looks the name up in the model it has already read and writes the answer with the web
+walk's own `../public/sparrow/answers.js`. So there's one place to change a word, and with `?watch` a card you're reading changes with the plan.
+
+E used to turn the day here. In the web walks it touches, so now it does here too.
+
+**The words have run in a real browser,** on 2026-12-31: Chrome without a window, software drawing. The dot and the prompt are there right after the click, E opens a card and closes it, W and the mouse work with one up, the comma and the full stop turn the day, and the
+words are drawn over the game when only it fills the screen. Not tried: a graphics card, a phone, a pad, clicking the prompt, reading on through a long card, and walking off from one. Going full screen turned the view to the sky there, perhaps only
+because that browser has no real mouse. The list of keys along the top is `KeyHint` in `Config/DefaultEngine.ini`, and a test holds it to the keys the game uses.
+
+If the game's canvas has the whole screen, the words are still drawn over it, but a browser lets nobody click them there. With keys that's no matter. A phone would need the whole page full screen, and not just the game.
+
 ## Not here yet
 
-Street markings, lamps, hedges and benches. Birds and people. Anything to read when you touch a house.
-
+Street markings, lamps, hedges and benches. Birds and people. The assessor's photos and Street View links the web walk shows for a house, and its log of patterns met.
 ## Measured, 2026-12-30, on a 4-core cloud machine with no graphics card
 
 - All of Ghent (1,882 buildings, the ground, 7,193 trees; 566 tiles) stands in 0.5 to 0.7 s and is solid by 1.4 s. (With the trees, 2026-12-31.)

@@ -194,3 +194,10 @@ FString AStreetPlace::WhoseIs(const FHitResult& Hit) const
 	const int32 Who = Tile->Meshes[Where->Value].WhoseTriangle(Hit.FaceIndex);
 	return Tile->Who.IsValidIndex(Who) ? Tile->Who[Who] : FString();
 }
+
+FString AStreetPlace::WhoseIsFirst(const FVector& From, const FVector& To, ECollisionChannel For, const AActor* Asking) const
+{
+	FCollisionQueryParams Ask(SCENE_QUERY_STAT(Whose), true, Asking); Ask.bReturnFaceIndex = true;
+	FHitResult Hit;
+	return GetWorld()->LineTraceSingleByChannel(Hit, From, To, For, Ask) ? WhoseIs(Hit) : FString();
+}

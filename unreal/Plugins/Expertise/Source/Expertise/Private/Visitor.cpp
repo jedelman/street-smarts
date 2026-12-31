@@ -82,8 +82,8 @@ void AVisitor::SetupPlayerInputComponent(UInputComponent* Input)
 	Input->BindKey(EKeys::LeftShift, IE_Released, this, &AVisitor::Walk);
 	Input->BindKey(EKeys::C, IE_Pressed, this, &AVisitor::Down);
 	Input->BindKey(EKeys::C, IE_Released, this, &AVisitor::Up);
-	Input->BindKey(EKeys::E, IE_Pressed, this, &AVisitor::Later);
-	Input->BindKey(EKeys::Q, IE_Pressed, this, &AVisitor::Earlier);
+	Input->BindKey(LaterKey, IE_Pressed, this, &AVisitor::Later);
+	Input->BindKey(EarlierKey, IE_Pressed, this, &AVisitor::Earlier);
 	Input->BindKey(EKeys::Gamepad_RightShoulder, IE_Pressed, this, &AVisitor::Later);
 	Input->BindKey(EKeys::Gamepad_LeftShoulder, IE_Pressed, this, &AVisitor::Earlier);
 }

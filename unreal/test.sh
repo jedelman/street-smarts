@@ -30,12 +30,14 @@ if [ "$now" != "$(cat "$work/opened" 2>/dev/null)" ]; then
     || { grep -a -E "Error:|Fatal|Referenced object" "$work/pack.log" | sort -u | head -20; exit 1; }
   echo "== open it"   # drawing, off screen: a packed game won't make a mesh without it
   packed=$game/Saved/StagedBuilds/Linux; ls -l "$packed/StreetSmarts/Content/Paks" | awk 'NR > 1 { n += $5 } END { printf "%.0f MB packed\n", n / 1e6 }'
-  "$packed/StreetSmarts/Binaries/Linux/StreetSmarts" StreetSmarts -unattended -nosound -ResX=320 -ResY=180 ${UE_DRAW:--RenderOffscreen} -stdout -FullStdOutLogOutput "-Place=$work/place" > "$work/open.log" 2>&1 & running=$!
+  "$packed/StreetSmarts/Binaries/Linux/StreetSmarts" StreetSmarts -unattended -nosound -ResX=320 -ResY=180 ${UE_DRAW:--RenderOffscreen} -stdout -FullStdOutLogOutput -LogCmds="LogVisitor Verbose" "-Place=$work/place" > "$work/open.log" 2>&1 & running=$!
   for _ in $(seq 90); do sleep 1; grep -a -q "someone is standing in it" "$work/open.log" && break; kill -0 $running 2>/dev/null || break; done
   sleep 3; alive=; kill -9 $running 2>/dev/null && alive=1; wait $running 2>/dev/null || true
   # What it says when something it wants wasn't packed, or our own code asks for something wrong. A material that isn't ready for what wears it is only a warning, and gets drawn in Unreal's gray. It doesn't know a graphics card that's only software, and that's no fault of ours.
   wrong=$(grep -a -E "Fatal error|Ensure condition failed|missing usage flag|Default Material will be used|Log(Streaming|UObjectGlobals|Place|Walk|Material|Linker): Error" "$work/open.log" | grep -v EGpuVendorId | cut -c1-300 | sort -u | head -12 || true)
   if [ -z "$alive" ] || [ -n "$wrong" ] || ! grep -a -q "someone is standing in it" "$work/open.log"; then echo "$wrong"; tail -3 "$work/open.log"; echo "the packed game didn't open as it should"; exit 1; fi
+  # Whoever stands in it knows whose house they're looking at. That takes the walls' own triangles, which a packed game could have left out.
+  if ! grep -a -m1 -o -E "look: [a-z]+:.+" "$work/open.log"; then echo "whoever stands in the packed game doesn't know what they're looking at"; exit 1; fi
   echo "$now" > "$work/opened"; rm -rf "${game:?}/Saved/StagedBuilds" "${game:?}/Saved/Cooked"   # over a gigabyte
 fi
 echo "The packed game opens, and there's somewhere to stand"

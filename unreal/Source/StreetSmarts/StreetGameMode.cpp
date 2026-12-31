@@ -18,15 +18,15 @@
 #include "Serialization/JsonSerializer.h"
 #include "PlaceGiven.h"
 #include "StreetPlace.h"
+#include "StreetVisitor.h"
 #include "UObject/ConstructorHelpers.h"
 #include "UnrealClient.h"
-#include "Visitor.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogWalk, Log, All);
 
 AStreetGameMode::AStreetGameMode()
 {
-	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bCanEverTick = true; DefaultPawnClass = AStreetVisitor::StaticClass();
 	static ConstructorHelpers::FObjectFinderOptional<UMaterialInterface> Street(TEXT("/Game/MA_Street")), Rails(TEXT("/Game/MA_Rails")), Leaf(TEXT("/Game/MA_Leaf"));
 	Solid = Street.Get(); Holes = Rails.Get(); Leaves = Leaf.Get();
 }
@@ -56,7 +56,12 @@ void AStreetGameMode::StartPlay()
 }
 
 bool AStreetGameMode::PlayerCanRestart_Implementation(APlayerController* Player) { return bLetIn && Super::PlayerCanRestart_Implementation(Player); }
-void AStreetGameMode::RestartPlayer(AController* Player) { if (bLetIn) { RestartPlayerAtTransform(Player, Start); } }
+void AStreetGameMode::RestartPlayer(AController* Player)
+{
+	if (!bLetIn) { return; }
+	RestartPlayerAtTransform(Player, Start);
+	if (AStreetVisitor* Someone = Cast<AStreetVisitor>(Player->GetPawn())) { Someone->Place = Place; }
+}
 
 void AStreetGameMode::Tick(float Seconds)
 {
