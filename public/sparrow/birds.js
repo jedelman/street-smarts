@@ -23,7 +23,7 @@ const GRASS = /^(park|common|meadow)$/, YARD = /^(lot|lot_converted|planting|wal
  * `shrubs()` -> [{ x, z, r, h }], where a survey saw them; `crumbs`: benches and shop doors, [{ x, z, r (how near) }].
  * `round`: only within `r` metres of (x, z). `scale`: how many places, against a whole Eastside's.
  */
-function placesFor({ elements, look, trees, beds, stalks, shrubs, crumbs }, rnd, round, scale) {
+export function placesFor({ elements, look, trees, beds, stalks, shrubs, crumbs }, rnd, round, scale) {
   const shuffle = (list) => { for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } return list; };
   const yaw = () => rnd() * 6.283, ray = new THREE.Ray(), v = new THREE.Vector3(), MAX = Math.ceil(160 * scale);
   const here = (p) => !round || Math.hypot(p.x - round.x, p.z - round.z) < round.r;

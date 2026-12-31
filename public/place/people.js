@@ -31,7 +31,7 @@ export function add(b, geometry, color, joint, height) {
   const g = geometry.index ? geometry.toNonIndexed() : geometry, p = g.attributes.position.array, n = g.attributes.normal.array, from = b.pos.length / 3;
   for (let i = 0; i < p.length / 3; i++) {
     b.pos.push(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]); b.nor.push(n[i * 3], n[i * 3 + 1], n[i * 3 + 2]); b.idx.push(from + i);
-    b.col.push(...(typeof color === "function" ? color(i) : color)); b.uv.push(joint, -(typeof height === "function" ? height(i) : height));
+    b.col.push(...(typeof color === "function" ? color(i) : color)); b.uv.push(typeof joint === "function" ? joint(i) : joint, -(typeof height === "function" ? height(i) : height));
   }
 }
 /** Someone 1.7 m tall, standing: the shape everybody is a copy of. */
@@ -77,7 +77,7 @@ export function crowds(mask, about, doors, look, size) {
       for (let tries = 0; tries < 30 && !ring; tries++) {           // a little further along, if somebody would be on the grass
         const turn = rnd() * 6.283, off = tries / 8, way = rnd() * 6.283; mid = { x: at.x + Math.sin(way) * off, z: at.z + Math.cos(way) * off };
         ring = Array.from({ length: n }, (_, k) => { const a = turn + (k / n) * 6.283 + rnd() * 0.6, r = 0.55 + rnd() * 0.25; return { x: mid.x + Math.sin(a) * r, z: mid.z + Math.cos(a) * r }; });
-        if (!ring.every((p) => mask.walkable(p.x, p.z)) || road(mid)) ring = null;
+        if (!ring.every((p) => mask.walkable(p.x, p.z) && !road(p))) ring = null;
       }
       if (!ring) continue;
       life.push({ shape: PERSON, does: "talk", seen: SEEN, start: cm(rnd() * 60), who: ring.map((p, k) => ({ tall: tall(child && k === n - 1), wears: dressed(), at: [cm(p.x), cm(p.z), high(p, 0)], faces: cm(Math.atan2(mid.x - p.x, mid.z - p.z) + (rnd() - 0.5) * 0.5) })) }); many += n;

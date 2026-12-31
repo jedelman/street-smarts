@@ -1,7 +1,8 @@
 // A site's plan, cut into the tiles a running Unreal walk takes. The same code runs in a page (page.js) and in Node (unreal/tools/place.mjs),
 // so a place is the same bytes wherever it's cut, and its buildings are drawn by the web walk's own code.
 import { addBuilding, buffers } from "../sparrow/buildings.js";
-import { TILE, above, heading, packLand } from "./land.js";
+import { aviary, birdShapes, kindsFor } from "./birds.js";
+import { TILE, above, grounds, heading, packLand } from "./land.js";
 import { pack, packTile } from "./pack.js";
 import { crowds, doorsOf, maskOf, person } from "./people.js";
 import { packSpray, woods } from "./trees.js";
@@ -12,7 +13,7 @@ const mark = async (...parts) => {
 };
 
 const NEAR = 150;    // metres from where the walk starts. The buildings and trees that have to be there before anyone stands in it
-const GROWN = /^(trees|people)_/;   // squares of what's grown from the model, outward from the start like the buildings
+const GROWN = /^(trees|people|birds)_/;   // squares of what's grown from the model, outward from the start like the buildings
 const AHEAD = 8;     // files asked for before they're needed, so a page isn't waiting on its connection once for every square
 
 /** Reads the plan and answers with the list of tiles it's made of: { version, tiles: [{ key, file }], views, land }. A tile's name changes when what's in it does.
@@ -61,13 +62,16 @@ export async function cut({ read, has, give, last = null, code = "", near = () =
     }
     // Trees take the longest to draw, so their names come from what they grow from, and only the ones that aren't there yet are grown.
     const trees = woods(land, crowns, name, TILE); await rest();
-    const people = mask ? crowds(await maskOf(mask, (await site).walkmask, land), (await site).walkmask, doorsOf(land), above(land), TILE).map((s) => ({ ...s, from: () => `${landMark} ${s.key}` })) : []; await rest();
+    const top = above(land), doors = doorsOf(land), named = (s) => ({ ...s, from: () => `${landMark} ${s.key}` }); await rest();
+    const walked = mask && await maskOf(mask, (await site).walkmask, land); await rest();
+    const people = walked ? crowds(walked, (await site).walkmask, doors, top, TILE).map(named) : []; await rest();
+    const lies = grounds(land), kinds = kindsFor(lies), birds = aviary({ grounds: lies, kinds, doors, trees, look: top }, TILE).map(named); await rest();
     // The shapes that stand in many places, before anything that wears them
-    for (const [key, worn, bytes] of [["spray", trees, packSpray], ["figures", people, () => pack({ key: "figures", middle: [0, 0], who: [""] }, [person()])]]) {
+    for (const [key, worn, bytes] of [["spray", trees, packSpray], ["figures", people, () => pack({ key: "figures", middle: [0, 0], who: [""] }, [person()])], ...kinds.map((kind) => { const key = `bird-${kind.toLowerCase().replaceAll(" ", "-")}`; return [key, birds, () => pack({ key, middle: [0, 0], who: [""] }, birdShapes(kind))]; })]) {
       if (!worn.length) continue;
       const shape = bytes(), file = `${key}.${await mark(shape)}.place`; if (!has(file)) give(file, shape); tiles.push({ key, file }); await rest();
     }
-    grown = [...trees, ...people].map((t) => ({ ...t, far: away([t.x, t.z], TILE) }));
+    grown = [...trees, ...people, ...birds].map((t) => ({ ...t, far: away([t.x, t.z], TILE) }));
   }
 
   let enough = false;

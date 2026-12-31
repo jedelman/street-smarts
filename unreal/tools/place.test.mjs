@@ -6,9 +6,11 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, write
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { KINDS, PUBLIC, cut } from "./three.mjs";
+import { CODE, KINDS, PUBLIC, cut } from "./three.mjs";
 import { serve } from "../web/serve.mjs";
 import { answerOf, readElements } from "../../public/sparrow/answers.js";
+import { BIRDS } from "../../public/sparrow/birdlist.js";
+const { BOTTOMS, HAIRS, SKINS, TOPS } = await import("../../public/sparrow/person.js"), { above, heading } = await import("../../public/place/land.js"), { trunks } = await import("../../public/place/trees.js");   // after three.mjs, which finds them "three"
 
 const site = path.join(PUBLIC, "sites/ghent-streets"), hash = (b) => createHash("sha256").update(b).digest("hex");
 const tiles = new Map(), list = await cut({ read: (f) => readFileSync(path.join(site, f)), has: (f) => tiles.has(f), give: (f, b) => tiles.set(f, b) });
@@ -63,6 +65,41 @@ test("the game can read every tile", () => {
   assert.equal(named, drawn, "a building is missing");
 });
 
+/** What a tile says, and the numbers of its shapes. */
+const opened = (bytes) => { const b = Buffer.from(bytes), long = b.readUInt32LE(4); return { b, at: 8 + long, ...JSON.parse(b.subarray(8, 8 + long)) }; }, tileOf = (key) => opened(tiles.get(list.tiles.find((t) => t.key === key).file));
+const land = heading(readFileSync(path.join(site, "model.glb"))), look = above(land);
+/** Which joints a shape hangs from, and what it's painted with. */
+const corners = ({ b, at }, { levels: [m] }) => { const joints = new Set(), kinds = new Set(), colors = new Set(); for (let v = 0; v < m.vertices; v++) { joints.add(b.readFloatLE(at + m.uv + v * 8)); kinds.add(KINDS[b[at + m.paint + v * 4 + 3]]); colors.add(b[at + m.paint + v * 4]); } return { joints: [...joints].sort(), kinds: [...kinds], colors: [...colors].sort() }; };
+
+test("whoever is out walking stays on the sidewalk, and is dressed", () => {
+  const wood = trunks(land), figures = tileOf("figures"), said = corners(figures, figures.meshes[0]); assert.deepEqual(said, { joints: [0, 1, 2, 3, 4, 5, 6, 7], kinds: ["worn"], colors: [0, 1, 2, 3] });
+  const near = new Map(); for (let i = 0; i < wood.length; i += 3) { const k = `${Math.floor(wood[i] / 8)} ${Math.floor(wood[i + 2] / 8)}`; near.set(k, [...(near.get(k) ?? []), [wood[i], wood[i + 2]]]); }
+  const bump = (x, z) => [-1, 0, 1].some((i) => [-1, 0, 1].some((k) => (near.get(`${Math.floor(x / 8) + i} ${Math.floor(z / 8) + k}`) ?? []).some(([a, c]) => Math.hypot(a - x, c - z) < 0.4)));
+  let walk = 0, talk = 0, bumps = 0, spots = 0; const palettes = [TOPS, BOTTOMS, SKINS, HAIRS];
+  for (const { key, file } of list.tiles) if (key.startsWith("people_")) for (const p of opened(tiles.get(file)).life) {
+    assert.equal(p.shape, "person"); assert.ok(p.who.length); for (const { wears, tall } of p.who) { assert.ok(tall > 0.6 && tall < 1.2, `somebody ${tall} times as tall`); wears.forEach((c, i) => assert.ok(palettes[i].includes(c), `${c} isn't in the web walk's palette`)); }
+    if (p.does === "talk") { talk += p.who.length; assert.ok(p.who.length > 1, "somebody is talking to nobody"); for (const { at: [x, z] } of p.who) { spots++; bumps += bump(x, z); assert.doesNotMatch(look(x, z)?.kind ?? "", /^street/); } continue; }
+    walk += p.who.length; assert.equal(p.does, "walk"); assert.ok(p.pace > 0.6 && p.pace < 2, `${p.pace} m a second`); let far = 0; for (const [i, [x, z]] of p.way.entries()) { spots++; bumps += bump(x, z); if (i) far += Math.hypot(x - p.way[i - 1][0], z - p.way[i - 1][1]); }
+    assert.ok(far >= 15, `a walk of ${far} m`); for (const [x, z] of [p.way[0], p.way.at(-1)]) assert.doesNotMatch(look(x, z)?.kind ?? "", /^street/, "somebody stops in the road");
+  }
+  assert.ok(walk > 2000 && talk > 50, `${walk} walk and ${talk} talk`); assert.equal(bumps, 0, `${bumps} of ${spots} spots are in a tree`);
+});
+
+test("every bird is where its kind belongs, has room for its flock, and has somewhere else to go", () => {
+  const shapes = new Map(list.tiles.filter((t) => t.key.startsWith("bird-")).map((t) => opened(tiles.get(t.file))).flatMap((drawn) => drawn.meshes.map((m) => [m.shape, corners(drawn, m)]))), found = new Map(); let ducks = 0;
+  for (const [shape, { joints, kinds }] of shapes) { assert.deepEqual(kinds, ["feather"]); assert.deepEqual(joints, shape.endsWith(", flying") ? [8, 9] : [9], `${shape} has the wrong wings`); }
+  for (const { key, file } of list.tiles) if (key.startsWith("birds_")) for (const f of opened(tiles.get(file)).flocks) {
+    const B = BIRDS[f.kind]; assert.ok(B, f.kind); assert.equal(f.does, B.habit); assert.ok(f.who.length <= B.size); assert.ok(f.places.length > 1, `${f.kind} has nowhere to go`); found.set(f.kind, (found.get(f.kind) ?? 0) + f.who.length);
+    for (const w of f.who) assert.ok(shapes.has(w) && shapes.has(`${w}, flying`), `nobody has drawn a ${w}`);
+    for (const place of f.places) { assert.equal(place.length, f.who.length); for (const spot of place) { assert.equal(spot.length, f.does === "cling" ? 6 : 4); assert.ok(spot.every(Number.isFinite)); if (B.at === "water") { ducks++; assert.equal(look(spot[0], spot[1])?.kind, "water", `${f.kind} is swimming on land`); } } }
+  }
+  assert.ok(found.size > 10 && ducks, [...found].join("; ")); assert.ok(!found.has("Red-winged Blackbird"), "there are no cattails here"); assert.ok([...found.values()].reduce((a, b) => a + b) > 400);
+});
+
+test("a change to anything that draws a place draws it again", () => {
+  for (const f of ["place/cut.js", "place/birds.js", "sparrow/birds.js", "sparrow/birdbody.js", "sparrow/buildings.js", "sparrow/bedplan.js", "sparrow/person.js"]) assert.ok(CODE.some((c) => c.endsWith(f)), `${f} could change and nobody would know`);
+});
+
 test("a browser cuts the same place, hands it over once, and then only what changed", async (t) => {
   const box = mkdtempSync(path.join(tmpdir(), "place-")), copy = path.join(box, "site"), stage = path.join(box, "game"); mkdirSync(stage);
   cpSync(site, copy, { recursive: true });
@@ -83,7 +120,7 @@ test("a browser cuts the same place, hands it over once, and then only what chan
   for (const [i, now] of grown.entries()) { const names = new Set(now.tiles.map((x) => x.file)); for (const n of names) assert.ok(now.came.has(n), `${n} was named before it came`); for (const { file } of grown[i - 1]?.tiles ?? []) assert.ok(names.has(file), `${file} was taken away again`); }
   const { came, ...last } = grown.at(-1); assert.deepEqual(last, whole); assert.ok(grown.length > 5, `all of it came in ${grown.length} steps`);
   const near = new Set(grown[0].tiles.map((x) => x.key)); assert.deepEqual(grown[0].views, whole.views); assert.ok(near.size < list.tiles.length - 100, "nobody gets in before it's all there");
-  for (const { key } of list.tiles) { const [x, z] = key.replace("trees_", "").split("_").map(Number); if (/^(ground|land|spray)/.test(key)) assert.ok(near.has(key), `no ${key} to stand on`); else if (Math.abs(x * 120 + 60 - start[0]) < 120 && Math.abs(z * 120 + 60 - start[2]) < 120) assert.ok(near.has(key), `${key} is next to the start, and came late`); }
+  for (const { key } of list.tiles) { const [x, z] = key.replace(/^(trees|people|birds)_/, "").split("_").map(Number); if (/^(ground|land|spray|figures|bird-)/.test(key)) assert.ok(near.has(key), `no ${key} to stand on`); else if (Math.abs(x * 120 + 60 - start[0]) < 120 && Math.abs(z * 120 + 60 - start[2]) < 120) assert.ok(near.has(key), `${key} is next to the start, and came late`); }
   assert.equal(first.length, tiles.size + grown.length, "something came twice, or not at all"); for (const [name, sum] of first) if (name !== "place.json") assert.equal(sum, hash(tiles.get(name)), `${name} came out different in a browser`);
   const steps = await page.evaluate(() => [streetSmarts[0], long]);
   t.diagnostic(`a browser had somewhere to stand after ${steps[0].near} ms and everything after ${steps[0].solid}: ${steps[0].cut} tiles cut in ${steps[0].cutting} ms, ${(steps[0].bytes / 1e6).toFixed(0)} MB in ${steps[0].steps} steps. The longest it held up a frame was ${Math.round(steps[1])} ms`);
@@ -110,7 +147,7 @@ test("a browser cuts the same place, hands it over once, and then only what chan
   // Where a picture takes long, many small steps would take forever. The game says so, and gets bigger ones.
   const slow = await browser.newPage(); await slow.addInitScript(() => Object.defineProperty(window, "picture", { get: () => 700, set: () => {} }));
   await slow.goto(`${host.url}/game/`); await slow.waitForFunction(() => window.streetSmarts?.[0]?.solid != null, null, { timeout: 60000 });
-  const few = await slow.evaluate(() => streetSmarts[0]); assert.ok(few.steps <= 8, `${few.steps} steps where a picture takes 700 ms`); assert.equal(few.cut, tiles.size);
+  const few = await slow.evaluate(() => streetSmarts[0]); const most = Math.ceil(few.cutting / 700) + 4; assert.ok(few.steps <= most && most < 20, `${few.steps} steps where a picture takes 700 ms, and ${few.cutting} ms of cutting`);   // one for each picture while it's being cut, and a few to finish. Of 8 MB each, there'd be 23 assert.equal(few.cut, tiles.size);
   t.diagnostic(`where a picture takes 700 ms: ${few.steps} steps, everything after ${few.solid} ms`);
 });
 
@@ -167,6 +204,12 @@ test("a place without its crowns file still has every tree, and one that only fa
   const without = (error) => ({ read: (f) => { if (f === "trees.bin") throw error; return readFileSync(path.join(site, f)); }, has: (f) => !f.startsWith("trees_"), give: (f, b) => grown.set(f, b) }), grown = new Map();   // only the trees are cut
   const so = await cut(without(Object.assign(new Error("404"), { missing: true }))), many = (from) => [...from].filter(([f]) => f.startsWith("trees_")).map(([, bytes]) => Buffer.from(bytes)).reduce((sum, b) => sum + JSON.parse(b.subarray(8, 8 + b.readUInt32LE(4))).who.length, 0);
   assert.equal(many(grown), many(tiles)); const squares = (l) => l.tiles.map((t) => t.key).filter((k) => k.startsWith("trees_")); assert.deepEqual(squares(so), squares(list));
+  await assert.rejects(cut(without(new Error("the network went away"))), /went away/);
+});
+
+test("a place without its walking mask has nobody out walking, and one that only failed to load isn't taken for missing", async () => {
+  const mask = JSON.parse(readFileSync(path.join(site, "site.json"))).walkmask.url, without = (error) => ({ read: (f) => { if (f === mask) throw error; return readFileSync(path.join(site, f)); }, has: (f) => /^(trees|birds)_|^-?\d/.test(f), give: () => {} });
+  const keys = (await cut(without(Object.assign(new Error("404"), { missing: true })))).tiles.map((t) => t.key); assert.deepEqual(keys.filter((k) => /^(people_|figures)/.test(k)), []); const grown = (all) => all.filter((k) => /^[a-z]/.test(k) && !/^(people_|figures)/.test(k)); assert.deepEqual(grown(keys), grown(list.tiles.map((t) => t.key)), "something else went with them");
   await assert.rejects(cut(without(new Error("the network went away"))), /went away/);
 });
 

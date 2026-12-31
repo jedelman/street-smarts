@@ -24,7 +24,7 @@ export const packTile = ({ key, middle, recs, who }, { addBuilding, buffers }) =
  *      until: metres            it isn't drawn from farther away than this
  *    { shape, levels }        a shape that stands in many places, for other tiles to use by this name. levels: [{ B, draw, below }], finest first; each takes over when the shape fills less than `below` of the picture's height
  *    { shape, copies }        that shape, in all these places. Its tile has to come before this one. */
-export function pack({ key, middle, who, life }, parts) {
+export function pack({ key, middle, who, life, flocks }, parts) {
   const heads = [], blocks = []; let size = 0;
   const block = (array) => { const at = size; blocks.push(array); size += array.byteLength; return at; };
   for (const { B, draw, shape, levels, copies, solid, unseen, until } of parts) {
@@ -33,7 +33,7 @@ export function pack({ key, middle, who, life }, parts) {
     else for (const mesh of lay(middle, B, draw, block)) heads.push({ solid, unseen, until, ...mesh });
   }
 
-  const text = new TextEncoder().encode(JSON.stringify({ version: 2, key, middle, who, meshes: heads, life }));
+  const text = new TextEncoder().encode(JSON.stringify({ version: 2, key, middle, who, meshes: heads, life, flocks }));
   const pad = (4 - (text.length % 4)) % 4, out = new Uint8Array(8 + text.length + pad + size);
   out.set([0x50, 0x4c, 0x43, 0x45]); new DataView(out.buffer).setUint32(4, text.length + pad, true);
   out.set(text, 8); out.fill(32, 8 + text.length, 8 + text.length + pad);

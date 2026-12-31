@@ -39,6 +39,7 @@ public:
 	/** Whoever is about, a few at a time. */
 	void EachParty(TFunctionRef<void(const FLifeParty&)> Do) const { for (const auto& Each : Standing) { for (const FLifeParty& Party : Each.Value->Life) { Do(Party); } } }
 	/** One of the shapes that stand in many places, or nothing if no tile has brought it yet. */
+	void EachFlock(TFunctionRef<void(FBirdFlock&)> Do) { for (auto& Each : Standing) { for (FBirdFlock& Flock : Each.Value->Flocks) { Do(Flock); } } }
 	UStaticMesh* Shape(const FString& Name) const { return Shapes.FindRef(Name); }
 	/** False while some new walls can still be walked through. */
 	bool IsSolid() const { return Cooking == 0; }
@@ -54,6 +55,7 @@ private:
 		TArray<FString> Who;
 		TArray<FPlaceMesh> Meshes;   // only the owners are left; Unreal has the rest
 		TArray<FLifeParty> Life;
+		TArray<FBirdFlock> Flocks;
 		TArray<TWeakObjectPtr<UStaticMeshComponent>> Parts;
 		int32 Waiting = 0;               // parts that will be solid and aren't yet
 		TSharedPtr<FStanding> Before;    // what this replaces, kept until this is solid

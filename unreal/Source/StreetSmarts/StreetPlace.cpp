@@ -90,7 +90,7 @@ int32 AStreetPlace::Refresh()
 void AStreetPlace::Raise(const FString& File, FPlaceTile&& Tile)
 {
 	const TSharedRef<FStanding> Now = MakeShared<FStanding>();
-	Now->File = File; Now->Who = MoveTemp(Tile.Who); Now->Meshes = MoveTemp(Tile.Meshes); Now->Life = MoveTemp(Tile.Life);
+	Now->File = File; Now->Who = MoveTemp(Tile.Who); Now->Meshes = MoveTemp(Tile.Meshes); Now->Life = MoveTemp(Tile.Life); Now->Flocks = MoveTemp(Tile.Flocks);
 	if (const TSharedPtr<FStanding> Old = Standing.FindRef(Tile.Key))
 	{
 		// Replaced again before it was solid? Then what it was replacing is still the one to keep.

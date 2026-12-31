@@ -79,7 +79,7 @@ namespace
 
 bool FPlaceTile::Read(TConstArrayView<uint8> Bytes, FString& Why)
 {
-	const auto Fail = [&](const TCHAR* Reason) { Why = Reason; Meshes.Reset(); Life.Reset(); return false; };
+	const auto Fail = [&](const TCHAR* Reason) { Why = Reason; Meshes.Reset(); Life.Reset(); Flocks.Reset(); return false; };
 	uint32 TextLength = 0;
 	if (Bytes.Num() < 8 || FMemory::Memcmp(Bytes.GetData(), "PLCE", 4) != 0) { return Fail(TEXT("not a place file")); }
 	FMemory::Memcpy(&TextLength, Bytes.GetData() + 4, 4);
@@ -96,6 +96,11 @@ bool FPlaceTile::Read(TConstArrayView<uint8> Bytes, FString& Why)
 	Middle = FVector((*MiddleOf)[0]->AsNumber(), (*MiddleOf)[1]->AsNumber(), 0) * 100;
 	Doc->TryGetStringArrayField(TEXT("who"), Who);
 
+	if (const TArray<TSharedPtr<FJsonValue>>* Birds; Doc->TryGetArrayField(TEXT("flocks"), Birds))
+	{
+		Flocks.Reserve(Birds->Num());
+		for (const TSharedPtr<FJsonValue>& Each : *Birds) { if (const TCHAR* Wrong = Flocks.AddDefaulted_GetRef().Read(*Each->AsObject())) { return Fail(Wrong); } }
+	}
 	if (const TArray<TSharedPtr<FJsonValue>>* Parties; Doc->TryGetArrayField(TEXT("life"), Parties))
 	{
 		Life.Reserve(Parties->Num());

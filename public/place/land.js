@@ -55,6 +55,16 @@ function facingUp({ gltf, ...land }, each) {
     }
   }
 }
+/** What lies on the ground, and from where to where: [{ kind, center, box }], as the web walk's birds ask for it (public/sparrow/birds.js). */
+export function grounds(land) {
+  const { fields, strings, elements } = land.gltf.nodes[0].extras.streetSmarts, word = fields.indexOf("kind"), all = new Map();
+  facingUp(land, (t, who) => {
+    if (t[1] > 1) return;
+    let e = all.get(who); if (!e) all.set(who, e = { kind: strings[elements[who]?.[word]] ?? "", center: true, box: { min: { x: Infinity, z: Infinity }, max: { x: -Infinity, z: -Infinity }, isEmpty: () => false } });
+    for (let i = 0; i < 9; i += 3) { e.box.min.x = Math.min(e.box.min.x, t[i]); e.box.max.x = Math.max(e.box.max.x, t[i]); e.box.min.z = Math.min(e.box.min.z, t[i + 2]); e.box.max.z = Math.max(e.box.max.z, t[i + 2]); }
+  });
+  return [...all.values()];
+}
 /** What's on top at a spot, by a lookup made once: { y, kind (the plan's word for it), green }, or null where there's only the plain land. Roofs count, so whoever asks can tell it's under one. */
 export function above(land) {
   const { fields, strings, elements } = land.gltf.nodes[0].extras.streetSmarts, word = fields.indexOf("kind");

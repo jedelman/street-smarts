@@ -50,7 +50,7 @@ struct FPose {
   // Whole is 1 for a place and 0 for a direction, which only turns.
   float3 Of(float3 P, int Joint, float High, float Whole) {
     float S = sin(Phase), Side = (Joint == 2 || Joint == 4 || Joint == 6) ? 1 : -1; float3 Pivot = float3(0, High * Whole, 0);
-    if (Joint == 8) return P + float3(0, High * S * Whole, 0);                                                  // a wing's corner, and how far it goes up and down
+    if (Joint >= 8) return P + float3(0, Joint == 8 ? High * S * Whole : 0, 0);                                 // a wing's corner, and how far it goes up and down. The rest of a bird is moved whole
     if (Joint == 3 || Joint == 4) { P = Nod(P - Pivot, max(0, Side * S) * .7 * Step) + Pivot; Pivot *= 2; }       // a shin, from a knee that's halfway up the leg
     if (Joint >= 1 && Joint <= 4) P = Nod(P - Pivot, Side * S * .45 * Step) + Pivot;
     if (Joint == 5 || Joint == 6) {

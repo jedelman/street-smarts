@@ -4,6 +4,7 @@
 #include "StreetLife.generated.h"
 
 class AStreetPlace;
+struct FBirdFlock;
 class FJsonObject;
 class UInstancedStaticMeshComponent;
 class UStaticMesh;
@@ -54,6 +55,10 @@ public:
 	virtual void Tick(float Seconds) override;
 	/** Put everybody where they are at this many seconds, for someone looking from here. */
 	void Show(double Seconds, const FVector& Eye);
+	/** The birds see someone here, going this many cm a second. How many flocks have just gone up. */
+	int32 Mind(double Seconds, const FVector& Eye, double Speed);
+	/** Put a flock on its feet. */
+	void Stand(FBirdFlock& Flock) const;
 	int32 Showing() const;
 
 	UPROPERTY() TObjectPtr<AStreetPlace> Place;
@@ -63,4 +68,5 @@ private:
 	TMap<FString, TArray<FLifeFigure>> Figures;   // kept from frame to frame only for its memory
 	TArray<FTransform> Moved;
 	TArray<float> Said;
+	FVector Stood = FVector(1e9);                 // where you were a frame ago
 };

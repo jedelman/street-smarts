@@ -90,12 +90,13 @@ bool FLifeGhent::RunTest(const FString&)
 		Life->ForEachComponent<UInstancedStaticMeshComponent>(false, [&](UInstancedStaticMeshComponent* Part)
 		{
 			TestEqual(TEXT("each has what their material asks for"), Part->PerInstanceSMCustomData.Num(), Part->GetInstanceCount() * FLifeFigure::Numbers); Here += Part->GetInstanceCount();
+			if (Part->GetStaticMesh() != Stage.Place->Shape(TEXT("person"))) { return; }   // birds sit where they like (BirdTest.cpp)
 			for (int32 I = 0; I < Part->GetInstanceCount(); ++I)
 			{
 				FTransform At; Part->GetInstanceTransform(I, At, true); const FVector P = At.GetLocation(); FHitResult Hit; ++Feet;
 				if (!Stage.World->LineTraceSingleByChannel(Hit, P + FVector(0, 0, 100), P - FVector(0, 0, 100), ECC_Pawn, Ask)) { ++Off; continue; }
 				const double Up = P.Z - Hit.ImpactPoint.Z; Lowest = FMath::Min(Lowest, Up); Highest = FMath::Max(Highest, Up); Off += FMath::Abs(Up) > 10;
-				if (FMath::Abs(Up) > 10 && Off % 9 == 0) { AddInfo(FString::Printf(TEXT("off: %.0f cm over %s at %.1f, %.1f, height %.2f"), Up, *Stage.Place->WhoseIsFirst(P + FVector(0, 0, 100), P - FVector(0, 0, 100), ECC_Pawn), P.X / 100, P.Y / 100, P.Z / 100)); }
+				if (FMath::Abs(Up) > 10 && Off % 16 == 1) { AddInfo(FString::Printf(TEXT("off: %.0f cm over %s at %.1f, %.1f, height %.2f"), Up, *Stage.Place->WhoseIsFirst(P + FVector(0, 0, 100), P - FVector(0, 0, 100), ECC_Pawn), P.X / 100, P.Y / 100, P.Z / 100)); }
 				Inside += Stage.World->OverlapAnyTestByChannel(P + FVector(0, 0, 100), FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(12), Ask);
 			}
 		});

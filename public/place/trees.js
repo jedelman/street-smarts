@@ -45,14 +45,21 @@ export function woods(land, crowns, name, size) {
     if (!squares.has(key)) squares.set(key, { key, x: x * size, z: z * size, trees: [] });
     squares.get(key).trees.push({ who: e < 0 ? "" : name(e), at: three(at, i), half: three(half, i), kind: says(e, "kind"), species: says(e, "typology"), dbh: about.elements[e]?.[about.fields.indexOf("floors")] ?? null, clumps: shapes[i] ?? null, leaf: tint ? three(tint, i) : plain.slice(0, 3) });
   }
-  return [...squares.values()].map(({ key, x, z, trees }) => ({ key, x, z, from: () => JSON.stringify(trees), grow: () => packTrees(key, [x + size / 2, z + size / 2], trees) }));
+  return [...squares.values()].map(({ key, x, z, trees }) => ({ key, x, z, from: () => JSON.stringify(trees), grow: () => packTrees(key, [x + size / 2, z + size / 2], trees), stand: () => grownFrom(trees) }));
+}
+
+/** Trees, grown. The birds that sit in them come straight after they're drawn, so the last square's are kept for that. */
+let last = null;
+function grownFrom(trees) {
+  if (last?.trees !== trees) last = { trees, grown: trees.map((t) => { const { spec, bark } = treeOf(t); return { t, g: growTree(spec), bark }; }) };
+  return last.grown;
 }
 
 /** Where every trunk is: x, height, z, one after another. */
 export function trunks(land) { const node = crownsOf(land.gltf); return node ? reader(land)(node.extensions.EXT_mesh_gpu_instancing.attributes.TRANSLATION) : []; }
 
 function packTrees(key, middle, trees) {
-  const grown = trees.map((t) => { const { spec, bark } = treeOf(t), g = growTree(spec); return { g, limbs: g.limbs, bark: new Color(bark), leaf: new Color().setRGB(...t.leaf) }; });
+  const grown = grownFrom(trees).map(({ t, g, bark }) => ({ g, limbs: g.limbs, bark: new Color(bark), leaf: new Color().setRGB(...t.leaf) }));
   const tubes = (limbs, stems, sides) => ({ g, limbs: all, bark }) => (B) => {
     limbsInto(B.bark, { limbs: limbs(all, g.stems), twigs: [], stems: stems ? g.stems : 0, T: g.T }, bark, false, sides);
   };

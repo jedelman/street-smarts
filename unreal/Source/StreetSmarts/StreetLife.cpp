@@ -113,7 +113,19 @@ void AStreetLife::Tick(float Seconds)
 {
 	Super::Tick(Seconds);
 	FVector Eye; FRotator Way; const APlayerController* Someone = GetWorld()->GetFirstPlayerController();
-	if (Someone) { Someone->GetPlayerViewPoint(Eye, Way); Show(GetWorld()->GetTimeSeconds(), Eye); }
+	if (!Someone) { return; }
+	Someone->GetPlayerViewPoint(Eye, Way);
+	const double Speed = Seconds > 0 ? FVector::Dist(Eye, Stood) / Seconds : 0; Stood = Eye;
+	Mind(GetWorld()->GetTimeSeconds(), Eye, Speed < 5000 ? Speed : 0);   // faster than that, you were put there
+	Show(GetWorld()->GetTimeSeconds(), Eye);
+}
+
+int32 AStreetLife::Mind(double Seconds, const FVector& Eye, double Speed)
+{
+	int32 Went = 0; if (!Place) { return Went; }
+	const auto IsClear = [&](const FVector& From, const FVector& To) { return !GetWorld()->LineTraceTestByChannel(From, To, ECC_Pawn); };
+	Place->EachFlock([&](FBirdFlock& Flock) { Went += Flock.Mind(Seconds, Eye, Speed, IsClear); });
+	return Went;
 }
 
 void AStreetLife::Show(double Seconds, const FVector& Eye)
@@ -121,6 +133,13 @@ void AStreetLife::Show(double Seconds, const FVector& Eye)
 	if (!Place) { return; }
 	for (auto& Each : Figures) { Each.Value.Reset(); }
 	Place->EachParty([&](const FLifeParty& Party) { if (FVector::Dist2D(Party.Around.Center, Eye) < Party.Around.W + Party.Seen) { Party.When(Seconds, Eye, Figures.FindOrAdd(Party.Shape)); } });
+	const bool bSolid = Place->IsSolid();
+	Place->EachFlock([&](FBirdFlock& Flock)
+	{
+		if (FVector::Dist2D(Flock.Around.Center, Eye) > Flock.Around.W + Flock.Seen) { return; }
+		if (bSolid && !Flock.bStands) { Stand(Flock); }
+		Flock.Draw(Seconds, Figures);
+	});
 	for (auto& Each : Figures)
 	{
 		UStaticMesh* Shape = Place->Shape(Each.Key); TObjectPtr<UInstancedStaticMeshComponent>& Part = Drawn.FindOrAdd(Each.Key);
@@ -142,6 +161,11 @@ void AStreetLife::Show(double Seconds, const FVector& Eye)
 		Part->BatchUpdateInstancesTransforms(0, MakeArrayView(Moved), false, false, false);
 		Part->SetCustomData(0, Now - 1, Said, false);   // it knows what has changed. Marking it would have the whole crowd made again, every frame
 	}
+}
+
+void AStreetLife::Stand(FBirdFlock& Flock) const
+{
+	Flock.Stand([&](const FVector& At, double& Z) { FHitResult Hit; const bool bHit = GetWorld()->LineTraceSingleByChannel(Hit, At + FVector(0, 0, 100), At - FVector(0, 0, 60), ECC_Pawn); Z = Hit.ImpactPoint.Z; return bHit; });
 }
 
 int32 AStreetLife::Showing() const { int32 Many = 0; for (const auto& Each : Drawn) { Many += Each.Value ? Each.Value->GetInstanceCount() : 0; } return Many; }
