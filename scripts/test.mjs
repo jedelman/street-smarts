@@ -29,7 +29,7 @@ const RUN = {
     const size = gzipSync(readFileSync("target/pkg/street_smarts_web_bg.wasm")).length;
     // Seeded from its real size and raised to a million by Jason's call. If it's ever hit, ask why it grew before raising it again.
     if (size > BUDGET) throw new Error(`the app is ${size} bytes compressed, over its ${BUDGET}`);
-    return 1 + need(["index.html", "read.html", "pkg/street_smarts_web.js", "pkg/street_smarts_web_bg.wasm", "data/eastside-baseline.json", "data/eastside-proposal.json"].map((f) => `public/${f}`));
+    return 1 + need(["index.html", "eastside-commons/index.html", "read.html", "pkg/street_smarts_web.js", "pkg/street_smarts_web_bg.wasm", "data/eastside-baseline.json", "data/eastside-proposal.json"].map((f) => `public/${f}`));
   },
   async gallery(sh) {
     await python(sh); await sh("env", "PUBLISH_DIR=target/gallery", "bash", "scripts/vibe-render.sh");   // not public/, or a test would leave files to commit
@@ -38,7 +38,9 @@ const RUN = {
     // A change that's meant to look different updates the baseline first: tools/vibe-render/perceptual_hash.py update-baseline
     await sh(PY, "tools/vibe-render/perceptual_hash.py", "check", "tools/vibe-render/baselines/isometric.json", "target/vibe-render");
     await sh(PY, "tools/vibe-render/plan_numbers.py", "--check");
-    return made + all.length + 2;
+    // The front page: its drawing is this plan, and so is every number it says.
+    await sh(PY, "tools/front/plan.py", "--check"); await sh("node", "tools/front/words.mjs");
+    return made + all.length + 4;
   },
   async downtown(sh) { await python(sh); await sh(PY, "tools/downtown/build.py", "--check"); await sh(PY, "tools/vibe-render/check_packed.py", sites("downtown-2100")); return 2; },
   async ghent(sh) { await python(sh); await sh(PY, "tools/ghent/build.py", "--check"); await sh(PY, "tools/vibe-render/check_packed.py", sites("ghent-streets")); return 2; },

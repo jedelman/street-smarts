@@ -2,160 +2,281 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>street-smarts — Military Circle, as a bird</title>
-<meta name="description" content="The Military Circle site in Norfolk, VA, run through Christopher Alexander's pattern language. Fly through it as a house sparrow, or any of eighteen other birds: touch what glints and it names the pattern that placed it; open the panels for the map, the money and how it got here.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <script>
-// A script that never arrives stops the walk without a word, and so do new and old files that meet in the middle of an
-// update. So: load the page again once, by itself, and if that doesn't help, say so. main.js sets `walkStarted` once
-// every script and the site's own list are here, or once it has said itself what's wrong. (The same lines on all three walks: tools/sparrow/boot.test.mjs.)
+// Until December 31, 2026 the walk of Military Circle was at this address. Its old links still work: anything they ask the walk for goes with them.
 (function () {
-  var KEY = "street-smarts-retry", done = false;
-  function started() { var l = document.getElementById("loading"); return !!window.walkStarted || !!(l && l.classList.contains("hidden")); }
-  function say(text) {
-    if (started()) return;
-    var p = document.getElementById("loading-msg"), b = document.getElementById("loading-again");
-    if (!p || !b) { addEventListener("DOMContentLoaded", function () { say(text); }); return; }
-    p.textContent = text; p.className = "err"; p.setAttribute("role", "alert"); b.hidden = false;
-  }
-  function failed() {
-    if (done || started()) return;
-    done = true;
-    var last = 0;
-    try { last = +sessionStorage.getItem(KEY) || 0; sessionStorage.setItem(KEY, String(Date.now())); } catch (e) { last = Date.now(); } // can't remember, so can't be sure of stopping
-    if (Date.now() - last > 60000) setTimeout(function () { if (!started()) location.reload(); }, 1000);
-    else say("Part of this page didn\u2019t arrive. Loading it again usually fixes that.");
-  }
-  addEventListener("error", function (e) {
-    var t = e.target;
-    if (t && t !== window) {
-      if (t.tagName === "SCRIPT") failed();
-      else if (t.tagName === "LINK" && t.rel === "stylesheet" && !t.dataset.again) setTimeout(function () { // the walk runs without it, so just ask for it again
-        var l = t.cloneNode(); l.dataset.again = "1"; t.parentNode.replaceChild(l, t);
-      }, 1000);
-    }
-    else if (String(e.filename || "").indexOf(location.origin + "/") === 0) failed();
-  }, true);
-  // A file can also start and never finish, which is no error at all: twelve seconds in which nothing more arrives.
-  // (Counted in ticks, not by the clock, so a laptop that slept isn't taken for one.)
-  var had = -1, still = 0, tick = setInterval(function () {
-    if (done || started()) { clearInterval(tick); return; }
-    var n = performance.getEntriesByType("resource").length;
-    if (n !== had) { had = n; still = 0; } else if (++still >= 12) failed();
-  }, 1000);
-  setTimeout(function () { if (!done) say("This is taking longer than it should. If it\u2019s stuck, load it again."); }, 20000);
+  var q = new URLSearchParams(location.search), walk = ["glb", "iteration", "chorus", "bird", "hero", "stats", "debug"].some(function (k) { return q.has(k); });
+  if (walk || /^#(at|p)=/.test(location.hash)) location.replace("/eastside-commons/" + location.search + location.hash);
 })();
 </script>
-<link rel="stylesheet" href="/sparrow/walk.css">
-<meta name="street-smarts-site" content="/sites/eastside-commons/site.json">
+<title>street-smarts: a village at Military Circle</title>
+<meta name="description" content="A plan for the old Military Circle mall in Norfolk, Virginia: 3,900 homes, shops and work around 49 shared courts, with no cars. See how it fits together, one block at a time, then walk through it in 3D as a bird.">
+<meta property="og:title" content="A village at Military Circle">
+<meta property="og:description" content="3,900 homes, shops and work around 49 shared courts, where a Norfolk mall stands today. See how it fits together, then walk through it as a bird.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://street-smarts.jason-edelman.org/">
+<meta property="og:image" content="https://street-smarts.jason-edelman.org/front/village.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/front/fonts/gabarito.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/front/front.css">
 </head>
 <body>
+<header class="bar">
+  <a class="name" href="/">street-smarts</a>
+  <span class="says">Norfolk, as it could be</span>
+  <nav aria-label="Walks">
+    <a class="near" href="#places">Places</a>
+    <a class="far" href="/ghent/">Ghent</a>
+    <a class="far" href="/downtown/">Downtown 2100</a>
+    <a class="far" href="/carriage-house/">A carriage house</a>
+    <a class="go" href="/eastside-commons/">Walk it in 3D</a>
+  </nav>
+</header>
 
-<canvas id="c" aria-label="A 3D street-smarts model you can walk and fly through as a bird"></canvas>
-
-<div class="hud">
-  <button type="button" id="menu-btn" aria-expanded="false" aria-controls="hud-menu">Eastside Commons</button>
-  <span class="hud-gap"></span>
-  <button type="button" data-open="map" aria-pressed="false" title="Tap the map to fly there">Map</button>
-  <button type="button" id="tour" aria-pressed="false" title="Show me around (T)">Tour</button>
-  <button type="button" id="mute" aria-pressed="false" title="Sound (M)" aria-label="Sound">&#9834;</button>
-</div>
-<nav id="hud-menu" class="hud-menu" aria-label="Menu" hidden>
-  <section>
-    <h2>Look around</h2>
-    <button type="button" id="met" data-open="patterns" aria-pressed="false"><b>Patterns <span id="met-count">0 / 0</span></b><small>The ones you&rsquo;ve met so far</small></button>
-    <button type="button" id="inside" hidden><b>Go inside</b><small>A ground-floor room</small></button>
-    <button type="button" id="help-btn" data-open="help" aria-pressed="false"><b>How to play</b><small>Keys, taps, and what's whose here</small></button>
-  </section>
-  <section>
-    <h2>The plan</h2>
-    <button type="button" data-open="money" aria-pressed="false"><b>Money</b><small>What it would cost, and who would pay</small></button>
-    <button type="button" id="flows" hidden aria-pressed="false" title="O"><b>Flows</b><small>Where the neighborhood&rsquo;s money goes, drawn over the roofs</small></button>
-    <button type="button" data-open="iterations" aria-pressed="false" id="its-btn" hidden><b>Iterations</b><small>How the plan got here, each one walkable</small></button>
-    <a href="/read.html"><b>Read the long version</b><small>Costs, history, and what the opinions say</small></a>
-    <a data-model="cluster" href="/?glb=/vibe-render/cluster_interior.glb"><b>One cluster, close up</b><small>A few buildings with their rooms</small></a>
-    <a data-model="clean_baseline" href="/"><b>The whole site</b><small>Back to all of it</small></a>
-  </section>
-  <section>
-    <h2>Other places</h2>
-    <a href="/ghent/"><b>Ghent</b><small>The neighborhood, with its ground floors open</small></a>
-    <a href="/downtown/"><b>Downtown 2100</b><small>184,000 people, four floors</small></a>
-    <a href="/carriage-house/"><b>A carriage house</b><small>One room in Ghent, on an August evening</small></a>
-  </section>
-</nav>
-<div id="flows-legend" hidden><span class="sw home"></span>homes &nbsp;<span class="sw desk"></span>desks &nbsp;<span class="sw tram"></span>tram riders (not sized)<small>Thicker carries more; rings are what a building's shop fronts take in.</small></div>
-<div id="iteration-note" hidden></div>
-
-<div id="intro" hidden role="dialog" aria-modal="true" aria-labelledby="intro-h">
-  <div class="box">
-    <h2 id="intro-h">You're a house sparrow</h2>
-    <p>This is the old Military Circle Mall site in Norfolk, Virginia, rebuilt by Christopher Alexander's <i>A Pattern Language</i>, and by a few patterns of Norfolk's own, measured in Ghent. Every street, square, building, shop door, tree and pond comes out of the patterns, run in order by a program. Fly anywhere.</p>
-    <ul>
-      <li><b>Touch what glints</b> and it names the pattern that put it there.</li>
-      <li><b>Get close to people and eavesdrop:</b> they say what a chorus of opinions thinks of the place, good and bad.</li>
-      <li><b>Walk up to a shop</b> and it opens. Go in at the door, or tap the window.</li>
-      <li><b>The menu</b>, top left, has the money, the patterns you've met and <a href="/read.html">the long version</a>.</li>
-    </ul>
-    <p class="controls" id="intro-controls">WASD to hop, hold Space to fly, drag to look, <b>E</b> to touch.</p>
-    <div class="row">
-      <button type="button" class="go" id="intro-tour">Show me around</button>
-      <button type="button" id="intro-fly">Just fly</button>
+<main>
+<div class="tour">
+  <div class="stage" id="stage">
+    <noscript><img src="/front/village.jpg" alt="The village drawn on the site: red-brick blocks, each around a green court, with two wide greens crossing in the middle."></noscript>
+    <canvas id="map" tabindex="0" role="img" aria-label="Drawing of the village. Drag sideways to turn it, or tap a block to see what is in it."></canvas>
+    <div id="plan" aria-hidden="true"></div>
+    <div class="card" id="card" hidden></div>
+    <div class="tools" hidden>
+      <button id="left" aria-label="Turn left"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9a6.5 6.5 0 1 1 1.6 5.4M4 4v5h5"/></svg></button>
+      <button id="right" aria-label="Turn right"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 9a6.5 6.5 0 1 0-1.6 5.4M16 4v5h-5"/></svg></button>
+      <button id="in" aria-label="Closer">+</button>
+      <button id="out" aria-label="Farther">&minus;</button>
+      <select id="pick" aria-label="Go to a block"><option value="">Blocks</option></select>
     </div>
-    <p class="fine">The people, benches, birds, plants, bronze animals, what's inside the shops and the look of the trees are ours; the rest is the pipeline's.</p>
+  </div>
+
+  <!-- data-n names the count each number comes from: tools/front/words.mjs checks them against the plan. -->
+  <div class="steps">
+    <section class="step" data-v="hero">
+      <h1>A village at Military Circle</h1>
+      <p>The mall is due to come down. This plan puts about <strong><span data-n="homes:100">3,900</span> homes</strong>, desks for <strong>up to <span data-n="desks:1000">16,000</span> people</strong> and <span data-n="shops:100">1,600</span> shopfronts on its <span data-n="acres:1">98</span> acres. The buildings are mostly four to six stories, wrapped around <strong><span data-n="courts:1">49</span> shared courts</strong>. The whole neighborhood is car free.</p>
+      <p class="start"><a class="go" href="/eastside-commons/">Walk it in 3D</a> <span>or scroll, and see how it fits together</span></p>
+      <p class="aside">A plan for discussion, not the city&rsquo;s plan or an offer. The city owns about 70 of the <span data-n="acres:1">98</span> acres and other people own the rest. None of them has agreed to any of this.</p>
+    </section>
+
+    <section class="step" data-v="today">
+      <h2>Today it&rsquo;s mostly parking</h2>
+      <p>This is the site on June 20, 2025. The mall closed in 2023. Parking lots cover <span data-n="parking_acres:1">56</span> of the <span data-n="acres:1">98</span> acres.</p>
+      <p>The purple and yellow shape at the lower left is a tent, pitched on the empty lot.</p>
+    </section>
+
+    <section class="step" data-v="streets">
+      <h2>Start with streets you can walk</h2>
+      <p>Green streets and stone walking streets come first. They link <span data-n="squares:1">22</span> small squares and <span data-n="greens:1">10</span> greens. <span data-n="near_a_square~5/6">Five homes in six</span> are within about 110 yards of a square.</p>
+      <p>With no cars to make room for, the streets can be narrow and planted. Down the middle of each green street runs a smooth stone path, wide enough for two wheelchairs to pass. It also works for strollers, and for a shop on wheels.</p>
+    </section>
+
+    <section class="step" data-v="rain">
+      <h2>The greens catch the rain</h2>
+      <p>This ground is nearly flat, and about 85% of it is roof or pavement today. So the greens sit a foot or two below the streets, with ponds at the bottom, and stone channels carry the rain down into them.</p>
+      <p>Grass ditches would be the usual way. But a grass ditch counts on rain soaking into the ground, and the city&rsquo;s own design manual warns that Norfolk&rsquo;s groundwater is too high to count on that.</p>
+    </section>
+
+    <section class="step" data-v="courts">
+      <h2>Then close each block around a court</h2>
+      <p>The buildings stand shoulder to shoulder along the street. That leaves the middle of the block open, away from the street. That&rsquo;s a courtyard block.</p>
+      <p>The middle is a paved court with trees, shared by the people whose windows look onto it: about <span data-n="homes_a_court:10">80</span> homes to a court. A typical one is <span data-n="court_acres~1/3">a third</span> of an acre, close to three basketball courts. There are <span data-n="blocks:1">50</span> blocks, and one is too narrow to have a court.</p>
+    </section>
+
+    <section class="step" data-v="block">
+      <h2>One of them, up close</h2>
+      <p>This one would stand on the empty corner lot by Virginia Beach Boulevard. <span data-n="corner.buildings=9">Nine</span> buildings share one court. They hold <span data-n="corner.shops:1">30</span> shopfronts, about <span data-n="corner.desks:100">200</span> desks and about <span data-n="corner.homes:5">55</span> homes.</p>
+      <p>A kid who lives here can go out to play without crossing a street.</p>
+    </section>
+
+    <section class="step" data-v="building">
+      <h2>One building, three uses</h2>
+      <p>Shops are on the ground, facing the street. The floor above is for work: an office, a studio, a workshop. The floors above that are homes.</p>
+      <p><span data-n="shops_below~9/10">Nine in ten</span> of the plan&rsquo;s <span data-n="buildings:1">607</span> buildings stack up this way. The rest have work on the ground floor instead of shops. Either way, <strong>every home has a workplace downstairs</strong>.</p>
+    </section>
+
+    <section class="step" data-v="home">
+      <h2>The homes upstairs</h2>
+      <p>Here is the third floor of that building: three homes around one landing. The two bigger ones run from the street to the court, with two bedrooms each in about 950 square feet. The living room looks onto the court, so a parent can see who&rsquo;s out there.</p>
+      <p class="aside">The plan counts homes and doesn&rsquo;t draw their rooms. This floor was drawn to check that they fit. An architect hasn&rsquo;t seen it.</p>
+    </section>
+
+    <section class="step" data-v="day">
+      <h2>Busy at noon and at night</h2>
+      <p>A shop needs customers all day. Homes alone empty out in the morning, and offices alone empty out at night. So the plan mixes them on every block. This is how its floor space splits:</p>
+      <dl class="bars">
+        <dt>Homes</dt><dd><i style="width:66%;background:#ffc531"></i><span data-n="floor.homes:%">51%</span></dd>
+        <dt>Work</dt><dd><i style="width:39%;background:#3d74d6"></i><span data-n="floor.work:%">30%</span></dd>
+        <dt>Shops</dt><dd><i style="width:25%;background:#e0654c"></i><span data-n="floor.shops:%">19%</span></dd>
+      </dl>
+      <p>If the people living here did all their shopping here, they could keep about <span data-n="open_residents:10">280</span> shops open. The people working here would bring that to somewhere between <span data-n="open_few:10">420</span> and <span data-n="open_full:10">730</span>, depending on how full the offices are.</p>
+      <p>The plan has room for <span data-n="shops:100">1,600</span> on purpose. The rest would have to draw people from all over the region.</p>
+    </section>
+
+    <section class="step" data-v="stages">
+      <h2>What could be built first</h2>
+      <p><span data-n="stages.0.blocks=2">Two</span> blocks would stand on empty pavement that the city owns, outside the old ring road. Nothing has to be torn down for them. One rule about stairs does have to change, and that comes after this.</p>
+      <ul class="key">
+        <li><i style="background:#ffc531"></i><span>First: <span data-n="stages.0.blocks:1">2</span> blocks, about <span data-n="stages.0.homes:10">160</span> homes and <span data-n="stages.0.desks:10">460</span> desks</span></li>
+        <li><i style="background:#ff8a3c"></i><span>Next, on other empty parking: <span data-n="stages.1.blocks:1">7</span> blocks, <span data-n="stages.1.homes:10">580</span> homes, <span data-n="stages.1.desks:10">2,050</span> desks</span></li>
+        <li><i style="background:#c56bb0"></i><span>After the mall comes down: <span data-n="stages.2.blocks:1">17</span> blocks, <span data-n="stages.2.homes:10">1,560</span> homes, <span data-n="stages.2.desks:10">5,920</span> desks</span></li>
+        <li><i style="background:#9fb0c6"></i><span>On land that&rsquo;s partly or all someone else&rsquo;s: <span data-n="stages.3.blocks:1">24</span> blocks, <span data-n="stages.3.homes:10">1,600</span> homes, <span data-n="stages.3.desks:10">7,620</span> desks</span></li>
+      </ul>
+      <p>The dashed line is the mall&rsquo;s old ring road. Inside it is a Ross store that&rsquo;s staying, and an old agreement gives it <a href="https://www.yahoo.com/news/us/articles/norfolk-moving-ahead-military-circle-040058697.html">close to a veto</a> over what gets built. The last group happens only if its owners want it. Sentara, the health system, is one of those owners.</p>
+      <p>None of it pays for itself at today&rsquo;s rents. The end of this page says how far off it is.</p>
+    </section>
+
+    <section class="step" data-v="law">
+      <h2>The rule about stairs</h2>
+      <p>That shared landing works because the building has one stair. A second stair usually means a long hallway to join them, and then most homes get windows on only one side.</p>
+      <p>Virginia lets an apartment building have a single stair only up to three stories. In May 2026 the state housing board <a href="https://www.12onyourside.com/2026/05/15/virginia-inches-closer-allowing-single-stairwell-multi-unit-buildings/">moved a four-story rule forward</a> for the next building code. It isn&rsquo;t law yet, and six stories is still being studied.</p>
+      <p>The buildings shown in green have four stories or fewer. They hold <strong>about <span data-n="low_enough~3/10">three homes in ten</span></strong>. The rest wait on six.</p>
+    </section>
+
+    <section class="step" data-v="look">
+      <h2>Look around</h2>
+      <p>Tap any block to see what&rsquo;s in it. Drag sideways to turn the village.</p>
+      <p>Then go down to the street.</p>
+    </section>
   </div>
 </div>
-<div id="hint"></div>
-<div id="log" aria-live="polite"></div>
-<div id="bubble" hidden><span id="bubble-text"></span></div>
 
-<button type="button" id="prompt" hidden><kbd>E</kbd><span id="prompt-text"></span></button>
-<div id="pad" aria-hidden="true">
-  <button type="button" id="btn-up" aria-label="Fly up">&#9650;</button>
-  <button type="button" id="btn-down" aria-label="Fly down">&#9660;</button>
-</div>
-
-<aside id="flyout" class="flyout" hidden aria-labelledby="flyout-title">
-  <header><h2 id="flyout-title"></h2><button type="button" id="flyout-close" aria-label="Close">&times;</button></header>
-  <div class="flyout-body">
-    <section data-panel="map" data-title="The site" hidden>
-      <div class="map-wrap"><canvas id="map-canvas" aria-label="The site from above; tap to fly there"></canvas></div>
-      <p class="small">The site from straight above, as the walk draws it. You're the gold dot; tap anywhere to fly there.</p>
-    </section>
-    <section data-panel="money" data-title="What it would cost, and who would pay" hidden><div id="money-body"></div></section>
-    <section data-panel="iterations" data-title="How it got here" hidden><p class="small">Each version, rebuilt from the commit that shipped it and kept as it was. The people in each say what today's chorus thinks of that version.</p><div id="its-body"></div></section>
-    <section data-panel="patterns" data-title="Patterns you've met" hidden>
-  <p>Hop onto a street or into a square, or touch something that glints, and it tells you which pattern put it there. P is one of Alexander's; G is one of ours, <a href="https://github.com/jedelman/street-smarts/blob/main/docs/local-patterns.md">measured in Ghent</a>. These are the ones in this model.</p>
-  <ul id="met-list"></ul>
-    </section>
-    <section data-panel="help" data-title="You're a house sparrow" hidden>
-  <p class="keys-only"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to hop, <kbd>Shift</kbd> to hurry. <kbd>Space</kbd> hops; hold it to fly, and keep holding to climb. <kbd>C</kbd> to come down; let go and you glide. Drag to look, scroll to zoom (all the way in to see through your own eyes). Click anywhere to go there. <kbd>E</kbd> touches what glints. <kbd>T</kbd> for a tour, <kbd>O</kbd> for the flows, <kbd>M</kbd> for sound.</p>
-  <p class="touch-only">Tap to go there, drag to look, pinch to zoom. Hold &#9650; to fly, &#9660; to come down.</p>
-  <p>The buildings, streets, squares, trees and meadow are the pipeline's real output: tap a tree to perch in it. Where each tree stands, how tall it is and about how wide are the pipeline's. So is its kind: P171 Tree Places names no species, so G5 A Tree for Its Place picks from the natives on Norfolk's own planting list and gives each street a kind of its own. The trunk, limbs and leaves are ours, shaped after the kind, in November's colors. The beds beside the green streets are ours too: nine native plants, chosen by sun and shade, in the rough grass next to the lane, which stays clear. The birds are eighteen of the kinds <a href="https://jason-edelman.org/dawn-chorus/">Dawn Chorus</a> lists for Norfolk, the ones you'd meet in November. Go gently and they'll let you come close; chirp at one and it sings back. Every window and door is the pipeline's too, and which walls face a street or a square. A shop front stands at each door onto one, most of them P87 Individually Owned Shops' own small doors. Which business it is (a greengrocer, a bike shop, an accountant, a little school&hellip;) is ours, in the mix of El Born's district from Barcelona's 2024 census of ground floors, and each front grows by a small L-system of its own: an architect's glass to the ceiling, a florist's buckets on the pavement. Come up close and the shop opens, with a room to go into. How wide it is and how deep the building goes are the pipeline's; what's in it is ours. About one front in fourteen has another wall close behind it and opens on a starter shop, one counter deep. One in twenty hasn't the floor even for that, so it stays shut. The light rail is P34 Interchange: its station stands where the pipeline put it, at the end of a sketch of the Tide from the direction of Newtown Road (HRT's own extension is paused). Wait on the platform, or hop up on the tram's roof and ride. Get close to someone and <kbd>E</kbd> eavesdrops: they say what one of the chorus's opinions found about this site, the way a person would say it, and people standing together argue it out. The <b>Iterations</b> panel walks earlier versions of the plan, rebuilt from the commits that shipped them, each with today's chorus to eavesdrop on. The <b>Map</b> is the site from above: tap it to fly anywhere. <b>Money</b> is what it would cost and who would pay; the long read (<b>Read</b>, top left) has it all, sourced. The bronze birds and cats on the markers are ours, in homage to Fernando Botero. The ponds, their marsh, the streams between them, the boardwalks out over them and the bald cypress in the shallows are P64 Pools and Streams: the rain kept above ground where the open ground has room. The rest of the swamp is ours, after the cypress swamps at First Landing State Park: blackwater, cattails, rushes, lily pads, cypress knees, Spanish moss, turtles sunning on logs, herons and egrets. Every number they say is the opinion's own, and the log shows the opinion's own words beside them; only the openers ("Ugh." or "Now this I like.") are theirs. The tram and its timetable, the people, the benches, how many birds there are and where, the breeze, the sky and the ground beyond the site are not data. The benches go where the patterns ask for sitting: around each P126 marker, along P61 squares, facing the sun in P161 sunny places.</p>
-  <p><b>The birds.</b> Nineteen kinds, from <a href="https://jason-edelman.org/dawn-chorus/" target="_blank" rel="noopener">Dawn Chorus</a>&rsquo;s list for Norfolk, that would be here in November: be any of them (<b>Your bird</b>, in the menu). Which kinds is from that list; how many there are and where each one sits are ours, not a count.</p>
-  <p><b>Flows</b> draws the neighbourhood's money over the roofs: amber from the homes, blue from the desks, green from the tram, each landing on the shop fronts that take it. A home spends $15,662 a year on what shops sell (BLS, 2023, as on the front page); a home is 900 sq ft of a living floor, 85% of it usable. A desk is 12 m&sup2; of a work floor's usable 85% (the Employment Density Guide's figure for professional offices), and spends $129 a workweek near the office (ICSC's 2011 survey, so in 2011 dollars), for 48 weeks; that's every desk filled five days a week, which hybrid work isn't. US offices hold about three times that space a worker: EIA counts 507 sq ft of building per worker in 2018. It draws the biggest flows between buildings, 42 of each kind; the rest, and what a building spends at its own shops, are in the rings. Where the money goes is ours: each spends at the shop fronts within a five-minute walk (400 m, straight-line), more at nearer ones, after Huff's gravity model; every shop front pulls the same. The tram's riders aren't sized: there's no ridership estimate for a station that doesn't exist yet.</p>
-  <p><button type="button" id="intro-again" class="linklike">See the intro again</button></p>
-  <p>Add <code>?stats</code> to the address to see the frame rate.</p>
-    </section>
+<section class="door" aria-labelledby="door-h">
+  <img src="/front/street.webp" srcset="/front/street-1280.webp 1280w, /front/street.webp 2560w" sizes="100vw" width="2560" height="1440" alt="A flower cart rolls down a stone path between grass and low trees in autumn color, past lit shops at the foot of brick buildings." loading="lazy">
+  <div>
+    <h2 id="door-h">Walk down the street</h2>
+    <p>It&rsquo;s the same plan, built in 3D. You&rsquo;re a house sparrow, or one of eighteen other birds. Go in at a shop door, sit on a roof, and listen to what people say about the place, good and bad.</p>
+    <a class="go" href="/eastside-commons/">Walk it in 3D</a>
+    <p class="aside">It runs in the browser, on a phone too. The buildings are about a 10 MB download.</p>
   </div>
-</aside>
+</section>
 
+<section class="asks"><div>
+  <h2>Two things to ask for</h2>
+  <div>
+    <h3>Of Norfolk&rsquo;s City Council</h3>
+    <p>The city is studying the site now, ahead of a master plan. Make one block in that plan a courtyard block: shops on the street, work above them, homes on top, and a court in the middle.</p>
+  </div>
+  <div>
+    <h3>Of the state housing board</h3>
+    <p>Let one stair serve up to six floors, under rules that answer the safety concerns fire officials have raised.</p>
+  </div>
+</div></section>
 
+<section class="open">
+  <div>
+    <h2>What the plan doesn&rsquo;t settle</h2>
+    <p>The short answers, with the long ones behind them.</p>
+  </div>
+  <div>
+    <details>
+      <summary><b>How does everyone get here without a car?</b><span>Homes and shops can start with a bus every ten minutes. The desks need light rail too.</span></summary>
+      <p>By our estimate, those buses could fill about half of the desks, and nearly all of them would need the light rail as well. The regional transit agency studied a line to this site, then paused in 2023, and nobody has paid for one. The nearest station today is about nine tenths of a mile from the middle of the site, in a straight line.</p>
+      <p>For people who can&rsquo;t walk far, the answer is buses and trains a wheelchair can ride, and a small van that comes the same day. Every building needs an elevator, or a neighbor&rsquo;s it can share, and that isn&rsquo;t worked out. Neither are a few spaces at the edge for people whose own van is how they get around, or how the streets next door are kept from filling with parked cars.</p>
+    </details>
+    <details>
+      <summary><b>Who pays?</b><span>Grants and tax credits would have to cover about <span data-n="grants:%">46%</span> of what the buildings cost.</span></summary>
+      <p>By our estimate the buildings would cost about $<span data-n="cost_b:.1">3.1</span> billion, and the streets, pipes and greens another $<span data-n="ground_low_m:10">150</span> to $<span data-n="ground_high_m:10">260</span> million. At today&rsquo;s rents the buildings wouldn&rsquo;t pay that back. The <span data-n="grants:%">46%</span> already assumes the city lends part of the rest at its own low rate. <a href="/read.html#adds-up">The long version</a> shows the arithmetic.</p>
+    </details>
+    <details>
+      <summary><b>What would it cost to live there?</b><span>Nobody can say yet. At Norfolk&rsquo;s average rent, about $1,600 a month for 900 square feet.</span></summary>
+      <p>That&rsquo;s the rent the estimate above charges. The best new buildings in the region ask about $2,100. Charging that would take less grant money, and fewer people could afford it.</p>
+    </details>
+    <details>
+      <summary><b>Would the shops fill?</b><span>Even with every desk full, about <span data-n="open_outside:10">870</span> of the <span data-n="shops:100">1,600</span> would need customers from outside the site.</span></summary>
+      <p>Those customers would spend about $<span data-n="outside_m:10">190</span> million a year. That&rsquo;s about <span data-n="granby~3.5">three and a half times</span> what shops in the Granby Street part of downtown sold in fiscal 2023.</p>
+      <p>Some of the rooms are small on purpose. The plan has 116 starter shops, one counter deep, and the smallest would rent for about $340 a month at the rate our numbers use. Nobody has priced rooms this small here.</p>
+    </details>
+    <details>
+      <summary><b>Would the desks fill?</b><span>With <span data-n="desks:1000">16,000</span> people if they sit close, or nearer <span data-n="few_workers:1000">5,000</span> if they don&rsquo;t.</span></summary>
+      <p>The count of <span data-n="desks:1000">16,000</span> gives each desk 129 square feet, as a tightly planned office would. American office buildings have about 500 for each worker, halls and empty space included. At that rate the same floors would hold closer to <span data-n="few_workers:1000">5,000</span> people, who with the residents could keep about <span data-n="open_few:10">420</span> shops open instead of <span data-n="open_full:10">730</span>.</p>
+    </details>
+    <details>
+      <summary><b>Can the ground take the rain?</b><span>It depends on how deep the groundwater is, and nobody has published that.</span></summary>
+      <p>By our model, the greens could take a heavy ten-year storm if the roofs hold back three inches of it. If the groundwater comes up too far, the greens start to fill from below. How the closed courts would drain isn&rsquo;t settled either.</p>
+    </details>
+    <details>
+      <summary><b>Fire trucks, soil and pipes?</b><span>Nobody has checked these.</span></summary>
+      <p>Lanes this narrow need the fire department&rsquo;s eye early. We also haven&rsquo;t checked how the stair rule treats homes above offices and shops.</p>
+    </details>
+    <details>
+      <summary><b>Is it what the city wants?</b><span>The city wants jobs, target industries and tax revenue here. It has not chosen a plan.</span></summary>
+      <p>Those are <a href="https://www.norfolk.gov/6268">its stated goals</a> for the site. This plan gives three square feet in ten to work.</p>
+    </details>
+  </div>
+</section>
 
-<div id="loading"><div class="bird" aria-hidden="true">&#x1F426;</div><p id="loading-msg">Laying the streets&hellip;</p><button type="button" id="loading-again" onclick="location.reload()" hidden>Load it again</button></div>
-<div id="fade"></div>
-<div id="stats" hidden></div>
+<section class="places" id="places">
+  <h2>Other places to walk</h2>
+  <p>All three start from the City&rsquo;s own maps of the Norfolk that stands today.</p>
+  <div>
+    <a href="/ghent/">
+      <img src="/front/ghent.webp" srcset="/front/ghent-1200.webp 1200w, /front/ghent.webp 2400w" sizes="(max-width: 860px) 92vw, 780px" width="2400" height="1280" alt="Brick houses with white porches along a Ghent street, under big old trees." loading="lazy">
+      <h3>Ghent</h3>
+      <p>A real neighborhood, measured down to its porches and hedges. In this version small shops can open on the ground floors, the buses come every ten minutes, and the rest of the street is for walking.</p>
+    </a>
+    <a href="/carriage-house/">
+      <img src="/front/carriage-house.webp" width="1200" height="640" alt="A small wooden carriage house at sunset with its doors open and a lit supper table inside." loading="lazy">
+      <h3>A carriage house</h3>
+      <p>One room in Ghent, at 7:30 on an August evening. The big doors are open, and supper&rsquo;s on the table.</p>
+    </a>
+    <a href="/downtown/">
+      <img src="/front/downtown.webp" width="1200" height="640" alt="A wide grove of oaks and pecans in low sun, with the brick city along the horizon." loading="lazy">
+      <h3>Downtown 2100</h3>
+      <p>184,000 people where about 62,000 live today. Nothing is torn down to house them but garages and sheds, and some of the ground goes back to groves and marsh.</p>
+    </a>
+  </div>
+</section>
 
-<!-- three.js and three-mesh-bvh, pinned, served from here (public/lib), so the walk needs no other site. The files are
-     the published ones, unchanged. The minified build: about a third of the unminified module's bytes. -->
-<script type="importmap">
-{
-  "imports": {
-    "three": "/lib/three-0.185.1/three.module.min.js",
-    "three/addons/": "/lib/three-0.185.1/addons/",
-    "three-mesh-bvh": "/lib/three-mesh-bvh-0.9.18/index.module.js"
-  }
-}
-</script>
-<script type="module" src="/sparrow/main.js"></script>
+<section class="made">
+  <h2>How it&rsquo;s made</h2>
+  <div>
+    <p>The plan is Eastside Commons, by Jason Edelman. A program grows it from Christopher Alexander&rsquo;s <em>A Pattern Language</em>, plus a few patterns measured in Norfolk&rsquo;s own Ghent. Change a pattern and the whole village grows again.</p>
+    <ul class="more">
+      <li><a href="/read.html">Read the long version</a></li>
+      <li><a href="https://jason-edelman.org/eastside-commons/imagine/">Have an image model picture it</a></li>
+      <li><a href="https://github.com/jedelman/street-smarts">See the code</a></li>
+      <li><a href="https://jason-edelman.org/urbanism/">Jason&rsquo;s other work on cities</a></li>
+    </ul>
+    <div>
+      <details>
+        <summary><b>The patterns you can see on this page</b></summary>
+        <ul>
+          <li>Small Public Squares: small enough to feel intimate, not desolate.</li>
+          <li>Pools and Streams: the rain kept above ground, in ponds you can walk beside.</li>
+          <li>Connected Buildings: neighbors with no reason to stand apart, joined by a shared wall.</li>
+          <li>Individually Owned Shops: many very small shops along the street, each with its own door.</li>
+          <li>Scattered Work: work spread through the homes, so no part of town is all one or the other.</li>
+        </ul>
+        <p>The way this page tells it, from the whole site down to one home, follows Alicia Pederson&rsquo;s <a href="https://urbancourtyard.substack.com/p/a-modest-proposal-for-20000-homes">proposal for 20,000 homes in the Presidio</a> in San Francisco. Pederson argues there for courtyard blocks and for buildings with one stair. The drawings and numbers here are our own.</p>
+      </details>
+      <details>
+        <summary><b>How the homes, desks and shops were counted</b></summary>
+        <ul>
+          <li>The plan has <span data-n="buildings:1">607</span> buildings in <span data-n="blocks:1">50</span> blocks, and gives every floor a use.</li>
+          <li>Homes: 85% of the floor space given to homes, at 900 square feet each. That gives about <span data-n="homes:100">3,900</span>. At 2.27 people each, about <span data-n="people:100">8,900</span> people.</li>
+          <li>Desks: 85% of the floor space given to work, at 129 square feet each. That gives about <span data-n="desks:100">16,100</span>.</li>
+          <li>Shopfronts: counted from the model, <span data-n="shops:1">1,601</span>. The typical one is 20 feet wide.</li>
+          <li>Shops kept open: this assumes residents do all their shopping here. The <span data-n="open_full:10">730</span> assumes every desk is filled five days a week.</li>
+          <li>In the drawing of one building, the two bigger homes are about 950 square feet and the smaller one is about 600.</li>
+          <li>Distances are straight lines, not walking routes.</li>
+        </ul>
+      </details>
+      <details>
+        <summary><b>Where the other numbers come from</b></summary>
+        <ul>
+          <li>Costs, rents, buses and rain: <a href="/read.html">the long version</a> has every source and assumption.</li>
+          <li>Parking, buildings and lots: City of Norfolk open data. Aerial photo: USDA National Agriculture Imagery Program, June 20, 2025.</li>
+          <li>The city planned to start a <a href="https://www.whro.org/local-government/2026-09-01/260901-militarycircle-saunders">15-month teardown</a> of the mall in October 2026. We found no later report that it has begun.</li>
+          <li>Single-stair rules: <a href="https://www.dhcd.virginia.gov/sites/default/files/DocX/bhcd/minutes/2026-05-11-bhcd-meeting-minutes.pdf">minutes of the state board&rsquo;s May 11, 2026 meeting</a>.</li>
+        </ul>
+      </details>
+    </div>
+    <p class="sign">Written by Claude, an AI, for Jason Edelman, December 31, 2026. &ldquo;We&rdquo; on this page means the two of them.</p>
+  </div>
+</section>
+</main>
+<script src="/front/village.js" type="module"></script>
 </body>
 </html>

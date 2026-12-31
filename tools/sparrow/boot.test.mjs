@@ -7,7 +7,7 @@ import vm from "node:vm";
 import worker from "../../worker/index.js";
 
 const PUBLIC = new URL("../../public/", import.meta.url).pathname;
-const PAGES = ["index.html", "ghent/index.html", "downtown/index.html", "carriage-house/index.html"].map((f) => fs.readFileSync(path.join(PUBLIC, f), "utf8"));
+const PAGES = ["eastside-commons/index.html", "ghent/index.html", "downtown/index.html", "carriage-house/index.html"].map((f) => fs.readFileSync(path.join(PUBLIC, f), "utf8"));
 const watchOf = (s) => s.match(/<script>\n(\/\/ A script that never arrives[\s\S]*?)<\/script>/)[1];
 const mapOf = (s) => JSON.parse(s.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports;
 

@@ -77,6 +77,12 @@ The tests run where the change is made, not on GitHub. A full run writes `test-r
 - It needs Rust with the wasm32 target, wasm-pack, Python 3.11, Node 22, and Playwright's Chromium.
 - `unreal/` has its own suite, and few machines have an Unreal. One that doesn't keeps the last result, as long as nothing in `unreal/` has changed. (The `place` suite still checks every tile against the rules the game reads by.) If something has, run it where there is one (`UE_ROOT`, see [unreal/README.md](unreal/README.md)).
 
+## The site
+
+- `/` is the front page: the plan for Military Circle, told one block at a time. `public/front/village.js` draws it from `public/front/plan.json`, which `tools/front/plan.py` makes from the rendered plan. After the plan changes, run `bash scripts/vibe-render.sh`, then `tools/vibe-render/.venv/bin/python tools/front/plan.py`, then `node tools/front/words.mjs`, which lists any number on the page that no longer matches.
+- `/eastside-commons/`, `/ghent/`, `/downtown/` and `/carriage-house/` are the walks. They share `public/sparrow/`. Links to the Military Circle walk from before it moved off `/` are sent on.
+- `/read.html` is the long version.
+
 ## Deploy
 
 ### Auto-deploy

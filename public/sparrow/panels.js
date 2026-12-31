@@ -59,7 +59,7 @@ export function renderTours(el, tours, start) {
 }
 
 /** The Iterations panel: every archived version, newest first, each one walkable. */
-export function renderIterations(el, its, currentId, page = "/") {
+export function renderIterations(el, its, currentId, page = "/eastside-commons/") {
   const short = (d) => new Date(d + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
   const li = (href, img, head, body, here) => `<li${here ? ' class="here"' : ""}>${img ? `<img src="${img}" alt="" loading="lazy">` : ""}<div><b>${head}</b>${body}${here ? ' <em>You&rsquo;re here.</em>' : ` <a href="${href}">Walk it</a>`}</div></li>`;
   const esc = (s) => String(s || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -75,9 +75,9 @@ export function renderIterations(el, its, currentId, page = "/") {
 }
 
 /** The address that walks an archived build. */
-export function iterationHref(it, page = "/") {
+export function iterationHref(it, page = "/eastside-commons/") {
   const id = encodeURIComponent(it.id);
-  if (!it.folder) return `/?glb=/archive/${id}/clean_baseline.glb&chorus=/archive/${id}/chorus.json&iteration=${id}`;
+  if (!it.folder) return `${page}?glb=/archive/${id}/clean_baseline.glb&chorus=/archive/${id}/chorus.json&iteration=${id}`;
   const q = [`glb=${it.folder}${it.model || "model.glb"}`];
   if (it.chorus) q.push(`chorus=${it.folder}${it.chorus}`);
   q.push(`iteration=${id}`);

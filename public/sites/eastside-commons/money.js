@@ -11,7 +11,7 @@ const round = (v, to) => Math.round(v / to) * to;
 /** The Money panel: the long read's headline, from the plan's measurements `n`. */
 export function render(el, { numbers: n }) {
   if (!n) {
-    el.innerHTML = `<p>The money is worked out for the whole site. <a href="/">Walk the whole site</a>, or read it in full on <a href="/read.html#adds-up">the long read</a>.</p>`;
+    el.innerHTML = `<p>The money is worked out for the whole site. <a href="/eastside-commons/">Walk the whole site</a>, or read it in full on <a href="/read.html#adds-up">the long read</a>.</p>`;
     return;
   }
   const W = whole(n);

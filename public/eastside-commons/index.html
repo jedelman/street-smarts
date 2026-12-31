@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<title>street-smarts — Military Circle, as a bird</title>
+<meta name="description" content="The Military Circle site in Norfolk, VA, run through Christopher Alexander's pattern language. Fly through it as a house sparrow, or any of eighteen other birds: touch what glints and it names the pattern that placed it; open the panels for the map, the money and how it got here.">
+<script>
+// A script that never arrives stops the walk without a word, and so do new and old files that meet in the middle of an
+// update. So: load the page again once, by itself, and if that doesn't help, say so. main.js sets `walkStarted` once
+// every script and the site's own list are here, or once it has said itself what's wrong. (The same lines on every walk: tools/sparrow/boot.test.mjs.)
+(function () {
+  var KEY = "street-smarts-retry", done = false;
+  function started() { var l = document.getElementById("loading"); return !!window.walkStarted || !!(l && l.classList.contains("hidden")); }
+  function say(text) {
+    if (started()) return;
+    var p = document.getElementById("loading-msg"), b = document.getElementById("loading-again");
+    if (!p || !b) { addEventListener("DOMContentLoaded", function () { say(text); }); return; }
+    p.textContent = text; p.className = "err"; p.setAttribute("role", "alert"); b.hidden = false;
+  }
+  function failed() {
+    if (done || started()) return;
+    done = true;
+    var last = 0;
+    try { last = +sessionStorage.getItem(KEY) || 0; sessionStorage.setItem(KEY, String(Date.now())); } catch (e) { last = Date.now(); } // can't remember, so can't be sure of stopping
+    if (Date.now() - last > 60000) setTimeout(function () { if (!started()) location.reload(); }, 1000);
+    else say("Part of this page didn\u2019t arrive. Loading it again usually fixes that.");
+  }
+  addEventListener("error", function (e) {
+    var t = e.target;
+    if (t && t !== window) {
+      if (t.tagName === "SCRIPT") failed();
+      else if (t.tagName === "LINK" && t.rel === "stylesheet" && !t.dataset.again) setTimeout(function () { // the walk runs without it, so just ask for it again
+        var l = t.cloneNode(); l.dataset.again = "1"; t.parentNode.replaceChild(l, t);
+      }, 1000);
+    }
+    else if (String(e.filename || "").indexOf(location.origin + "/") === 0) failed();
+  }, true);
+  // A file can also start and never finish, which is no error at all: twelve seconds in which nothing more arrives.
+  // (Counted in ticks, not by the clock, so a laptop that slept isn't taken for one.)
+  var had = -1, still = 0, tick = setInterval(function () {
+    if (done || started()) { clearInterval(tick); return; }
+    var n = performance.getEntriesByType("resource").length;
+    if (n !== had) { had = n; still = 0; } else if (++still >= 12) failed();
+  }, 1000);
+  setTimeout(function () { if (!done) say("This is taking longer than it should. If it\u2019s stuck, load it again."); }, 20000);
+})();
+</script>
+<link rel="stylesheet" href="/sparrow/walk.css">
+<meta name="street-smarts-site" content="/sites/eastside-commons/site.json">
+</head>
+<body>
+
+<canvas id="c" aria-label="A 3D street-smarts model you can walk and fly through as a bird"></canvas>
+
+<div class="hud">
+  <button type="button" id="menu-btn" aria-expanded="false" aria-controls="hud-menu">Eastside Commons</button>
+  <span class="hud-gap"></span>
+  <button type="button" data-open="map" aria-pressed="false" title="Tap the map to fly there">Map</button>
+  <button type="button" id="tour" aria-pressed="false" title="Show me around (T)">Tour</button>
+  <button type="button" id="mute" aria-pressed="false" title="Sound (M)" aria-label="Sound">&#9834;</button>
+</div>
+<nav id="hud-menu" class="hud-menu" aria-label="Menu" hidden>
+  <section>
+    <h2>Look around</h2>
+    <button type="button" id="met" data-open="patterns" aria-pressed="false"><b>Patterns <span id="met-count">0 / 0</span></b><small>The ones you&rsquo;ve met so far</small></button>
+    <button type="button" id="inside" hidden><b>Go inside</b><small>A ground-floor room</small></button>
+    <button type="button" id="help-btn" data-open="help" aria-pressed="false"><b>How to play</b><small>Keys, taps, and what's whose here</small></button>
+  </section>
+  <section>
+    <h2>The plan</h2>
+    <button type="button" data-open="money" aria-pressed="false"><b>Money</b><small>What it would cost, and who would pay</small></button>
+    <button type="button" id="flows" hidden aria-pressed="false" title="O"><b>Flows</b><small>Where the neighborhood&rsquo;s money goes, drawn over the roofs</small></button>
+    <button type="button" data-open="iterations" aria-pressed="false" id="its-btn" hidden><b>Iterations</b><small>How the plan got here, each one walkable</small></button>
+    <a href="/read.html"><b>Read the long version</b><small>Costs, history, and what the opinions say</small></a>
+    <a data-model="cluster" href="/eastside-commons/?glb=/vibe-render/cluster_interior.glb"><b>One cluster, close up</b><small>A few buildings with their rooms</small></a>
+    <a data-model="clean_baseline" href="/eastside-commons/"><b>The whole site</b><small>Back to all of it</small></a>
+  </section>
+  <section>
+    <h2>Other places</h2>
+    <a href="/"><b>The front page</b><small>How this plan works, one block at a time</small></a>
+    <a href="/ghent/"><b>Ghent</b><small>The neighborhood, with its ground floors open</small></a>
+    <a href="/downtown/"><b>Downtown 2100</b><small>184,000 people, four floors</small></a>
+    <a href="/carriage-house/"><b>A carriage house</b><small>One room in Ghent, on an August evening</small></a>
+  </section>
+</nav>
+<div id="flows-legend" hidden><span class="sw home"></span>homes &nbsp;<span class="sw desk"></span>desks &nbsp;<span class="sw tram"></span>tram riders (not sized)<small>Thicker carries more; rings are what a building's shop fronts take in.</small></div>
+<div id="iteration-note" hidden></div>
+
+<div id="intro" hidden role="dialog" aria-modal="true" aria-labelledby="intro-h">
+  <div class="box">
+    <h2 id="intro-h">You're a house sparrow</h2>
+    <p>This is the old Military Circle Mall site in Norfolk, Virginia, rebuilt by Christopher Alexander's <i>A Pattern Language</i>, and by a few patterns of Norfolk's own, measured in Ghent. Every street, square, building, shop door, tree and pond comes out of the patterns, run in order by a program. Fly anywhere.</p>
+    <ul>
+      <li><b>Touch what glints</b> and it names the pattern that put it there.</li>
+      <li><b>Get close to people and eavesdrop:</b> they say what a chorus of opinions thinks of the place, good and bad.</li>
+      <li><b>Walk up to a shop</b> and it opens. Go in at the door, or tap the window.</li>
+      <li><b>The menu</b>, top left, has the money, the patterns you've met and <a href="/read.html">the long version</a>.</li>
+    </ul>
+    <p class="controls" id="intro-controls">WASD to hop, hold Space to fly, drag to look, <b>E</b> to touch.</p>
+    <div class="row">
+      <button type="button" class="go" id="intro-tour">Show me around</button>
+      <button type="button" id="intro-fly">Just fly</button>
+    </div>
+    <p class="fine">The people, benches, birds, plants, bronze animals, what's inside the shops and the look of the trees are ours; the rest is the pipeline's.</p>
+  </div>
+</div>
+<div id="hint"></div>
+<div id="log" aria-live="polite"></div>
+<div id="bubble" hidden><span id="bubble-text"></span></div>
+
+<button type="button" id="prompt" hidden><kbd>E</kbd><span id="prompt-text"></span></button>
+<div id="pad" aria-hidden="true">
+  <button type="button" id="btn-up" aria-label="Fly up">&#9650;</button>
+  <button type="button" id="btn-down" aria-label="Fly down">&#9660;</button>
+</div>
+
+<aside id="flyout" class="flyout" hidden aria-labelledby="flyout-title">
+  <header><h2 id="flyout-title"></h2><button type="button" id="flyout-close" aria-label="Close">&times;</button></header>
+  <div class="flyout-body">
+    <section data-panel="map" data-title="The site" hidden>
+      <div class="map-wrap"><canvas id="map-canvas" aria-label="The site from above; tap to fly there"></canvas></div>
+      <p class="small">The site from straight above, as the walk draws it. You're the gold dot; tap anywhere to fly there.</p>
+    </section>
+    <section data-panel="money" data-title="What it would cost, and who would pay" hidden><div id="money-body"></div></section>
+    <section data-panel="iterations" data-title="How it got here" hidden><p class="small">Each version, rebuilt from the commit that shipped it and kept as it was. The people in each say what today's chorus thinks of that version.</p><div id="its-body"></div></section>
+    <section data-panel="patterns" data-title="Patterns you've met" hidden>
+  <p>Hop onto a street or into a square, or touch something that glints, and it tells you which pattern put it there. P is one of Alexander's; G is one of ours, <a href="https://github.com/jedelman/street-smarts/blob/main/docs/local-patterns.md">measured in Ghent</a>. These are the ones in this model.</p>
+  <ul id="met-list"></ul>
+    </section>
+    <section data-panel="help" data-title="You're a house sparrow" hidden>
+  <p class="keys-only"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to hop, <kbd>Shift</kbd> to hurry. <kbd>Space</kbd> hops; hold it to fly, and keep holding to climb. <kbd>C</kbd> to come down; let go and you glide. Drag to look, scroll to zoom (all the way in to see through your own eyes). Click anywhere to go there. <kbd>E</kbd> touches what glints. <kbd>T</kbd> for a tour, <kbd>O</kbd> for the flows, <kbd>M</kbd> for sound.</p>
+  <p class="touch-only">Tap to go there, drag to look, pinch to zoom. Hold &#9650; to fly, &#9660; to come down.</p>
+  <p>The buildings, streets, squares, trees and meadow are the pipeline's real output: tap a tree to perch in it. Where each tree stands, how tall it is and about how wide are the pipeline's. So is its kind: P171 Tree Places names no species, so G5 A Tree for Its Place picks from the natives on Norfolk's own planting list and gives each street a kind of its own. The trunk, limbs and leaves are ours, shaped after the kind, in November's colors. The beds beside the green streets are ours too: nine native plants, chosen by sun and shade, in the rough grass next to the lane, which stays clear. The birds are eighteen of the kinds <a href="https://jason-edelman.org/dawn-chorus/">Dawn Chorus</a> lists for Norfolk, the ones you'd meet in November. Go gently and they'll let you come close; chirp at one and it sings back. Every window and door is the pipeline's too, and which walls face a street or a square. A shop front stands at each door onto one, most of them P87 Individually Owned Shops' own small doors. Which business it is (a greengrocer, a bike shop, an accountant, a little school&hellip;) is ours, in the mix of El Born's district from Barcelona's 2024 census of ground floors, and each front grows by a small L-system of its own: an architect's glass to the ceiling, a florist's buckets on the pavement. Come up close and the shop opens, with a room to go into. How wide it is and how deep the building goes are the pipeline's; what's in it is ours. About one front in fourteen has another wall close behind it and opens on a starter shop, one counter deep. One in twenty hasn't the floor even for that, so it stays shut. The light rail is P34 Interchange: its station stands where the pipeline put it, at the end of a sketch of the Tide from the direction of Newtown Road (HRT's own extension is paused). Wait on the platform, or hop up on the tram's roof and ride. Get close to someone and <kbd>E</kbd> eavesdrops: they say what one of the chorus's opinions found about this site, the way a person would say it, and people standing together argue it out. The <b>Iterations</b> panel walks earlier versions of the plan, rebuilt from the commits that shipped them, each with today's chorus to eavesdrop on. The <b>Map</b> is the site from above: tap it to fly anywhere. <b>Money</b> is what it would cost and who would pay; the long read (<b>Read</b>, top left) has it all, sourced. The bronze birds and cats on the markers are ours, in homage to Fernando Botero. The ponds, their marsh, the streams between them, the boardwalks out over them and the bald cypress in the shallows are P64 Pools and Streams: the rain kept above ground where the open ground has room. The rest of the swamp is ours, after the cypress swamps at First Landing State Park: blackwater, cattails, rushes, lily pads, cypress knees, Spanish moss, turtles sunning on logs, herons and egrets. Every number they say is the opinion's own, and the log shows the opinion's own words beside them; only the openers ("Ugh." or "Now this I like.") are theirs. The tram and its timetable, the people, the benches, how many birds there are and where, the breeze, the sky and the ground beyond the site are not data. The benches go where the patterns ask for sitting: around each P126 marker, along P61 squares, facing the sun in P161 sunny places.</p>
+  <p><b>The birds.</b> Nineteen kinds, from <a href="https://jason-edelman.org/dawn-chorus/" target="_blank" rel="noopener">Dawn Chorus</a>&rsquo;s list for Norfolk, that would be here in November: be any of them (<b>Your bird</b>, in the menu). Which kinds is from that list; how many there are and where each one sits are ours, not a count.</p>
+  <p><b>Flows</b> draws the neighbourhood's money over the roofs: amber from the homes, blue from the desks, green from the tram, each landing on the shop fronts that take it. A home spends $15,662 a year on what shops sell (BLS, 2023, as on the front page); a home is 900 sq ft of a living floor, 85% of it usable. A desk is 12 m&sup2; of a work floor's usable 85% (the Employment Density Guide's figure for professional offices), and spends $129 a workweek near the office (ICSC's 2011 survey, so in 2011 dollars), for 48 weeks; that's every desk filled five days a week, which hybrid work isn't. US offices hold about three times that space a worker: EIA counts 507 sq ft of building per worker in 2018. It draws the biggest flows between buildings, 42 of each kind; the rest, and what a building spends at its own shops, are in the rings. Where the money goes is ours: each spends at the shop fronts within a five-minute walk (400 m, straight-line), more at nearer ones, after Huff's gravity model; every shop front pulls the same. The tram's riders aren't sized: there's no ridership estimate for a station that doesn't exist yet.</p>
+  <p><button type="button" id="intro-again" class="linklike">See the intro again</button></p>
+  <p>Add <code>?stats</code> to the address to see the frame rate.</p>
+    </section>
+  </div>
+</aside>
+
+
+
+<div id="loading"><div class="bird" aria-hidden="true">&#x1F426;</div><p id="loading-msg">Laying the streets&hellip;</p><button type="button" id="loading-again" onclick="location.reload()" hidden>Load it again</button></div>
+<div id="fade"></div>
+<div id="stats" hidden></div>
+
+<!-- three.js and three-mesh-bvh, pinned, served from here (public/lib), so the walk needs no other site. The files are
+     the published ones, unchanged. The minified build: about a third of the unminified module's bytes. -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "/lib/three-0.185.1/three.module.min.js",
+    "three/addons/": "/lib/three-0.185.1/addons/",
+    "three-mesh-bvh": "/lib/three-mesh-bvh-0.9.18/index.module.js"
+  }
+}
+</script>
+<script type="module" src="/sparrow/main.js"></script>
+</body>
+</html>
